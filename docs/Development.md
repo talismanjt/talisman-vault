@@ -1,3 +1,18 @@
 # Development
 
-Use the pinned pnpm version and a compatible Node runtime. Initial milestone: build and verify Today → Kanban using a synthetic vault; confirm the source note link on the Mac before treating that handoff as verified.
+Use Node 22.24.0 (`.node-version`), pnpm 12.30.1 and the lockfile. See [README](../README.md) to launch the built renderer. There is no server to configure.
+
+```sh
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm build
+pnpm test:desktop
+graphify update .
+```
+
+The desktop check launches Electron against a synthetic vault and isolates its user settings. It intercepts the native folder dialog and external app handoff to verify that the app requests the correct source URI without touching private data. Opening the source inside Obsidian itself is a separate manual check.
+
+The first slice passed typecheck, lint, production build, three vault tests and the Electron route test on macOS. The route test also exercises keyboard focus return and opening and closing search. Light and dark renders were checked visually with synthetic data; formal VoiceOver and WCAG conformance remain unverified.
+
+The app graph belongs to this repository. The Machine project graph is refreshed separately with the vault's project graph workflow.

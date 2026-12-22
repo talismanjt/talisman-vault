@@ -1,0 +1,15 @@
+{
+  "projectId": "17275664991079944293",
+  "title": "Obsidian Workspace Dashboard",
+  "deviceType": "desktop (owner's export)",
+  "lastReadAt": "2026-12-22T09:49:03.570Z",
+  "implementationReference": "stitch_obsidian_workspace_dashboard.zip",
+  "screens": {
+    "workspace_dashboard": {"id":"node_10325328499604655382","width":1280,"height":1024,"x":612,"y":0},
+    "kanban_goals_board": {"id":"node_2188963475064358202","width":1280,"height":1024,"x":1992,"y":0},
+    "obsidian_graph_view": {"id":"node_15692530325243434233","width":1280,"height":1080,"x":0,"y":1224},
+    "control_center": {"id":"node_6249741149494216044","width":1280,"height":1024,"x":1380,"y":1224},
+    "daily_briefing": {"id":"node_15657873137953064125","width":1280,"height":1024,"x":2760,"y":1224},
+    "human_library_watch_history": {"id":"node_909964521690101957","width":1280,"height":1024,"x":0,"y":2504}
+  }
+}

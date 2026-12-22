@@ -1,0 +1,34 @@
+import { cva, type VariantProps } from 'class-variance-authority'
+import { Slot } from 'radix-ui'
+import type { ComponentProps } from 'react'
+import { cn } from '../../lib/utils'
+
+const buttonVariants = cva('button inline-flex items-center justify-center gap-2', {
+  variants: {
+    variant: {
+      primary: 'button-primary',
+      outline: 'button-outline',
+      ghost: 'button-ghost',
+    },
+    size: {
+      default: '',
+      icon: 'button-icon',
+    },
+  },
+  defaultVariants: { variant: 'outline', size: 'default' },
+})
+
+interface ButtonProps extends ComponentProps<'button'>, VariantProps<typeof buttonVariants> {
+  asChild?: boolean
+}
+
+export function Button({ asChild, variant, size, className, type, ...props }: ButtonProps) {
+  const Component = asChild ? Slot.Root : 'button'
+  return (
+    <Component
+      type={asChild ? undefined : (type ?? 'button')}
+      className={cn(buttonVariants({ variant, size }), className)}
+      {...props}
+    />
+  )
+}
