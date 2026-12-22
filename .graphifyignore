@@ -1,0 +1,11 @@
+.git/
+node_modules/
+dist/
+graphify-out/
+.env*
+*.pem
+*.key
+coverage/
+test-results/
+playwright-report/
+pnpm-lock.yaml
