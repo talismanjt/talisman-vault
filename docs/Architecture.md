@@ -13,3 +13,5 @@ The first slice reads project tasks and dated intelligence records, shows them i
 | Preferences | The chosen folder is persisted under Electron user data, outside the vault. The index is rebuilt in memory and rescanned on request. |
 
 The renderer receives `snapshot`, `chooseVault`, `refresh`, and `openNote` through preload. The main process restricts calls to its own renderer and verifies published note paths before handing off to Obsidian. Markdown is shown as text; no remote embeds are loaded. Scanning uses path checks and read-only handles; it does not provide atomic confinement against hostile concurrent changes to ancestor directories. The OS handoff passes a path to another application.
+
+The macOS bundle identifies itself as `com.talismantimpac.talisman-vault`. Electron, the compiled app, fonts, and the YAML runtime ship inside it. Vault contents and the local vault selection are external to the bundle.

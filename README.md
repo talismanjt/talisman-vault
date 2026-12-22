@@ -2,7 +2,11 @@
 
 A local macOS desktop workspace for the TalismanTimpac Obsidian vault. The first slice is Today → Kanban → task details → Open in Obsidian.
 
-## Run
+## macOS release
+
+Open **Talisman Vault** from `~/Applications` for the local 1.0.0 install. The Apple silicon build and ZIP are in `release/v1.0.0/` in this repository. This release is signed ad hoc for local use.
+
+## Run from source
 
 Use Node 22.24.0 and pnpm 12.30.1. From this directory:
 

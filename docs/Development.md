@@ -15,4 +15,10 @@ The desktop check launches Electron against a synthetic vault and isolates its u
 
 The first slice passed typecheck, lint, production build, three vault tests and the Electron route test on macOS. The route test also exercises keyboard focus return and opening and closing search. Light and dark renders were checked visually with synthetic data; formal VoiceOver and WCAG conformance remain unverified.
 
+## Build a local macOS release
+
+Set the release version in `package.json`. On macOS, run `pnpm package:mac` to build a `.app` and archive for the host architecture under `release/v<version>/`. The script uses a disposable staging folder with only the compiled app and its YAML runtime dependency. It verifies the local code signature before producing the archive. It does not upload or notarize the release.
+
+Verify the packaged executable with `TALISMAN_TEST_EXECUTABLE="/path/to/Talisman Vault.app/Contents/MacOS/Talisman Vault" pnpm test:desktop`. A packaged app runs without Node or pnpm installed separately. Release outputs stay outside Git and the application Graphify index.
+
 The app graph belongs to this repository. The Machine project graph is refreshed separately with the vault's project graph workflow.

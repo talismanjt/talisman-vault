@@ -1,7 +1,7 @@
 {
   "name": "talisman-vault",
   "productName": "Talisman Vault",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "main": "dist/main/electron/main.js",
@@ -9,6 +9,7 @@
   "engines": { "node": "^22.18.0 || >=24" },
   "scripts": {
     "build": "tsc -p tsconfig.main.json && vite build",
+    "package:mac": "pnpm build && node scripts/package-mac.mjs",
     "start": "electron .",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.main.json --noEmit",
     "lint": "eslint .",
@@ -29,6 +30,7 @@
     "yaml": "2.9.1"
   },
   "devDependencies": {
+    "@electron/packager": "20.3.1",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "4.3.5",

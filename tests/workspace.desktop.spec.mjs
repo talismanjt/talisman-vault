@@ -12,9 +12,10 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
   const profile = await mkdtemp(join(tmpdir(), 'talisman-profile-'))
   let desktop
   try {
+    const packagedExecutable = process.env.TALISMAN_TEST_EXECUTABLE
     desktop = await electron.launch({
-      executablePath: require('electron'),
-      args: ['.', `--user-data-dir=${profile}`],
+      executablePath: packagedExecutable || require('electron'),
+      args: [...(packagedExecutable ? [] : ['.']), `--user-data-dir=${profile}`],
     })
     const savedLocation = await desktop.evaluate(({ app }) => app.getPath('userData'))
     expect(await realpath(savedLocation)).toBe(await realpath(profile))
