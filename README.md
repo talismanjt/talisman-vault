@@ -1,10 +1,47 @@
 # Talisman Vault
 
-A local macOS desktop workspace for the TalismanTimpac Obsidian vault. The first slice is Today → Kanban → task details → Open in Obsidian.
+**A local Mac workspace for your Obsidian vault.** See what to work on today, browse Human notes, and follow Machine tasks and workflows back to the records that explain them.
 
-## macOS release
+[Download v1.0.0 for Apple silicon](https://github.com/talismanjt/talisman-vault/releases/tag/v1.0.0) · [Release notes](docs/releases/v1.0.0.md) · [Development](docs/Development.md)
 
-Open **Talisman Vault** from `~/Applications` for the local 1.0.0 install. The Apple silicon build and ZIP are in `release/v1.0.0/` in this repository. This release is signed ad hoc for local use.
+![Talisman Vault Today dashboard with a recommended task and the latest brief, using synthetic vault data](docs/screenshots/today.png)
+
+## What it does
+
+| Workspace | What you can do in v1 |
+| --- | --- |
+| **Today** | Pick up a task marked **Now** or open review and connection notes from the latest dated Machine Intelligence brief. |
+| **Kanban** | Filter **Next**, **Now**, **Blocked**, and **Done** by project. Inspect a task, see its project workflow, and open the original note in Obsidian. |
+| **Human Library** | Browse read-only personal Markdown notes and use `⌘K` to find sources. |
+| **Operations** | Inspect workflow status, schedule cadence, and reported runs from Machine notes. |
+
+Obsidian Markdown remains the source of truth. The app reads vault records locally. Interactive graphs, task write-back, script execution, and live schedule controls are later milestones.
+
+## Install on macOS
+
+1. Download and unzip `Talisman-Vault-1.0.0-mac-arm64.zip` from the private release.
+2. Move **Talisman Vault.app** into Applications and open it. The Apple silicon bundle is ad hoc signed for local use; it is not notarized.
+3. Click **Connect vault**, choose the vault root containing `00 Human` and `01 Machine`, then choose a task on Today. Use **Refresh vault** after changing notes in Obsidian.
+
+The release bundles Electron; you do not need Node or pnpm to run it.
+
+## Screenshots
+
+<details>
+<summary>Kanban and the task inspector</summary>
+
+![Four Machine task lanes with a selected task and its workflow evidence](docs/screenshots/kanban.png)
+
+</details>
+
+<details>
+<summary>Operations and documented workflow status</summary>
+
+![Operations list with workflow schedule and recorded outcome in the inspector](docs/screenshots/operations.png)
+
+</details>
+
+Screenshots use a synthetic demo vault.
 
 ## Run from source
 
@@ -16,15 +53,13 @@ pnpm build
 pnpm start
 ```
 
-Choose **Connect vault** and select `TalismanTimpac`, the folder containing `00 Human` and `01 Machine`. Open a Now task on Kanban and use the inspector to open its source in Obsidian. Use **Refresh vault** to pick up changes.
-
-The first slice reads the Human library, Machine tasks, documented workflow status and the latest Machine Intelligence brief. The brief's review links are a dated sample, not a calculated full review queue. The app saves only the selected folder in its local user settings. Task write-back, live scheduling, graphs, and workflow execution are future milestones.
+## Project notes
 
 - `electron/`: local reader and Electron main/preload.
 - `shared/`: typed read-only data contract.
 - `src/`: Stitch-styled React workspace.
 - `tests/`: synthetic vault fixtures and desktop checks.
 
-- [Design](DESIGN.md)
-- [Architecture](docs/Architecture.md)
-- [Development](docs/Development.md)
+[Design](DESIGN.md) · [Architecture](docs/Architecture.md) · [Development and checks](docs/Development.md) · [Agent workflow](AGENTS.md) · [Release history](docs/releases/v1.0.0.md)
+
+The Talisman Vault project in Obsidian retains decisions, tasks, daily activity and its project Graphify graph. The application repository has a separate code graph and excludes release outputs and private vault data.
