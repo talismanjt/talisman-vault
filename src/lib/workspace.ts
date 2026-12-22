@@ -1,13 +1,13 @@
 import type { VaultSnapshot } from '../../shared/contracts.js'
 
 export type Workspace = 'Human' | 'Machine'
-export type Page = 'today' | 'kanban' | 'library' | 'operations'
+export type Page = 'today' | 'kanban' | 'library' | 'operations' | 'youtube' | 'health' | 'graph' | 'projects' | 'planner'
 export type View = { page: Page; workspace: Workspace }
 export type Selection = { kind: 'task' | 'note' | 'workflow' | 'brief'; path: string }
 
 export interface SearchEntry {
   view: View
-  selection: Selection
+  selection: Selection | { kind: 'video'; path: string }
   title: string
   context: string
   terms: string
@@ -18,6 +18,11 @@ export const pageLabels: Record<Page, string> = {
   kanban: 'Kanban',
   library: 'Library',
   operations: 'Operations',
+  youtube: 'YouTube',
+  health: 'Health',
+  graph: 'Knowledge graph',
+  projects: 'Projects',
+  planner: 'Planner',
 }
 
 export function makeSearchIndex(snapshot: VaultSnapshot | null): SearchEntry[] {
@@ -47,6 +52,15 @@ export function makeSearchIndex(snapshot: VaultSnapshot | null): SearchEntry[] {
   }
   if (snapshot.brief) {
     add('Machine', 'today', 'brief', snapshot.brief, `Brief · ${snapshot.brief.date}`)
+  }
+  for (const video of snapshot.videos) {
+    entries.push({
+      view: { workspace: 'Machine', page: 'youtube' },
+      selection: { kind: 'video', path: video.id },
+      title: video.title,
+      context: video.creator ? `YouTube · ${video.creator}` : 'YouTube',
+      terms: `${video.title} ${video.creator} ${video.summary} ${video.topics.join(' ')}`.toLocaleLowerCase(),
+    })
   }
   return entries
 }

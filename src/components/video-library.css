@@ -1,0 +1,334 @@
+.video-library {
+  container: video-library / inline-size;
+  min-width: 0;
+}
+
+.video-library-tools {
+  margin-block-end: 20px;
+}
+
+.video-toolbar,
+.video-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.video-search {
+  position: relative;
+  flex: 1 1 210px;
+  min-width: 0;
+}
+
+.video-search > svg {
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: 12px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  color: var(--primary);
+  pointer-events: none;
+}
+
+.video-search .video-search-input {
+  padding-inline-start: 37px;
+}
+
+.video-toggle-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.video-toggle-group .button {
+  min-height: 32px;
+  padding-inline: 8px;
+}
+
+.video-toggle-group .button-icon {
+  width: 32px;
+  padding: 0;
+}
+
+.video-toggle-group .button[aria-pressed="true"] {
+  border-color: var(--primary);
+  color: var(--foreground);
+  background: var(--selection);
+}
+
+.video-result-count {
+  margin-block-start: 9px;
+  color: var(--muted);
+}
+
+.video-empty {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: clamp(16px, 4vw, 27px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.video-empty > svg {
+  color: var(--primary);
+}
+
+.video-empty h2,
+.video-date-group h2 {
+  font-size: 19px;
+  line-height: 1.25;
+}
+
+.video-empty p {
+  color: var(--muted);
+}
+
+.video-date-group + .video-date-group {
+  margin-block-start: 22px;
+}
+
+.video-date-group h2 {
+  padding-block-end: 8px;
+  margin-block-end: 12px;
+  border-block-end: 1px solid var(--line);
+}
+
+.video-results {
+  display: grid;
+  gap: 14px;
+}
+
+.video-results[data-layout="grid"] {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 216px), 1fr));
+}
+
+.video-results > li {
+  display: grid;
+  min-width: 0;
+}
+
+.video-card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+
+.video-card:focus-within {
+  border-color: var(--border-control);
+}
+
+.video-thumbnail {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  min-width: 0;
+  overflow: hidden;
+  border-start-start-radius: calc(var(--radius) - 1px);
+  border-start-end-radius: calc(var(--radius) - 1px);
+  background:
+    radial-gradient(ellipse at 50% 55%, var(--selection), transparent 73%),
+    var(--inset);
+  color: var(--muted);
+}
+
+.video-thumbnail img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.video-thumbnail-fallback {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+  font-size: 12px;
+}
+
+.video-thumbnail-fallback svg {
+  color: var(--primary);
+}
+
+.video-card-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 9px;
+  padding: 13px;
+}
+
+.video-card-heading h3 {
+  font-size: 17px;
+  line-height: 1.2;
+}
+
+.video-card-creator,
+.video-card-date,
+.video-card-preview {
+  color: var(--muted);
+}
+
+.video-card-creator {
+  margin-block-start: 3px;
+  font-size: 13px;
+}
+
+.video-card-meta,
+.video-reader-meta,
+.video-reader-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 9px;
+}
+
+.video-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  color: var(--saddle);
+  background: var(--saddle-bg);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.video-badge-summary {
+  color: var(--primary);
+  background: var(--selection);
+}
+
+.video-card-preview {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.video-card .video-card-action {
+  justify-content: flex-start;
+  margin-block-start: auto;
+  max-width: 100%;
+  color: var(--primary);
+  text-align: start;
+}
+
+@container video-library (min-width: 455px) {
+  .video-results[data-layout="list"] .video-card {
+    grid-template-columns: clamp(146px, 25%, 230px) minmax(0, 1fr);
+    grid-template-rows: auto;
+    align-items: start;
+  }
+
+  .video-results[data-layout="list"] .video-thumbnail {
+    margin: 10px;
+    border-radius: 5px;
+  }
+
+  .video-results[data-layout="list"] .video-card-body {
+    padding-inline-start: 4px;
+  }
+}
+
+.video-reader-overlay {
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  background: var(--scrim);
+}
+
+.video-reader {
+  position: fixed;
+  z-index: 6;
+  inset-block-start: min(7dvh, 56px);
+  inset-inline-start: 50%;
+  width: min(680px, calc(100% - 24px));
+  max-height: calc(100dvh - min(7dvh, 56px) - 12px);
+  transform: translateX(-50%);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 10px;
+  padding: clamp(14px, 4vw, 25px);
+  border: 1px solid var(--border-control);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 16px 64px var(--scrim);
+  overflow-wrap: anywhere;
+}
+
+.video-reader-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+
+.video-reader-top h2 {
+  font-size: clamp(21px, 4vw, 29px);
+  line-height: 1.2;
+}
+
+.video-reader-meta {
+  margin-block-start: 10px;
+  color: var(--muted);
+}
+
+.video-reader-actions:not(:empty) {
+  margin-block-start: 15px;
+}
+
+.video-reader-actions .button {
+  justify-content: flex-start;
+  max-width: 100%;
+  text-align: start;
+}
+
+.video-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-block-start: 12px;
+}
+
+.video-topics li {
+  max-width: 100%;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.video-reader-section {
+  padding-block-start: 13px;
+  margin-block-start: 16px;
+  border-block-start: 1px solid var(--line);
+}
+
+.video-reader-section h3 {
+  margin-block-end: 5px;
+  font-size: 17px;
+}
+
+.video-reader-text {
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+.video-reader-no-text {
+  color: var(--muted);
+}

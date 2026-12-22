@@ -3,6 +3,7 @@ import { readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { knownNoteUri, scanVault, validateVault } from './vault.js'
+import { changePlanning, isPlanningWorkspace, parsePlanningDraft } from './planning.js'
 
 const renderer = fileURLToPath(new URL('../../renderer/index.html', import.meta.url))
 const preload = fileURLToPath(new URL('./preload.cjs', import.meta.url))
@@ -11,6 +12,7 @@ let root: string | undefined
 let current: Scan | undefined
 let refresh: Promise<Scan> | undefined
 let choosing = false
+let savingPlanner = false
 
 const settingsPath = () => join(app.getPath('userData'), 'vault-location.json')
 
@@ -88,7 +90,7 @@ void app.whenReady().then(async () => {
   })
   ipcMain.handle('vault:choose', async event => {
     const window = authorize(event)
-    if (choosing) return current?.snapshot ?? null
+    if (choosing || savingPlanner) return current?.snapshot ?? null
     choosing = true
     try {
       const result = await dialog.showOpenDialog(window, {
@@ -122,6 +124,52 @@ void app.whenReady().then(async () => {
     } catch {
       throw new Error('Could not open the note. Check that Obsidian is installed and the note is available.')
     }
+  })
+  ipcMain.handle('vault:open-video', async (event, id: unknown) => {
+    authorize(event)
+    if (typeof id !== 'string' || !/^[\w-]{11}$/.test(id)
+      || !current?.snapshot.videos.some(video => video.id === id)) {
+      throw new Error('That video is not in the current vault index.')
+    }
+    await shell.openExternal(`https://www.youtube.com/watch?v=${id}`)
+  })
+
+  async function mutatePlanning(workspace: unknown, input: unknown, previous: unknown, removing: boolean) {
+    if (!root || !current || !isPlanningWorkspace(workspace)) throw new Error('Connect a vault first.')
+    if (choosing || savingPlanner) throw new Error('Another vault change is in progress.')
+    const scan = current
+    const { snapshot: indexed, readPlanning } = scan
+    const draft = removing ? null : parsePlanningDraft(input)
+    if (draft?.source && !indexed.humanNotes.some(note => note.path === draft.source)) {
+      throw new Error('That Human source is not in the current vault.')
+    }
+    if (previous !== undefined && !indexed.planning[workspace].some(record =>
+      record.id === (previous as typeof record | null)?.id && record.revision === (previous as typeof record | null)?.revision)) {
+      throw new Error('That planner record is no longer current. Refresh the vault and try again.')
+    }
+    savingPlanner = true
+    try {
+      const { id, record } = await changePlanning(root, workspace, draft, previous, readPlanning)
+      const original = indexed.planning[workspace].find(item => item.id === id)
+      const records = indexed.planning[workspace].filter(item => item.id !== id)
+      if (record) records.push(record)
+      if (original) scan.notes.delete(original.path)
+      if (record) scan.notes.add(record.path)
+      refresh = undefined
+      scan.snapshot = { ...indexed, planning: { ...indexed.planning, [workspace]: records } }
+      current = scan
+      return scan.snapshot
+    } finally {
+      savingPlanner = false
+    }
+  }
+  ipcMain.handle('vault:save-planning', (event, workspace: unknown, input: unknown, previous: unknown) => {
+    authorize(event)
+    return mutatePlanning(workspace, input, previous, false)
+  })
+  ipcMain.handle('vault:remove-planning', (event, workspace: unknown, previous: unknown) => {
+    authorize(event)
+    return mutatePlanning(workspace, null, previous, true)
   })
 
   configureWindow()

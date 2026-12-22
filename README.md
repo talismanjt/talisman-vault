@@ -4,20 +4,23 @@
 
 **A local Mac workspace for your Obsidian vault.** See what to work on today, browse Human notes, and follow Machine tasks and workflows back to the records that explain them.
 
-[Published v1.0.0 download](https://github.com/talismanjt/talisman-vault/releases/tag/v1.0.0) · [v1.1.0 release notes](docs/releases/v1.1.0.md) · [Development](docs/Development.md)
+[Published v1.0.0 download](https://github.com/talismanjt/talisman-vault/releases/tag/v1.0.0) · [Local v2.0.0 release notes](docs/releases/v2.0.0.md) · [Development](docs/Development.md)
 
 ![Talisman Vault Today dashboard with a recommended task and the latest brief, using synthetic vault data](docs/screenshots/today.png)
 
 ## What it does
 
-| Workspace | What you can do in v1 |
+| Workspace | What you can do |
 | --- | --- |
-| **Today** | Pick up a task marked **Now** or open review and connection notes from the latest dated Machine Intelligence brief. |
+| **Today & Health** | Pick up a task marked **Now**, see dated checks and blockers, or reveal answers in Human’s review queue. |
 | **Kanban** | Filter **Next**, **Now**, **Blocked**, and **Done** by project. Inspect a task, see its project workflow, and open the original note in Obsidian. |
 | **Human Library** | Browse read-only personal Markdown notes and use `⌘K` to find sources. |
-| **Operations** | Inspect workflow status, schedule cadence, and reported runs from Machine notes. |
+| **Planner** | Create, edit, move and archive tasks, goals, projects, needs, wants and things. Link Human notes or create separate cards from source checkboxes. |
+| **YouTube** | Browse thumbnails, search saved summaries and read them in the app. Open the video or its Obsidian source. |
+| **Operations** | Explore a workflow’s trigger, definition and reported run evidence on a node canvas. |
+| **Knowledge graph** | Explore links among indexed notes in each workspace. |
 
-Obsidian Markdown remains the source of truth. The app reads vault records locally. Interactive graphs, task write-back, script execution, and live schedule controls are later milestones.
+Obsidian Markdown remains the source of truth. Planner changes are restricted to `01 Machine/Planner`; remove archives a copy outside the active boards. `00 Human` stays read-only. The project Kanban and scheduler integration still use recorded evidence; they do not run scripts or modify schedules.
 
 ## Install on macOS
 
@@ -39,11 +42,18 @@ The release bundles Electron; you do not need Node or pnpm to run it.
 <details>
 <summary>Operations and documented workflow status</summary>
 
-![Operations list with workflow schedule and recorded outcome in the inspector](docs/screenshots/operations.png)
+![Operations canvas with workflow trigger, definition, and reported run evidence](docs/screenshots/operations.png)
 
 </details>
 
-Screenshots show the 1.1.0 visual refresh using a synthetic demo vault.
+<details>
+<summary>Personal planner in light mode</summary>
+
+![Human planner with status lanes and a task card](docs/screenshots/planner.png)
+
+</details>
+
+Screenshots show the 2.0.0 local build with a synthetic demo vault.
 
 ## Run from source
 
@@ -58,7 +68,7 @@ pnpm start
 ## Project notes
 
 - `electron/`: local reader and Electron main/preload.
-- `shared/`: typed read-only data contract.
+- `shared/`: typed records and bounded IPC contract.
 - `src/`: Stitch-styled React workspace.
 - `tests/`: synthetic vault fixtures and desktop checks.
 

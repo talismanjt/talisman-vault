@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { VaultSnapshot } from '../../shared/contracts.js'
+import type { PlanningDraft, PlanningRecord, PlanningWorkspace, VaultSnapshot } from '../../shared/contracts.js'
 
 type Operation = 'snapshot' | 'chooseVault' | 'refresh'
 const errors: Record<Operation, string> = {
@@ -61,5 +61,22 @@ export function useVault() {
     }
   }
 
-  return { snapshot, operation, error, load, openNote }
+  async function openVideo(id: string) {
+    setError(null)
+    try {
+      await window.vault.openVideo(id)
+    } catch {
+      setError('Could not open the video on YouTube.')
+    }
+  }
+
+  async function savePlanning(workspace: PlanningWorkspace, input: PlanningDraft, previous?: PlanningRecord) {
+    setSnapshot(await window.vault.savePlanning(workspace, input, previous && { id: previous.id, revision: previous.revision }))
+  }
+
+  async function removePlanning(workspace: PlanningWorkspace, record: PlanningRecord) {
+    setSnapshot(await window.vault.removePlanning(workspace, { id: record.id, revision: record.revision }))
+  }
+
+  return { snapshot, operation, error, load, openNote, openVideo, savePlanning, removePlanning }
 }

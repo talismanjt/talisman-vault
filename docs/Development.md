@@ -13,7 +13,7 @@ graphify update .
 
 The desktop check launches Electron against a synthetic vault and isolates its user settings. It intercepts the native folder dialog and external app handoff to verify that the app requests the correct source URI without touching private data. Opening the source inside Obsidian itself is a separate manual check.
 
-The first slice passed typecheck, lint, production build, three vault tests and the Electron route test on macOS. The route test also exercises keyboard focus return and opening and closing search. Light and dark renders were checked visually with synthetic data; formal VoiceOver and WCAG conformance remain unverified.
+Planner tests use a disposable vault and cover persistence, archives, external revisions, read-only Human sources and symlink rejection. The desktop journey covers search focus, task inspection, the YouTube reader, documented workflow canvas and personal planner. The Obsidian and YouTube handoffs are intercepted during automated tests.
 
 ## Build a local macOS release
 

@@ -2,7 +2,9 @@ import { constants } from 'node:fs'
 import { lstat, open, readdir, realpath } from 'node:fs/promises'
 import { basename, join, posix, resolve, sep } from 'node:path'
 import { parseDocument } from 'yaml'
-import { taskStatuses, type DailyBrief, type TaskStatus, type VaultNote, type VaultSnapshot, type VaultTask, type WorkflowSummary } from '../shared/contracts.js'
+import { taskStatuses, type DailyBrief, type PlanningKind, type PlanningSource, type TaskStatus, type VaultNote, type VaultSnapshot, type VaultTask, type WorkflowSummary } from '../shared/contracts.js'
+import { scanInsights } from './insights.js'
+import { parsePlanningDraft, planningBody, planningId, planningRevision, planningRoot, planningWorkspaces } from './planning.js'
 
 const projects = '01 Machine/Projects'
 const intelligence = `${projects}/Machine Intelligence`
@@ -145,7 +147,9 @@ export async function scanVault(chosenRoot: string) {
     const schedule = body.split(/\r?\n/).find(line => (
       /^Run at the top of each hour /.test(line) || /^The OpenCode automation .+ is active for /.test(line)
     ))?.trim() ?? null
-    workflowRecords.push({ path, project, title: info.record.title, status: field('Status'), lastRun: field('Last run'), schedule })
+    const procedure = body.split(/^## Steps[ \t]*$/m)[1]?.split(/^## /m)[0] ?? ''
+    const steps = [...procedure.matchAll(/^\d+\. (.+)$/gm)].map(match => match[1].trim())
+    workflowRecords.push({ path, project, title: info.record.title, status: field('Status'), lastRun: field('Last run'), schedule, steps })
   }
 
   const tasks: VaultTask[] = []
@@ -180,9 +184,53 @@ export async function scanVault(chosenRoot: string) {
   }
 
   const humanNotes: VaultNote[] = []
+  const planningSources: PlanningSource[] = []
   for (const path of await markdownPaths('00 Human')) {
     const item = await note(path)
-    if (item) humanNotes.push(item.record)
+    if (!item) continue
+    humanNotes.push(item.record)
+    if (/^00 Human\/\d+ - (?:Tags|Indexes|Source Material)\//.test(path)) continue
+    const property = (name: string) => {
+      const value = item.properties[name]
+      if (typeof value === 'string') return value
+      return typeof value === 'number' ? String(value) : ''
+    }
+    const folder = /^00 Human\/6 - Main Notes\/(Needs|Wants|Goals|Projects|Things)\//.exec(path)?.[1]
+    const category = /^\[\[(Needs|Wants|Goals|Projects|Things)\]\]$/.exec(property('category'))?.[1]
+    const kinds: Record<string, PlanningKind> = { Needs: 'Need', Wants: 'Want', Goals: 'Goal', Projects: 'Project', Things: 'Thing' }
+    const kind = kinds[folder ?? category ?? '']
+      ?? (/^Tags:.*\[\[(?:Software Projects|Projects)\]\]/m.test(item.body) ? 'Project' : undefined)
+    if (kind) {
+      planningSources.push({
+        path, kind, title: item.record.title, detail: item.record.title,
+        status: property('status'), due: property('due'), priority: property('priority'), cost: property('estimated_cost'),
+      })
+    }
+    const checklist = item.body.replace(/^[ \t]*(`{3,}|~{3,})[^\r\n]*\r?\n[\s\S]*?^[ \t]*\1[ \t]*$/gm, '')
+    for (const checkbox of checklist.matchAll(/^[ \t]*[-*+] \[([ xX])\] (\S[^\r\n]*)/gm)) {
+      if (checkbox[1] !== ' ') continue
+      planningSources.push({ path, kind: 'Task', title: checkbox[2].trim(), detail: `Checklist in ${item.record.title}` })
+    }
+  }
+
+  const planning: VaultSnapshot['planning'] = { Human: [], Machine: [] }
+  for (const workspace of planningWorkspaces) {
+    const directory = `${planningRoot}/${workspace}`
+    for (const entry of await entries(directory, true)) {
+      const id = basename(entry.name, '.md')
+      if (!entry.isFile() || !entry.name.endsWith('.md') || !planningId.test(id)) continue
+      const path = `${directory}/${entry.name}`
+      const text = await read(path)
+      if (text === null) continue
+      const parsed = frontmatter(text)
+      try {
+        if (parsed.invalid || parsed.properties.planner !== true) throw new Error()
+        const draft = parsePlanningDraft({ ...parsed.properties, body: planningBody(text) })
+        planning[workspace].push({ ...draft, id, path, revision: planningRevision(text) })
+      } catch {
+        unavailable++
+      }
+    }
   }
 
   let brief: DailyBrief | null = null
@@ -217,6 +265,7 @@ export async function scanVault(chosenRoot: string) {
     break
   }
 
+  const insights = await scanInsights({ entries, note }, workflowRecords, brief)
   const snapshot: VaultSnapshot = {
     vaultName: basename(resolve(root)),
     scannedAt: new Date().toISOString(),
@@ -225,11 +274,17 @@ export async function scanVault(chosenRoot: string) {
     humanNotes,
     workflows: workflowRecords,
     brief,
+    planning,
+    planningSources,
+    ...insights,
   }
   const published = [...tasks, ...humanNotes, ...workflowRecords]
   const notes = new Set(published.map(item => item.path))
   if (brief) {
     for (const item of [brief, ...brief.reviews, ...brief.connections]) notes.add(item.path)
   }
-  return { root, snapshot, notes }
+  for (const item of insights.health) notes.add(item.path)
+  for (const item of insights.videos) if (item.path) notes.add(item.path)
+  for (const item of [...planning.Human, ...planning.Machine]) notes.add(item.path)
+  return { root, snapshot, notes, readPlanning: (path: string) => read(path, true) }
 }

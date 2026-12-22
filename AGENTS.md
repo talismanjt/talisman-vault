@@ -5,6 +5,7 @@ Owning Machine project: `01 Machine/Projects/Talisman Vault/` in `~/Library/Mobi
 - Read the repository README, Design, Architecture, Development and the Machine project's configuration and recent activity. Follow `01 Machine/Workflows/Web Project Onboarding/README.md`, adapted for desktop.
 - Verify current stable versions and compatibility before changing dependencies. Confirm architecture or design direction changes with the owner.
 - Keep Human data read-only. Use synthetic vault data in committed tests, screenshots and external design tools. Never commit private vault content, credentials, build products or local paths in application defaults.
+- Keep planner mutations scoped to app-managed Markdown under `01 Machine/Planner`. Test writes on disposable vaults, including conflicts and archive recovery.
 - Use bounded agency design, implementation and verification assignments. Record actual tests and remaining gaps.
 - Keep app docs current. Commit verified slices and run `graphify update .` in this repository after scaffolding and milestones. Keep its graph separate from the Obsidian project graph. Do not push without approval.
 - Update the Machine project, daily note and project graph after substantive work.

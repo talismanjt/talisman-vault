@@ -12,7 +12,9 @@ The original vector is `src/assets/vault-keeper.svg`. It is the rail and empty-s
 
 - Dark-first timber (`#15130C`) with parchment light mode (`#FFF9ED`). Use olive (`#BBCF7E` dark, `#52621E` light) for selected items and primary actions; saddle tones for project context. Pair status colors with words.
 - Red Hat Display for headings, Commissioner for interface copy, Red Hat Mono for paths and time. Ship the fonts locally.
-- Use a 56 px icon rail, 56 px command bar, 24 px content inset, compact four-column board, and a 320 px inspector on wide windows. Let columns reflow rather than squeezing cards. Use warm tonal layers and 1 px borders; focus rings must be distinguishable from selection.
+- Use the attached Stitch **Solid / No Glass** dashboard and **Sidebar Layout** together: a 202 px labeled sidebar collapses to a 58 px rail, with a 56 px command bar and a 24 px content inset. Use opaque warm surfaces and subtle borders. On narrow windows, stack content and keep control names available to assistive technology.
+- Use distinct dashboards: Machine pairs work with dated health evidence and video previews; Human leads with personal planning, review cards, and reading. Personal boards use a status lane and a keyboard move control. The video summary reader uses a Radix dialog.
+- Adapt Stitch **Control Center** with an n8n-inspired dotted canvas. The keyboard-selectable nodes show the documented trigger, the workflow and reported outcome with links to evidence. Use dashed edges for missing records. Never imply a live connection from a vault note.
 - Compose Today from the Dashboard and Daily Briefing. Adapt Kanban to the Machine task statuses rather than the sample goals. Borrow the Graph inspector's source-first hierarchy. Preserve the Human/Machine distinction.
 - Lead with page and record titles. Use the workspace switch, task status, project and date to carry context. Avoid decorative labels above headings.
 - Build accessible controls with shadcn/ui primitives. Default to system appearance, supporting both Stitch palettes. WCAG 2.2 AA is the target; use keyboard-operable navigation and respect reduced motion.
