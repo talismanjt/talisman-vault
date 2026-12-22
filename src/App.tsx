@@ -7,6 +7,7 @@ import { Shell } from './components/shell'
 import { Today } from './components/today'
 import { Button } from './components/ui/button'
 import { useVault } from './hooks/use-vault'
+import keeper from './assets/vault-keeper.svg'
 import { makeSearchIndex, pageLabels, type Page, type SearchEntry, type Selection, type View, type Workspace } from './lib/workspace'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -154,7 +155,6 @@ export function App() {
       <main className="page" id="main-content" tabIndex={-1}>
         <header className="page-header">
           <div>
-            <p className="eyebrow"><span className="workspace-dot" />{view.workspace} workspace</p>
             <h1 ref={heading} tabIndex={-1}>{pageLabels[view.page]}</h1>
             <p className="page-description">{descriptions[view.page]}</p>
           </div>
@@ -183,8 +183,7 @@ export function App() {
         </div>
         {!snapshot && operation !== 'snapshot' && (
           <section className="empty-vault">
-            <div className="empty-mark"><FolderOpen aria-hidden="true" size={23} /></div>
-            <p className="eyebrow">Local workspace</p>
+            <img className="empty-mark" src={keeper} alt="" width={52} height={52} />
             <h2>Choose your Obsidian vault</h2>
             <p>Select its root folder to see your notes, tasks and daily brief. Talisman Vault reads files locally and leaves them unchanged.</p>
             <Button variant="primary" onClick={() => void chooseVault()} disabled={operation !== null}>

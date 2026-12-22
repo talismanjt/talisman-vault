@@ -19,6 +19,8 @@ The first slice passed typecheck, lint, production build, three vault tests and 
 
 Set the release version in `package.json`. On macOS, run `pnpm package:mac` to build a `.app` and archive for the host architecture under `release/v<version>/`. The script uses a disposable staging folder with only the compiled app and its YAML runtime dependency. It verifies the local code signature before producing the archive. It does not upload or notarize the release.
 
+The packaging script uses macOS `sips` and `iconutil` to make the `.icns` from `src/assets/vault-keeper.svg`, the same art used in the renderer.
+
 Verify the packaged executable with `TALISMAN_TEST_EXECUTABLE="/path/to/Talisman Vault.app/Contents/MacOS/Talisman Vault" pnpm test:desktop`. A packaged app runs without Node or pnpm installed separately. Release outputs stay outside Git and the application Graphify index.
 
 The app graph belongs to this repository. The Machine project graph is refreshed separately with the vault's project graph workflow.

@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, Compass, ExternalLink, FileText, Link2, ListChecks } from 'lucide-react'
+import { ArrowRight, ExternalLink, Link2, ListChecks } from 'lucide-react'
 import type { VaultNote, VaultSnapshot } from '../../shared/contracts.js'
 import type { Workspace } from '../lib/workspace'
 import { Status } from './collections'
@@ -54,7 +54,6 @@ export function Today({ snapshot, workspace, onOpenSource, onShowBoard, onShowBr
     return (
       <section className="focus-panel">
         <div className="focus-copy">
-          <p className="eyebrow"><BookOpen aria-hidden="true" size={15} /> Human workspace</p>
           <h2>Your vault library</h2>
           <p>Pick up a note where you left off. This workspace never edits your notes.</p>
           <Button variant="primary" onClick={onShowLibrary}>Open library <ArrowRight /></Button>
@@ -67,7 +66,6 @@ export function Today({ snapshot, workspace, onOpenSource, onShowBoard, onShowBr
     <>
       <section className="focus-panel" aria-labelledby="focus-heading">
         <div className="focus-copy">
-          <p className="eyebrow"><Compass aria-hidden="true" size={15} /> Now recommendation</p>
           <h2 id="focus-heading">{current?.title ?? 'No tasks marked Now'}</h2>
           {current ? (
             <div className="focus-meta"><Status status={current.status} /><span className="project-tag">{current.project}</span></div>
@@ -79,11 +77,8 @@ export function Today({ snapshot, workspace, onOpenSource, onShowBoard, onShowBr
       </section>
       <section className="daily" aria-labelledby="brief-heading">
         <div className="section-heading">
-          <div>
-            <p className="eyebrow"><FileText aria-hidden="true" size={14} /> From the vault</p>
-            <h2 id="brief-heading">Latest daily brief</h2>
-          </div>
-          {brief && <span className="date-tag mono">{brief.date}</span>}
+          <h2 id="brief-heading">Latest daily brief</h2>
+          {brief && <time className="date-tag mono" dateTime={brief.date}>{brief.date}</time>}
         </div>
         {brief ? (
           <>

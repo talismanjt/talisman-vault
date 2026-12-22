@@ -1,8 +1,10 @@
+<img src="docs/screenshots/vault-keeper.png" width="88" height="88" align="right" alt="The Vault Keeper: an otter holding an olive vault door" />
+
 # Talisman Vault
 
 **A local Mac workspace for your Obsidian vault.** See what to work on today, browse Human notes, and follow Machine tasks and workflows back to the records that explain them.
 
-[Download v1.0.0 for Apple silicon](https://github.com/talismanjt/talisman-vault/releases/tag/v1.0.0) · [Release notes](docs/releases/v1.0.0.md) · [Development](docs/Development.md)
+[Published v1.0.0 download](https://github.com/talismanjt/talisman-vault/releases/tag/v1.0.0) · [v1.1.0 release notes](docs/releases/v1.1.0.md) · [Development](docs/Development.md)
 
 ![Talisman Vault Today dashboard with a recommended task and the latest brief, using synthetic vault data](docs/screenshots/today.png)
 
@@ -41,7 +43,7 @@ The release bundles Electron; you do not need Node or pnpm to run it.
 
 </details>
 
-Screenshots use a synthetic demo vault.
+Screenshots show the 1.1.0 visual refresh using a synthetic demo vault.
 
 ## Run from source
 
@@ -60,6 +62,6 @@ pnpm start
 - `src/`: Stitch-styled React workspace.
 - `tests/`: synthetic vault fixtures and desktop checks.
 
-[Design](DESIGN.md) · [Architecture](docs/Architecture.md) · [Development and checks](docs/Development.md) · [Agent workflow](AGENTS.md) · [Release history](docs/releases/v1.0.0.md)
+[Design](DESIGN.md) · [Architecture](docs/Architecture.md) · [Development and checks](docs/Development.md) · [Agent workflow](AGENTS.md) · [v1.0.0 notes](docs/releases/v1.0.0.md)
 
 The Talisman Vault project in Obsidian retains decisions, tasks, daily activity and its project Graphify graph. The application repository has a separate code graph and excludes release outputs and private vault data.

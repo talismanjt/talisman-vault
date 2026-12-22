@@ -1,8 +1,9 @@
-import { BookOpen, Box, CalendarDays, Columns3, FolderOpen, RefreshCw, Search, UserRound, Workflow, Bot } from 'lucide-react'
+import { BookOpen, CalendarDays, Columns3, FolderOpen, RefreshCw, Search, UserRound, Workflow, Bot } from 'lucide-react'
 import { type Ref, type ReactNode } from 'react'
 import type { VaultSnapshot } from '../../shared/contracts.js'
 import { pageLabels, type Page, type View, type Workspace } from '../lib/workspace'
 import { Button } from './ui/button'
+import keeper from '../assets/vault-keeper.svg'
 
 const pageIcons = {
   today: CalendarDays,
@@ -41,9 +42,9 @@ export function Shell({
         document.getElementById('main-content')?.focus()
       }}>Skip to content</a>
       <aside className="rail" aria-label="App rail">
-        <Button variant="primary" size="icon" className="brand-mark" onClick={() => onNavigate('today')}
+        <Button variant="ghost" size="icon" className="brand-mark" onClick={() => onNavigate('today')}
           aria-label="Talisman Vault — Today" title="Today">
-          <Box />
+          <img src={keeper} alt="" width={36} height={36} />
         </Button>
         <nav aria-label={`${view.workspace} navigation`}>
           {pages.map((page) => {

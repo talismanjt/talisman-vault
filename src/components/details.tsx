@@ -1,4 +1,4 @@
-import { ExternalLink, FileText, PanelRightClose } from 'lucide-react'
+import { ExternalLink, PanelRightClose } from 'lucide-react'
 import type { Ref } from 'react'
 import type { VaultSnapshot } from '../../shared/contracts.js'
 import type { Selection } from '../lib/workspace'
@@ -32,14 +32,13 @@ export function Details({ snapshot, selection, headingRef, onClose, onOpenSource
 
   return (
     <aside className="inspector" aria-labelledby="inspector-title">
-      <div className="inspector-header">
-        <p className="eyebrow"><FileText size={14} aria-hidden="true" /> Source details</p>
-        <Button variant="ghost" size="icon" aria-label="Close details" title="Close details" onClick={onClose}>
-          <PanelRightClose />
-        </Button>
-      </div>
       <div className="inspector-content">
-        <h2 id="inspector-title" ref={headingRef} tabIndex={-1}>{source.title}</h2>
+        <div className="inspector-heading">
+          <h2 id="inspector-title" ref={headingRef} tabIndex={-1}>{source.title}</h2>
+          <Button variant="ghost" size="icon" aria-label="Close details" title="Close details" onClick={onClose}>
+            <PanelRightClose />
+          </Button>
+        </div>
         <p className="source-path mono">{source.path}</p>
         <Button variant="primary" onClick={() => onOpenSource(source.path)}>
           <ExternalLink /> Open in Obsidian

@@ -28,10 +28,17 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     page.on('pageerror', error => errors.push(error.message))
     await page.getByRole('button', { name: 'Connect vault' }).click({ timeout: 5000 })
     await expect(page.getByRole('heading', { name: /today/i })).toBeVisible()
+    const appMark = page.getByRole('button', { name: 'Talisman Vault — Today' }).locator('img')
+    await expect(appMark).toBeVisible()
+    await expect.poll(() => appMark.evaluate(image => image.naturalWidth)).toBeGreaterThan(0)
+    for (const label of ['Machine workspace', 'Now recommendation', 'From the vault']) {
+      await expect(page.getByText(label, { exact: true })).toHaveCount(0)
+    }
     await expect(page.getByRole('heading', { name: taskTitle })).toBeVisible()
     await page.getByRole('button', { name: /view task on kanban/i }).click()
     await expect(page.getByRole('heading', { name: /kanban/i })).toBeVisible()
     await expect(page.getByRole('complementary').getByRole('heading', { name: taskTitle })).toBeVisible()
+    await expect(page.getByText('Source details', { exact: true })).toHaveCount(0)
     await expect(page.getByText('01 Machine/Workflows/Notebook/README.md', { exact: true })).toBeVisible()
     await expect(page.getByText('Manually verified', { exact: true })).toBeVisible()
     const blocked = await page.evaluate(async () => {

@@ -12,6 +12,21 @@ const manifest = JSON.parse(await readFile(join(repo, 'package.json'), 'utf8'))
 const stage = await mkdtemp(join(tmpdir(), 'talisman-release-'))
 
 try {
+  const iconset = join(stage, 'VaultKeeper.iconset')
+  const appIcon = join(stage, 'VaultKeeper.icns')
+  const artwork = join(stage, 'vault-keeper.png')
+  const logo = join(repo, 'src', 'assets', 'vault-keeper.svg')
+  await mkdir(iconset)
+  execFileSync('/usr/bin/sips', ['-s', 'format', 'png', '-z', '1024', '1024', logo, '--out', artwork])
+  for (const size of [16, 32, 128, 256, 512]) {
+    for (const scale of [1, 2]) {
+      const pixels = String(size * scale)
+      const file = `icon_${size}x${size}${scale === 2 ? '@2x' : ''}.png`
+      execFileSync('/usr/bin/sips', ['-z', pixels, pixels, artwork, '--out', join(iconset, file)])
+    }
+  }
+  execFileSync('/usr/bin/iconutil', ['-c', 'icns', iconset, '-o', appIcon])
+
   const source = join(stage, 'app')
   await mkdir(join(source, 'node_modules'), { recursive: true })
   await cp(join(repo, 'dist'), join(source, 'dist'), { recursive: true })
@@ -33,6 +48,7 @@ try {
     appBundleId: 'com.talismantimpac.talisman-vault',
     appCategoryType: 'public.app-category.productivity',
     electronVersion: manifest.devDependencies.electron,
+    icon: appIcon,
     platform: 'darwin',
     arch: process.arch,
     asar: true,
