@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import guide from '../../../docs/Help.md?raw'
 import { SettingsMarkdown } from './settings-markdown'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { SearchField } from '@/components/shared/search-field'
 import './settings-guide.css'
 
 // Use the document's own fragments (including GitHub's punctuation rules).
@@ -55,7 +55,7 @@ export function AboutGuide() {
       event.preventDefault()
       if (results.length) setTopic(results[0])
     }}>
-      <Input ref={search} type="search" aria-label="Search guide" placeholder="Search guide" value={query}
+      <SearchField ref={search} aria-label="Search guide" placeholder="Search guide" value={query}
         onChange={event => { setQuery(event.currentTarget.value); setTopic(undefined) }} />
       {query && <Button onClick={() => { setQuery(''); showContents() }}>Clear search</Button>}
     </form>
@@ -70,7 +70,7 @@ export function AboutGuide() {
         </Button>
       </div>
       <SettingsMarkdown text={topic.text} link={(label, target) => {
-        if (target === '#contents') return <button type="button" onClick={showContents}>{label}</button>
+        if (target === '#contents') return <Button variant="link" type="button" onClick={showContents}>{label}</Button>
         const destination = topics.find(item => `#${item.id}` === target)
         return destination && topicLink(destination, label)
       }} />

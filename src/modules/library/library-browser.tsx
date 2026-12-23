@@ -1,5 +1,6 @@
+import { EmptyState } from '@/components/shared/feedback'
 import { BookOpen, ExternalLink, LayoutList, Plus, Table2, X } from 'lucide-react'
-import { Dialog } from 'radix-ui'
+import { Dialog } from '@/components/ui/dialog'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -114,10 +115,10 @@ export function LibraryBrowser({ vaultId, notes, workspace, selectedPath, onSele
       <LibraryFilters filters={filters} index={index} recentCount={recentCount} bookmarkCount={bookmarks.size}
         search={search} onChange={change}
         onResults={() => list.current?.querySelector<HTMLButtonElement>('.note-row')?.focus()} />
-      {outside && <button type="button" className="note-row library-outside" aria-pressed="true"
+      {outside && <Button variant="item" type="button" className="note-row library-outside" aria-pressed="true"
         onClick={() => onSelect({ kind: 'note', path: outside.note.path })}>
         Outside filters · {outside.note.title}
-      </button>}
+      </Button>}
       <div className="library-actions">
         <span className="mono muted" role="status">{results.length} of {notes.length} indexed</span>
         {filtered && <Button variant="ghost" onClick={() => {
@@ -129,10 +130,10 @@ export function LibraryBrowser({ vaultId, notes, workspace, selectedPath, onSele
       </div>
       <Results list={list} rows={shown} table={table} selectedPath={selection} bookmarks={bookmarks}
         onOpen={path => onSelect({ kind: 'note', path })} onBookmark={toggleBookmark} />
-      {!results.length && <p className="empty-copy">{!notes.length ? `No ${workspace} notes indexed.`
+      {!results.length && <EmptyState>{!notes.length ? `No ${workspace} notes indexed.`
         : scope === 'Bookmarks' && !bookmarks.size ? 'No indexed bookmarks. Use the bookmark beside a note to save it here.'
         : scope === 'Recents' && !recentCount ? 'Open a note to see it here.'
-        : 'No notes match these filters.'}</p>}
+        : 'No notes match these filters.'}</EmptyState>}
       {pages > 1 && <div className="library-actions">
         <Button disabled={!page} onClick={() => turnPage(page - 1)}>Previous</Button>
         <span className="mono" role="status">Page {page + 1} of {pages}</span>

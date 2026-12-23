@@ -1,3 +1,5 @@
+import { Checkbox } from '@/components/ui/choice'
+import { NativeSelect } from '@/components/ui/native-select'
 import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { baseViewNames, evaluateBase } from '../../../shared/base-tables'
 import type { VaultNote, VaultSnapshot } from '../../../shared/contracts'
@@ -32,10 +34,10 @@ function BaseTable({ base, view, context, notes, indexed, follow }: {
   }, [base, current, context, notes])
   const { table } = result
   return <section className="reader-inset">
-    {names.length > 0 && <label>{base.title} <select aria-label={`View of ${base.title}`} value={current} onChange={event => setSelected(event.target.value)}>
+    {names.length > 0 && <label>{base.title} <NativeSelect aria-label={`View of ${base.title}`} value={current} onChange={event => setSelected(event.target.value)}>
       {!names.includes(current) && <option disabled value={current}>{current} (missing)</option>}
       {names.map(name => <option key={name}>{name}</option>)}
-    </select></label>}
+    </NativeSelect></label>}
     <p role="status" className="muted">{table
       ? <>{table.rows.length < table.total && `First ${table.rows.length} of `}{table.total} matching {table.total === 1 ? 'note' : 'notes'} in the index</>
       : `${result.error} Open the Base in Obsidian to inspect this view.`}</p>
@@ -46,9 +48,9 @@ function BaseTable({ base, view, context, notes, indexed, follow }: {
           const title = indexed.get(path)?.title || path
           return <Fragment key={path}>
             {group !== undefined && table.rows[i - 1]?.group !== group && <tr><th colSpan={table.columns.length}>{group || 'Ungrouped'}</th></tr>}
-            <tr>{cells.map((cell, j) => <td key={j}>{j ? cell : <button title={path}
+            <tr>{cells.map((cell, j) => <td key={j}>{j ? cell : <Button variant="link" title={path}
               aria-label={cell && cell !== title ? `${cell} · ${title}` : title}
-              onClick={() => follow(path)}>{cell || title}</button>}</td>)}</tr>
+              onClick={() => follow(path)}>{cell || title}</Button>}</td>)}</tr>
           </Fragment>
         })}</tbody>
       </table>
@@ -58,7 +60,7 @@ function BaseTable({ base, view, context, notes, indexed, follow }: {
 
 function SourceTask({ checked, children }: { checked: boolean; children: ReactNode }) {
   const label = useId()
-  return <><input disabled type="checkbox" checked={checked} aria-labelledby={label} /> <span id={label}>{children}</span></>
+  return <><Checkbox disabled checked={checked} aria-labelledby={label} /> <span id={label}>{children}</span></>
 }
 
 const heading = /^(#{1,6})\s+(.+)$/
@@ -115,7 +117,7 @@ function content(note: VaultNote, fragment: string, notes: VaultNote[], resolve:
         if (result.status !== 'resolved') {
           nodes.push(<span className="muted" key={key}>{caption} ({result.status === 'ambiguous' ? 'ambiguous' : 'unavailable here'})</span>)
         } else {
-          nodes.push(<button key={key} title={result.path} onClick={() => follow(result.path, anchor)}>{caption}</button>)
+          nodes.push(<Button variant="link" key={key} title={result.path} onClick={() => follow(result.path, anchor)}>{caption}</Button>)
         }
       }
     }
@@ -147,7 +149,7 @@ function content(note: VaultNote, fragment: string, notes: VaultNote[], resolve:
       else if (/\.base$/i.test(source.path)) {
         output.push(<BaseTable key={key} base={source} view={anchor} context={note} notes={notes} indexed={indexed} follow={follow} />)
       } else output.push(<section className="reader-inset" key={key}>
-        <button onClick={() => follow(source.path, anchor)}>{source.title}</button>
+        <Button variant="link" onClick={() => follow(source.path, anchor)}>{source.title}</Button>
         {content(source, anchor, notes, resolve, indexed, follow)}
       </section>)
     } else if (line.includes('|') && /^\s*\|?\s*:?-{3,}:?\s*\|/.test(lines[i] ?? '')) {
@@ -223,11 +225,11 @@ export default function NoteReader({ note, snapshot, fragment, onFollow }: Reade
         {!!logs.length && <details>
           <summary>Reading history · {logs.length}</summary>
           <p>From the matching Reading Logs folder, by filename.</p>
-          {logs.map(log => <p key={log.path}><button onClick={() => follow(log.path)}>{log.title} · {log.path.split('/').at(-1)}</button></p>)}
+          {logs.map(log => <p key={log.path}><Button variant="link" onClick={() => follow(log.path)}>{log.title} · {log.path.split('/').at(-1)}</Button></p>)}
         </details>}
       </>}
       <details><summary>Backlinks · {backlinks.length}</summary>
-        {backlinks.map(item => <p key={item.path}><button onClick={() => follow(item.path)}>{item.title} · {item.path}</button></p>)}
+        {backlinks.map(item => <p key={item.path}><Button variant="link" onClick={() => follow(item.path)}>{item.title} · {item.path}</Button></p>)}
       </details>
     </div>
     <div className="mt-2 hidden [.library-area_&]:block">

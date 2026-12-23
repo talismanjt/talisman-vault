@@ -1,9 +1,6 @@
 .settings { display: grid; grid-template-columns: minmax(150px, 190px) minmax(0, 1fr); gap: 20px; max-width: 1120px; }
-.settings-tabs { display: flex; flex-direction: column; align-self: start; gap: 3px; padding: 7px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
-.settings-tab { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 9px; border-radius: 7px; cursor: pointer; text-align: left; }
-.settings-tab svg { flex: none; }
-.settings-tab:hover { background: var(--raised); }
-.settings-tab[data-state="active"] { background: var(--selection); color: var(--primary); }
+.settings-tabs { flex-direction: column; align-self: start; padding: 6px; }
+.settings-tabs .settings-tab { justify-content: start; text-align: start; }
 .settings-content { min-width: 0; }
 .settings-panel { display: grid; gap: 12px; margin-bottom: 14px; padding: clamp(16px, 2.5vw, 24px); background: var(--panel); border: 1px solid var(--line); border-radius: 13px; }
 .settings-panel h2 { font-size: 23px; line-height: 1.2; }

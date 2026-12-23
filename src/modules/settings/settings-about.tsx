@@ -65,13 +65,13 @@ export function AboutNotes({ version, latest }: { version?: string; latest?: str
 function releaseLink(label: string, target: string) {
   const note = releaseNotes.find(item => target === `v${item.version}.md`)
   if (!note) return label
-  return <button type="button" onClick={() => {
+  return <Button variant="link" type="button" onClick={() => {
     const disclosure = document.getElementById(`release-${note.version}`)
     if (!(disclosure instanceof HTMLDetailsElement)) return
     disclosure.open = true
     disclosure.querySelector('summary')?.focus()
     disclosure.scrollIntoView({ block: 'start' })
-  }}>{label}</button>
+  }}>{label}</Button>
 }
 
 export function AboutCredits({ packaged, busy, onOpen }: {

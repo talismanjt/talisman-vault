@@ -1,3 +1,4 @@
+import { Checkbox, Radio } from '@/components/ui/choice'
 import { useContext, useRef, useState } from 'react'
 import { defaultAppearance } from '../../../shared/appearance'
 import { wallpapers } from '../../../shared/contracts'
@@ -43,7 +44,7 @@ export default function Appearance({ preferences: prefs, onChange }: {
   function choices<K extends 'theme' | 'layout' | 'surface' | 'motion'>(key: K, title: string, options: Record<Preferences[K], string>) {
     return <fieldset className="settings-choice"><legend>{title}</legend><div>
       {Object.entries(options).map(([value, label]) => <label key={value}>
-        <input type="radio" name={key} checked={prefs[key] === value} onChange={() => onChange({ ...prefs, [key]: value })} />
+        <Radio name={key} checked={prefs[key] === value} onChange={() => onChange({ ...prefs, [key]: value })} />
         <span>{String(label)}</span>
       </label>)}
     </div></fieldset>
@@ -102,7 +103,7 @@ export default function Appearance({ preferences: prefs, onChange }: {
           {(Object.keys(wallpapers) as (keyof typeof wallpapers)[]).map(id =>
             <label key={id}>
               <img loading="lazy" src={`./wallpapers/${id}-${state.dark ? 'dark' : 'light'}.jpg`} alt="" />
-              <span><input type="radio" name="wallpaper" checked={prefs.wallpaper === id}
+              <span><Radio name="wallpaper" checked={prefs.wallpaper === id}
                 onChange={() => onChange({ ...prefs, wallpaper: id, surface: prefs.surface === 'layered' ? 'layered' : 'illustrated' })} />
                 {wallpapers[id]}</span>
             </label>)}
@@ -137,7 +138,7 @@ export default function Appearance({ preferences: prefs, onChange }: {
       {choices('motion', 'Motion', { system: 'Follow system', cinematic: 'Cinematic', balanced: 'Balanced', minimal: 'Minimal', off: 'Off' })}
       <label className="settings-toggle"><span><strong>Low power</strong>
         <small>Limit motion and disable navigation blur. Also active on battery. System Reduce Motion always takes priority.</small></span>
-        <input type="checkbox" role="switch" aria-label="Low power" checked={prefs.lowPower}
+        <Checkbox role="switch" aria-label="Low power" checked={prefs.lowPower}
           onChange={event => onChange({ ...prefs, lowPower: event.currentTarget.checked })} /></label>
     </fieldset>
   </section>

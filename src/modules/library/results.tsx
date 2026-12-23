@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/choice'
 import { BookOpen, Bookmark, Clapperboard, FileText, LibraryBig, Newspaper, NotebookPen, ScanText, ScrollText, Table2, Tv, Video } from 'lucide-react'
 import type { RefObject } from 'react'
 import type { CatalogRow } from './catalog'
@@ -26,7 +28,7 @@ export function Results({ list, rows, table, selectedPath, bookmarks, onOpen, on
     // including when the metadata and bookmark are in separate table cells.
     const mark = (
       <label className="library-bookmark" title={`${label} · Right arrow from note, then Space`}>
-        <input type="checkbox" tabIndex={-1} aria-label={label} aria-description={note.path} checked={marked}
+        <Checkbox tabIndex={-1} aria-label={label} aria-description={note.path} checked={marked}
           onChange={() => onBookmark(note.path, i)}
           onKeyDown={event => {
             if (event.key !== 'ArrowLeft') return
@@ -37,7 +39,7 @@ export function Results({ list, rows, table, selectedPath, bookmarks, onOpen, on
       </label>
     )
     const open = (
-      <button className="note-row" type="button" aria-pressed={selectedPath === note.path}
+      <Button variant="item" className="note-row" type="button" aria-pressed={selectedPath === note.path}
         aria-label={`${note.title} · ${type} · ${note.path}`}
         aria-description={`${marked ? 'Bookmarked. ' : ''}Right arrow then Space to toggle bookmark. ${statusLabel} ${details} ${excerpt}`}
         onKeyDown={event => {
@@ -54,7 +56,7 @@ export function Results({ list, rows, table, selectedPath, bookmarks, onOpen, on
           </span>}
           {!table && excerpt && <span className="library-excerpt muted">{excerpt}</span>}
         </span>
-      </button>
+      </Button>
     )
     return table ? <tr key={note.path}>
       <th scope="row">{open}</th>

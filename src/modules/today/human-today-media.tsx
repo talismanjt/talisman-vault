@@ -1,5 +1,7 @@
+import { Checkbox } from '@/components/ui/choice'
+import { NativeSelect } from '@/components/ui/native-select'
 import { ArrowRight, ExternalLink, NotebookPen, RefreshCw, Video, X } from 'lucide-react'
-import { Dialog } from 'radix-ui'
+import { Dialog } from '@/components/ui/dialog'
 import { useMemo, useRef, useState } from 'react'
 import type { VaultSnapshot } from '../../../shared/contracts'
 import { markdownProse } from '../../../shared/markdown'
@@ -114,11 +116,11 @@ function TopicMappings({ vaultId, pins, tags, saved, onSaved }: TopicMappingsPro
     {!topics.length ? <p>Save a pinned topic first.</p> : <>
       <div className="video-facets">
         <label>Saved topic
-          <select value={topic} onChange={event => setSelected(event.target.value)}>
+          <NativeSelect value={topic} onChange={event => setSelected(event.target.value)}>
             {topics.map(name => <option key={name} value={name}>
               {name}{!pins.includes(name) && ' (unpinned)'} · {draft.filter(pair => pair.topic === name).length}
             </option>)}
-          </select>
+          </NativeSelect>
         </label>
       </div>
       {!pins.includes(topic) && <p className="muted">These mappings are inactive until you pin this topic again.</p>}
@@ -126,7 +128,7 @@ function TopicMappings({ vaultId, pins, tags, saved, onSaved }: TopicMappingsPro
         <legend>Extra tags for {topic}</legend>
         <div className="tidbit-mapping-tags">
           {open && choices.map(tag => <label key={tag}>
-            <input type="checkbox" checked={checked.has(tag)} onChange={() => toggle(tag)}
+            <Checkbox checked={checked.has(tag)} onChange={() => toggle(tag)}
               disabled={!checked.has(tag) && (draft.length >= mappingLimit || (!previous.includes(tag) && !pins.includes(topic)))} />
             <span>{tag}{!available.has(tag) && ' (no current tidbits)'}</span>
           </label>)}
@@ -248,7 +250,7 @@ export function HumanTodayMedia({ snapshot, onOpenSource, onShowVideos }: HumanT
     </section>
     <Dialog.Root open={Boolean(preview)} onOpenChange={open => { if (!open) { setPreview(null); setRevealed(false) } }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="tidbit-preview-overlay" />
+        <Dialog.Overlay />
         {preview && <Dialog.Content className="tidbit-preview" aria-describedby={undefined}
           onOpenAutoFocus={event => { event.preventDefault(); previewTitle.current?.focus() }}
           onCloseAutoFocus={event => { event.preventDefault(); previewTrigger.current?.focus() }}>

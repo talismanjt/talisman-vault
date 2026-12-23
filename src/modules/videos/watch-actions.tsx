@@ -1,4 +1,5 @@
-import { Dialog } from 'radix-ui'
+import { ErrorMessage } from '@/components/shared/feedback'
+import { Dialog } from '@/components/ui/dialog'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { VideoRecord, WatchSelection, WatchState } from '../../../shared/contracts.js'
 import { Button } from '@/components/ui/button'
@@ -156,7 +157,7 @@ export function WatchActions({ vaultId, videos, groups, selection, onRefresh }: 
     <div className="video-watch-actions">
       <div ref={feedback} tabIndex={-1} className="video-watch-feedback">
         <p role="status">{notice}</p>
-        {writeError && <p role="alert">{writeError}</p>}
+        {writeError && <ErrorMessage>{writeError}</ErrorMessage>}
       </div>
       {active && <>
         {(matching.size > 0 || checked.size > 0) && <div className="video-selection-bar">
@@ -171,7 +172,7 @@ export function WatchActions({ vaultId, videos, groups, selection, onRefresh }: 
           <Dialog.Root open={preview !== null} onOpenChange={open => setPreview(open ? videos : null)}>
             {checked.size > 0 && <Dialog.Trigger asChild><Button ref={trigger} variant="primary">Preview removal</Button></Dialog.Trigger>}
             <Dialog.Portal>
-              <Dialog.Overlay className="video-reader-overlay" />
+              <Dialog.Overlay />
               <Dialog.Content className="video-removal"
                 onOpenAutoFocus={event => { event.preventDefault(); cancel.current?.focus() }}
                 onCloseAutoFocus={event => {
@@ -197,7 +198,7 @@ export function WatchActions({ vaultId, videos, groups, selection, onRefresh }: 
                 </p>
                 <div className="video-removal-actions">
                   <Dialog.Close asChild><Button ref={cancel}>Cancel</Button></Dialog.Close>
-                  <Button variant="primary" disabled={!!blocked}
+                  <Button variant="destructive" disabled={!!blocked}
                     onClick={() => void write('remove', () => window.vault.removeWatches(vaultId, request))}>
                     Remove records
                   </Button>
@@ -207,7 +208,7 @@ export function WatchActions({ vaultId, videos, groups, selection, onRefresh }: 
           </Dialog.Root>
         </div>}
         {readError && <div className="video-selection-bar">
-          <p role="alert">{readError}</p>
+          <ErrorMessage>{readError}</ErrorMessage>
           <Button onClick={() => setRetry(value => value + 1)}>Retry watch history</Button>
         </div>}
         {!!state?.removed.length && <details className="video-filters video-removed">

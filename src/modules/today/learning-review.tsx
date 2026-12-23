@@ -1,3 +1,4 @@
+import { ErrorMessage } from '@/components/shared/feedback'
 import { ArrowLeft, ArrowRight, ChevronDown, ExternalLink, Eye, EyeOff, NotebookPen } from 'lucide-react'
 import { useId, useMemo, useRef, useState } from 'react'
 import type { ReviewCard, VaultSnapshot } from '../../../shared/contracts.js'
@@ -183,11 +184,11 @@ export function ReviewQueue({ snapshot, onOpenSource, today }: Props) {
     {unreadable > 0 && <p className="muted">{unreadable} {unreadable === 1 ? 'card' : 'cards'} in the {brief?.date} brief
       {' '}without a readable prompt and answer. Not counted.</p>}
     {!saved ? <>
-      <p role="alert">Local review history is unreadable. Scheduling is paused to protect existing grades.</p>
+      <ErrorMessage>Local review history is unreadable. Scheduling is paused to protect existing grades.</ErrorMessage>
       <Button onClick={() => setSaved(loadHistory(key))}>Retry history</Button>
     </> : <>
       <p role="status" className="learning-feedback">{feedback}</p>
-      {error && <p role="alert">{error}</p>}
+      {error && <ErrorMessage>{error}</ErrorMessage>}
       {card ? <>
         <p className="human-review-intro">{item.date
           ? <>{item.date < today ? 'Overdue' : 'Due'} <time dateTime={item.date}>{item.date}</time> · {item.origin}</>

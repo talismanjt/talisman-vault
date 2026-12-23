@@ -29,10 +29,10 @@ function WeekStrip({ day, today, onChange }: { day: string; today: string; onCha
     <Button variant="ghost" size="icon" aria-label="Previous week" onClick={() => onChange(shiftDay(day, -7))}><ChevronLeft /></Button>
     {Array.from({ length: 7 }, (_, index) => {
       const date = shiftDay(monday, index)
-      return <button type="button" key={date} aria-label={dayLabel(date)} aria-pressed={date === day}
+      return <Button variant="item" type="button" key={date} aria-label={dayLabel(date)} aria-pressed={date === day}
         aria-current={date === today ? 'date' : undefined} onClick={() => onChange(date)}>
         <span>{weekday(date)}</span><time dateTime={date}>{Number(date.slice(-2))}</time>
-      </button>
+      </Button>
     })}
     <Button variant="ghost" size="icon" aria-label="Next week" onClick={() => onChange(shiftDay(day, 7))}><ChevronRight /></Button>
   </div>
@@ -55,12 +55,12 @@ function AgendaGroup({ label, icon: Icon, items, selected, onSelect, action, emp
     </div>
     {!items.length && <p className="agenda-empty">{empty}</p>}
     {items.slice(0, limit).map(item => (
-      <button key={item.key} type="button" className="agenda-row" aria-pressed={selected === item.key}
+      <Button variant="item" key={item.key} type="button" className="agenda-row" aria-pressed={selected === item.key}
         aria-controls="agenda-preview" onClick={event => onSelect(item.key, event.currentTarget)}>
         <span><strong>{item.title}</strong><span>{item.detail}</span></span>
         {item.check ? <HealthBadge status={item.check.status} /> : <span className="agenda-state" data-status={item.status}>{item.status}</span>}
         <ChevronRight size={15} aria-hidden="true" />
-      </button>
+      </Button>
     ))}
     {items.length > limit && <Button variant="ghost" className="agenda-more"
       onClick={event => {

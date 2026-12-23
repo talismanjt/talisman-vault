@@ -18,7 +18,6 @@
 .note-reading :is(blockquote, .reader-inset, pre) { background: var(--inset); border-radius: 6px; padding: 12px; }
 .note-reading blockquote { border-inline-start: 3px solid var(--saddle); }
 .note-reading pre { white-space: pre-wrap; font: 13px/1.65 var(--mono-font); }
-.reader-inset select { max-width: 100%; padding: 4px; color: var(--foreground); background: var(--panel); }
 .reader-table { overflow: auto; max-height: 40vh; font-size: 14px; }
 .reader-table table { width: 100%; border-collapse: collapse; }
 .reader-table :is(th, td) { min-width: 8em; text-align: left; padding: .45em; border-bottom: 1px solid var(--line); }
@@ -63,12 +62,6 @@
   .note-reading blockquote { border-inline-start-color: var(--primary); }
   .note-reading details { border-top: 1px solid var(--line); padding-top: 8px; }
   .note-reading summary { font-size: 14px; font-weight: 600; }
-  .reader-inset select {
-    min-height: 36px;
-    border: 1px solid var(--border-control);
-    border-radius: 8px;
-    background: var(--raised);
-  }
   .reader-table { scroll-padding: 6px; }
   .reader-table th { background: var(--panel-solid); }
   .reader-table tr:focus-within { background: var(--selection); }

@@ -1,3 +1,4 @@
+import { ErrorMessage } from '@/components/shared/feedback'
 import { CheckCircle2, ExternalLink, GitBranch, Settings2, UserRound } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { GitHubAccount, RepositoryStatus, SourceProgress } from '../../../shared/contracts.js'
@@ -43,7 +44,7 @@ function SignInCode({ code, attemptId, browserFailed }: { code: string; attemptI
     <p>Enter this code only at <strong>https://github.com/login/device</strong></p>
     <Input aria-label="Temporary GitHub code" value={code} readOnly autoComplete="off"
       spellCheck={false} onFocus={event => event.currentTarget.select()} />
-    {(manualFailed ?? browserFailed) && <p role="alert">The browser did not open. Try again or type the address above in your browser.</p>}
+    {(manualFailed ?? browserFailed) && <ErrorMessage>The browser did not open. Try again or type the address above in your browser.</ErrorMessage>}
     <Button onClick={() => void window.vault.utilities.openGitHubDevice(attemptId)
       .then(() => setManualFailed(false), () => setManualFailed(true))}>Open GitHub device page <ExternalLink aria-hidden="true" /></Button>
     <small className="muted">Keep Profile open while you approve. Never share this code.</small>

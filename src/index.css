@@ -228,7 +228,7 @@ select.control-field { text-overflow: ellipsis; padding-inline: 8px 4px; cursor:
   border-radius: var(--radius);
   background: var(--panel);
 }
-.workspace-switch .button { flex: 1; min-height: 32px; padding: 3px 5px; gap: 5px; }
+.workspace-switch .button { flex: 1; padding: 3px 5px; gap: 5px; }
 .commands { justify-content: flex-end; }
 kbd {
   color: var(--muted);
@@ -451,17 +451,21 @@ kbd {
   overflow-wrap: anywhere;
 }
 
-.search-overlay { position: fixed; inset: 0; z-index: 5; background: var(--scrim); }
-.search-dialog {
+:where(.dialog-overlay) { position: fixed; inset: 0; z-index: 5; background: var(--scrim); }
+:where(.dialog-content) {
+  --dialog-top: min(8dvh, 64px);
+  --dialog-width: 560px;
   position: fixed;
   z-index: 6;
-  top: min(12vh, 92px);
+  top: var(--dialog-top);
   left: 50%;
   transform: translateX(-50%);
-  width: min(560px, calc(100vw - 24px));
-  max-height: calc(100dvh - min(12vh, 92px) - 12px);
+  width: min(var(--dialog-width), calc(100% - 24px));
+  max-height: calc(100dvh - var(--dialog-top) - 12px);
   overflow: auto;
-  padding: 14px 16px 16px;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  padding: 16px;
   border: 1px solid var(--border-control);
   border-radius: 12px;
   background: var(--panel);
@@ -470,20 +474,6 @@ kbd {
 .search-title { display: flex; justify-content: space-between; align-items: center; }
 .search-title h2 { font-size: 20px; }
 .search-description { color: var(--muted); margin-bottom: 12px; }
-.search-field {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 10px;
-  border: 1px solid var(--border-control);
-  border-radius: 6px;
-  background: var(--inset);
-  color: var(--primary);
-}
-.search-field:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
-.search-field input { min-width: 0; width: 100%; min-height: 40px; color: var(--foreground); }
-.search-field input::placeholder { color: var(--muted); }
-.search-field input:focus-visible { outline: none; }
 .search-feedback { margin: 10px 0 5px; color: var(--muted); }
 .search-result {
   display: flex;

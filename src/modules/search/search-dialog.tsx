@@ -1,5 +1,6 @@
-import { ArrowUpRight, Search, X } from 'lucide-react'
-import { Dialog } from 'radix-ui'
+import { ArrowUpRight, X } from 'lucide-react'
+import { SearchField } from '@/components/shared/search-field'
+import { Dialog } from '@/components/ui/dialog'
 import { useRef, useState } from 'react'
 import type { SearchEntry } from '@/lib/workspace'
 import { Button } from '@/components/ui/button'
@@ -52,10 +53,8 @@ export function SearchDialog({ open, indexed, entries, onOpenChange, onPick, onR
           <Dialog.Description className="search-description">
             Find tasks and notes across Human and Machine. Press Enter for the first match, or Tab to choose a result.
           </Dialog.Description>
-          <div className="search-field">
-            <Search aria-hidden="true" size={17} />
-            <input
-              ref={input} type="search" value={query} aria-label="Search tasks, notes and workflows"
+          <SearchField
+              ref={input} controlSize="lg" value={query} aria-label="Search tasks, notes and workflows"
               placeholder="Search title, path or project…"
               onChange={(event) => { setQuery(event.target.value); setLimit(30) }}
               onKeyDown={(event) => {
@@ -65,16 +64,15 @@ export function SearchDialog({ open, indexed, entries, onOpenChange, onPick, onR
                 }
               }}
             />
-          </div>
           <p className="search-feedback mono" role="status">{feedback}</p>
           {shown.length > 0 && (
             <ul className="search-results" aria-label="Search results">
               {shown.map((entry) => (
                 <li key={`${entry.selection.kind}:${entry.selection.path}`}>
-                  <button type="button" className="search-result" onClick={() => onPick(entry)}>
+                  <Button variant="item" type="button" className="search-result" onClick={() => onPick(entry)}>
                     <span><strong>{entry.title}</strong><small>{entry.view.workspace} · {entry.context}</small></span>
                     <ArrowUpRight aria-hidden="true" size={15} />
-                  </button>
+                  </Button>
                 </li>
               ))}
               {shown.length < results.length && <li><Button onClick={event => {

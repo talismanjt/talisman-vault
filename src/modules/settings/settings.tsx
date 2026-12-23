@@ -1,5 +1,8 @@
+import { ErrorMessage } from '@/components/shared/feedback'
+import { Checkbox, Radio } from '@/components/ui/choice'
+import { Input } from '@/components/ui/input'
 import { Archive, Bell, Database, GitBranch, Info, Monitor, RefreshCw, UserRound } from 'lucide-react'
-import { Tabs } from 'radix-ui'
+import { Tabs } from '@/components/ui/tabs'
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type {
   AppInfo, AutoUpdatePreference, ReleaseInfo,
@@ -159,7 +162,7 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
 
   function toggle(key: ToggleKey, title: string, description: string) {
     return <label className="settings-toggle"><span><strong>{title}</strong><small>{description}</small></span>
-      <input type="checkbox" role="switch" checked={preferences[key]}
+      <Checkbox role="switch" checked={preferences[key]}
         onChange={event => onChange({ ...preferences, [key]: event.currentTarget.checked })} />
     </label>
   }
@@ -207,7 +210,7 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
     </Tabs.List>
     <div className="settings-content">
       <div className="settings-live" role="status">{busy ? `${busy}…` : message}</div>
-      {error && <p role="alert" className="notice notice-error">{error}</p>}
+      {error && <ErrorMessage className="notice notice-error">{error}</ErrorMessage>}
       <Tabs.Content value="appearance">
         <Suspense fallback={<p role="status">Opening Appearance…</p>}>
           <Appearance preferences={preferences} onChange={onChange} />
@@ -254,8 +257,8 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
           {toggle('notifyHealth', 'Recorded health alerts', 'Notify once a day when a dated check from today reports a warning or failure.')}
           <fieldset className="settings-actions">
             <legend>Quiet hours · local time</legend>
-            <label>From <input type="time" value={preferences.quietStart} onChange={event => onChange({ ...preferences, quietStart: event.target.value })} /></label>
-            <label>Until <input type="time" value={preferences.quietEnd} onChange={event => onChange({ ...preferences, quietEnd: event.target.value })} /></label>
+            <label>From <Input controlSize="default" type="time" value={preferences.quietStart} onChange={event => onChange({ ...preferences, quietStart: event.target.value })} /></label>
+            <label>Until <Input controlSize="default" type="time" value={preferences.quietEnd} onChange={event => onChange({ ...preferences, quietEnd: event.target.value })} /></label>
             <Button onClick={() => onChange({ ...preferences, quietStart: '', quietEnd: '' })}>Clear quiet hours</Button>
           </fieldset>
           <small>Enter two different times to pause automatic alerts. Test notifications bypass quiet hours.</small>
@@ -273,7 +276,7 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
             <div>
               {([['off', 'Off'], ['check', 'Check automatically']] as const).map(([value, label]) =>
                 <label key={value}>
-                  <input type="radio" name="auto-update" checked={autoUpdate === value} onChange={() =>
+                  <Radio name="auto-update" checked={autoUpdate === value} onChange={() =>
                     void run('Saving update preference', async () => {
                       setAutoUpdatePreference(await api.setAutoUpdate(value))
                       return 'Update preference saved.'

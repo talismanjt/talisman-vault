@@ -1,5 +1,10 @@
-import { ArrowRight, BookOpen, Bookmark, Check, Clapperboard, ExternalLink, LayoutGrid, List, Play, Search, X } from 'lucide-react'
-import { Dialog } from 'radix-ui'
+import { ErrorMessage } from '@/components/shared/feedback'
+import { Checkbox } from '@/components/ui/choice'
+import { NativeSelect } from '@/components/ui/native-select'
+import { ArrowRight, BookOpen, Bookmark, Check, Clapperboard, ExternalLink, LayoutGrid, List, Play, X } from 'lucide-react'
+import { SearchField } from '@/components/shared/search-field'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Dialog } from '@/components/ui/dialog'
 import { useId, useMemo, useRef, useState } from 'react'
 import type { VideoRecord } from '../../../shared/contracts.js'
 import { Button } from '@/components/ui/button'
@@ -128,7 +133,7 @@ function VideoEntry({ video, day, onRead, saved = false, onToggleBookmark, selec
           <VideoStatus summarized={summarized} />
           {day !== undefined && <span className="video-card-date mono"><WatchDate day={day} /></span>}
           {onToggleSelected && <label className="video-select">
-            <input type="checkbox" checked={!!selected} disabled={selectionDisabled} onChange={onToggleSelected}
+            <Checkbox checked={!!selected} disabled={selectionDisabled} onChange={onToggleSelected}
               aria-label={`Select ${title}${day ? ` watched ${watchedFormat.format(new Date(`${day}T00:00:00.000Z`))}` : ''}`} />
             <span aria-hidden="true">Select</span>
           </label>}
@@ -304,36 +309,28 @@ export function VideoLibrary({ vaultId, videos, initialId, initialDay, onOpenSou
       <div className="video-library-tools">
         {videos.length > 0 && (
           <div className="video-toolbar">
-            <div className="video-search">
-              <Search size={17} aria-hidden="true" />
-              <Input
-                ref={searchRef}
-                type="search"
-                aria-label="Search videos"
-                placeholder="Search videos…"
-                className="video-search-input"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </div>
+            <SearchField className="video-search" ref={searchRef} aria-label="Search videos"
+              placeholder="Search videos…" value={query} onChange={event => setQuery(event.target.value)} />
             <div className="video-controls">
-              <div className="video-toggle-group" role="group" aria-label="Filter videos">
+              {/* Keep pressed-button semantics and a single persistent choice in each group. */}
+              <ToggleGroup type="multiple" value={[filter]} aria-label="Filter videos">
                 {filters.map(({ value, label }) => (
-                  <Button
-                    key={value}
-                    ref={value === 'saved' ? savedFilterRef : undefined}
-                    variant="ghost"
-                    aria-pressed={filter === value}
-                    onClick={() => setFilter(value)}
-                  >{label}</Button>
+                  <ToggleGroupItem key={value} value={value} asChild>
+                    <Button ref={value === 'saved' ? savedFilterRef : undefined}
+                      variant="ghost" onClick={() => setFilter(value)}>{label}</Button>
+                  </ToggleGroupItem>
                 ))}
-              </div>
-              <div className="video-toggle-group" role="group" aria-label="Video layout">
-                <Button variant="ghost" size="icon" aria-label="Grid view" aria-pressed={layout === 'grid'}
-                  title="Grid view" onClick={() => setLayout('grid')}><LayoutGrid aria-hidden="true" /></Button>
-                <Button variant="ghost" size="icon" aria-label="List view" aria-pressed={layout === 'list'}
-                  title="List view" onClick={() => setLayout('list')}><List aria-hidden="true" /></Button>
-              </div>
+              </ToggleGroup>
+              <ToggleGroup type="multiple" value={[layout]} aria-label="Video layout">
+                <ToggleGroupItem value="grid" asChild>
+                  <Button variant="ghost" size="icon" aria-label="Grid view"
+                    title="Grid view" onClick={() => setLayout('grid')}><LayoutGrid aria-hidden="true" /></Button>
+                </ToggleGroupItem>
+                <ToggleGroupItem value="list" asChild>
+                  <Button variant="ghost" size="icon" aria-label="List view"
+                    title="List view" onClick={() => setLayout('list')}><List aria-hidden="true" /></Button>
+                </ToggleGroupItem>
+              </ToggleGroup>
             </div>
           </div>
         )}
@@ -344,20 +341,20 @@ export function VideoLibrary({ vaultId, videos, initialId, initialDay, onOpenSou
               {creators.size > 0 && (
                 <label>
                   <span>Creator</span>
-                  <select value={activeCreator} onChange={(event) => setCreator(event.target.value)}>
+                  <NativeSelect controlSize="lg" value={activeCreator} onChange={(event) => setCreator(event.target.value)}>
                     <option value="">All creators</option>
                     {Array.from(creators, ([value, label]) => <option key={value} value={value}>{label}</option>)}
-                  </select>
+                  </NativeSelect>
                 </label>
               )}
-              <label><span>Summary</span><select value={summaryFilter} onChange={event => setSummaryFilter(event.target.value)}>
+              <label><span>Summary</span><NativeSelect controlSize="lg" value={summaryFilter} onChange={event => setSummaryFilter(event.target.value)}>
                 <option value="">Any summary status</option><option value="yes">Summarized</option><option value="no">No summary</option>
-              </select></label>
+              </NativeSelect></label>
               <label><span>Watched from</span><Input type="date" value={from} onChange={event => setFrom(event.target.value)} /></label>
               <label><span>Watched through</span><Input type="date" value={to} onChange={event => setTo(event.target.value)} /></label>
-              <label><span>Match tags</span><select value={topicMode} onChange={event => setTopicMode(event.target.value === 'all' ? 'all' : 'any')}>
+              <label><span>Match tags</span><NativeSelect controlSize="lg" value={topicMode} onChange={event => setTopicMode(event.target.value === 'all' ? 'all' : 'any')}>
                 <option value="any">Any selected tag</option><option value="all">All selected tags</option>
-              </select></label>
+              </NativeSelect></label>
             </div>
             <div className="video-topic-buttons" role="group" aria-label="Filter by Obsidian tags">
               <Button variant="outline" aria-pressed={untagged} onClick={() => { setUntagged(!untagged); setSelectedTopics([]) }}>Untagged</Button>
@@ -440,7 +437,7 @@ export function VideoLibrary({ vaultId, videos, initialId, initialDay, onOpenSou
         }}
       >
         <Dialog.Portal>
-          <Dialog.Overlay className="video-reader-overlay" />
+          <Dialog.Overlay />
           {selected && (
             <Dialog.Content
               className="video-reader"
@@ -488,7 +485,7 @@ export function VideoLibrary({ vaultId, videos, initialId, initialDay, onOpenSou
                   </>
                 )}
               </div>
-              {activity.error && <p role="alert">Could not save video activity. Changes only apply to this view.</p>}
+              {activity.error && <ErrorMessage>Could not save video activity. Changes only apply to this view.</ErrorMessage>}
               {selected.topics.length > 0 && (
                 <ul className="video-topics" role="list" aria-label="Video topics">
                   {selected.topics.map(topic => <li key={topic}><Button variant="outline" onClick={() => {

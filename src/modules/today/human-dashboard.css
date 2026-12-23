@@ -380,31 +380,11 @@
   margin-block-start: 10px;
 }
 
-.tidbit-preview-overlay {
-  position: fixed;
-  z-index: 5;
-  inset: 0;
-  background: var(--scrim);
-}
-
 .tidbit-preview {
-  position: fixed;
-  z-index: 6;
-  inset-block-start: min(8dvh, 64px);
-  inset-inline-start: 50%;
+  --dialog-width: 640px;
   display: grid;
   gap: 10px;
-  width: min(640px, calc(100% - 24px));
-  max-height: calc(100dvh - min(8dvh, 64px) - 12px);
-  transform: translateX(-50%);
-  overflow: auto;
-  overscroll-behavior: contain;
   padding: clamp(14px, 4vw, 24px);
-  border: 1px solid var(--border-control);
-  border-radius: 12px;
-  background: var(--panel);
-  box-shadow: 0 16px 64px var(--scrim);
-  overflow-wrap: anywhere;
 }
 
 .tidbit-preview-path {
@@ -489,7 +469,6 @@
 }
 
 .daily-copy .human-actions { margin-top: 4px; }
-.daily-copy .button { min-height: 38px; }
 .daily-warning { padding: 8px 16px; color: var(--blocked); }
 .daily-groups { padding: 8px 12px; gap: 4px 8px; }
 .daily-groups details { min-width: 0; }

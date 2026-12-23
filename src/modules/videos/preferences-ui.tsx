@@ -1,3 +1,5 @@
+import { ErrorMessage } from '@/components/shared/feedback'
+import { Checkbox } from '@/components/ui/choice'
 import { Clapperboard } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { VideoRecord } from '../../../shared/contracts.js'
@@ -45,15 +47,15 @@ function ThumbnailControls() {
   return <details className="video-filters video-local">
     <summary>Thumbnail privacy</summary>
     <p>Applies to Today and Videos in all vaults on this Mac. Only logged videos can load images from YouTube.</p>
-    <label><input type="checkbox" checked={mode !== 'hidden'}
+    <label><Checkbox checked={mode !== 'hidden'}
       onChange={event => thumbnails.setMode(event.target.checked ? 'online' : 'hidden')} /> Load YouTube thumbnails</label>
-    <label><input type="checkbox" checked={mode === 'cached'} disabled={mode === 'hidden' || unavailable}
+    <label><Checkbox checked={mode === 'cached'} disabled={mode === 'hidden' || unavailable}
       onChange={event => thumbnails.setMode(event.target.checked ? 'cached' : 'online')} /> Cache newly loaded thumbnails in memory</label>
     {unavailable ? <p role="status">Thumbnail caching isn’t supported in this session.</p> : mode === 'cached' && <>
       <p>Keep up to {thumbnailLimit} images until the app closes. Clearing these copies leaves displayed images and the browser cache alone.</p>
       <Button disabled={!count} onClick={thumbnails.clear}>Clear thumbnail cache ({count})</Button>
     </>}
-    {saveFailed && <p role="alert">Could not save thumbnail privacy. This change only applies until the app closes.</p>}
+    {saveFailed && <ErrorMessage>Could not save thumbnail privacy. This change only applies until the app closes.</ErrorMessage>}
   </details>
 }
 
@@ -127,7 +129,7 @@ export function LocalVideoLists({ activity, videos, onRead }: {
       </ol>}
     </details>
     <ThumbnailControls />
-    {activity.error && <p role="alert">Local video activity storage is unavailable. Changes only apply to this view.</p>}
+    {activity.error && <ErrorMessage>Local video activity storage is unavailable. Changes only apply to this view.</ErrorMessage>}
   </>
 }
 

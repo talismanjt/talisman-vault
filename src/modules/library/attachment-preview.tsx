@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button'
 import { useMemo, useState } from 'react'
 import type { VaultNote } from '../../../shared/contracts'
 import { attachmentPath, attachmentTargets } from '../../../shared/attachment-targets'
@@ -30,13 +31,13 @@ export function useAttachmentPreview(vaultId: string, note: VaultNote) {
     const active = preview?.id === id && preview.note === note ? preview : undefined
     const loading = active && !active.url && !active.failed
     return <span className="reader-image" key={id}>
-      <button type="button" title={target} aria-disabled={loading} aria-expanded={!!active?.url}
+      <Button variant="link" type="button" title={target} aria-disabled={loading} aria-expanded={!!active?.url}
         onClick={() => {
           if (active?.url) setPreview(undefined)
           else if (!loading) void load(id, target)
         }}>
         {loading ? 'Loading image' : active?.url ? 'Hide image' : active?.failed ? 'Retry image' : 'Load image'} · {label}
-      </button>
+      </Button>
       {active?.failed && <span role="status" className="muted">Image unavailable. Check the original in Obsidian.</span>}
       {active?.url && <img src={active.url} alt={label} decoding="async"
         onError={() => setPreview(current => current === active ? { note, id, failed: true } : current)} />}

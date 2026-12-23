@@ -1,3 +1,5 @@
+import { ErrorMessage } from '@/components/shared/feedback'
+import { Radio } from '@/components/ui/choice'
 import { Archive, FolderDown } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { BackupStatus, RecoveryResult } from '../../../shared/contracts.js'
@@ -31,7 +33,7 @@ export function BackupControls({ vaultId, busy, run, size }: BackupProps) {
   }, [api])
 
   if (status === undefined) return <p role="status">Reading backup history…</p>
-  if (!status || vaultId && status.vaultId !== vaultId) return <p role="alert">Cannot verify backup settings. Reconnect the vault and reopen Storage &amp; Memory.</p>
+  if (!status || vaultId && status.vaultId !== vaultId) return <ErrorMessage>Cannot verify backup settings. Reconnect the vault and reopen Storage &amp; Memory.</ErrorMessage>
   const latest = status.history[0]
   const backup = status.history.find(item => item.createdAt === selection) ?? latest
   const reference = backup && vaultId ? { vaultId, createdAt: backup.createdAt } : undefined
@@ -45,7 +47,7 @@ export function BackupControls({ vaultId, busy, run, size }: BackupProps) {
       <p className="muted">The latest {status.retention} records per vault are kept on this Mac. ZIPs are never deleted automatically. Select a record and use Reveal backup to review and remove old copies yourself in Finder.</p>
       {status.history.map(item => <label key={item.path} className="settings-toggle">
         <span style={{ overflowWrap: 'anywhere' }}>{date(item.createdAt)} · {size(item.bytes)}<small>{item.path}</small></span>
-        <input type="radio" name="backup-history" checked={item === backup} disabled={busy} onChange={() => {
+        <Radio name="backup-history" checked={item === backup} disabled={busy} onChange={() => {
           setSelection(item.createdAt)
           setRecovery(undefined)
         }} />
@@ -90,7 +92,7 @@ export function BackupControls({ vaultId, busy, run, size }: BackupProps) {
       <legend>Automatic backups while the app is open</legend>
       <div>{([['off', 'Off'], ['daily', 'Daily'], ['weekly', 'Weekly']] as const).map(([frequency, label]) =>
         <label key={frequency}>
-          <input type="radio" name="backup-frequency" checked={status.frequency === frequency} onChange={() =>
+          <Radio name="backup-frequency" checked={status.frequency === frequency} onChange={() =>
             void run('Saving backup schedule', async () => {
               if (!vaultId || !latest) return
               const result = await api.setBackupSchedule({ vaultId, createdAt: latest.createdAt, frequency })
@@ -105,7 +107,7 @@ export function BackupControls({ vaultId, busy, run, size }: BackupProps) {
       <div><dt>Latest destination</dt><dd className="mono">{status.destination}</dd></div>
       {status.nextAt && <div><dt>Next due</dt><dd>{date(status.nextAt)}</dd></div>}
     </dl> : <small>Use Backup now to choose a destination first.</small>}
-    {status.failedAt && <p role="alert">Automatic backup failed on {date(status.failedAt)}. Scheduling is off. Check the folder and free space, then use Backup now and enable the schedule again.</p>}
+    {status.failedAt && <ErrorMessage>Automatic backup failed on {date(status.failedAt)}. Scheduling is off. Check the folder and free space, then use Backup now and enable the schedule again.</ErrorMessage>}
     <small>Checks run at launch and hourly while a window is open. Daily means every 24 hours; weekly means every 7 days. Backing up to a different folder turns scheduling off.</small>
   </>
 }

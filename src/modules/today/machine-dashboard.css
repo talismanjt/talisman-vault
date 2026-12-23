@@ -114,7 +114,6 @@
   background: var(--saddle-bg);
   font-weight: 650;
 }
-.agenda-actions .button { min-height: 38px; }
 .agenda-path { color: var(--muted); }
 .agenda-project {
   width: 100%;
