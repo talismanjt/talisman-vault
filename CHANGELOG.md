@@ -2,9 +2,13 @@
 
 [Download the latest public release](https://github.com/talismanjt/talisman-vault/releases/latest) · [Product tour](docs/Tour.md) · [Help](docs/Help.md)
 
-Check **Settings → About** for the version you run. Bundled notes include local builds that were never published on GitHub. The publication status below reflects GitHub Releases as of December 23, 2026.
+Check **Settings → About** for the version you run. Bundled notes include local builds that were never published on GitHub. The publication status below reflects GitHub Releases as of December 24, 2026 (Manila).
 
 **Upgrading from 2.4.0?** If you enabled automatic installation, 2.4.0 can install a newer stable release without asking again. Choose **Settings → Update → Off** before the upgrade if you want to decide when to install. Starting with 2.4.1, automatic checks only report updates.
+
+## From 2.10.2 to 2.11.0
+
+The [2.11.0 download](https://github.com/talismanjt/talisman-vault/releases/tag/v2.11.0) brings the separate Videos preview into the full workspace. [Browse by subject, save your take or undo a single watch removal](docs/Help.md#manage-videos-and-watch-history). You can upgrade directly from 2.10.2.
 
 ## From 2.4.0 to 2.7.0
 
@@ -20,7 +24,7 @@ Original release ZIPs record the public releases known when they were built. Abo
 
 | Version and notes | Availability | Highlights |
 | --- | --- | --- |
-| [2.11.0](docs/releases/v2.11.0.md) | Release candidate | Bring the Videos preview, subject filters, personal watch status and single-watch Undo into the 2.10.2 workspace. |
+| [2.11.0](docs/releases/v2.11.0.md) | [Published Dec 24, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.11.0) | Browse videos by subject, preview clips, save personal watch status and opinions, and undo a single watch removal. |
 | [2.10.2](docs/releases/v2.10.2.md) | [Published Dec 23, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.10.2) | Keep paths highlighted while exploring a compact map and restore keyboard focus after reading a note from List. |
 | [2.10.1](docs/releases/v2.10.1.md) | Local build | Package Library, Learning and the full-workspace maps from the same reviewed source. |
 | [2.10.0](docs/releases/v2.10.0.md) | Superseded | Browse source materials, preview formatted notes and revisit each book’s reading logs in Learning. |
