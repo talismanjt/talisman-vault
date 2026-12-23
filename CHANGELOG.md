@@ -6,6 +6,10 @@ Check **Settings → About** for the version you run. Bundled notes include loca
 
 **Upgrading from 2.4.0?** If you enabled automatic installation, 2.4.0 can install a newer stable release without asking again. Choose **Settings → Update → Off** before the upgrade if you want to decide when to install. Starting with 2.4.1, automatic checks only report updates.
 
+## From 2.11.0 to 2.12.0
+
+Install [2.12.0](https://github.com/talismanjt/talisman-vault/releases/tag/v2.12.0) from the Apple silicon ZIP. For future releases, [Settings → Update](docs/Help.md#install-and-update) can download and verify the ZIP before you install it in Finder. Automatic checks only fetch release information.
+
 ## From 2.10.2 to 2.11.0
 
 The [2.11.0 download](https://github.com/talismanjt/talisman-vault/releases/tag/v2.11.0) brings the separate Videos preview into the full workspace. [Browse by subject, save your take or undo a single watch removal](docs/Help.md#manage-videos-and-watch-history). You can upgrade directly from 2.10.2.
@@ -24,7 +28,7 @@ Original release ZIPs record the public releases known when they were built. Abo
 
 | Version and notes | Availability | Highlights |
 | --- | --- | --- |
-| [2.12.0](docs/releases/v2.12.0.md) | Release candidate | Download a verified Mac ZIP in Settings, follow installation steps in Finder and sync developer source separately. |
+| [2.12.0](docs/releases/v2.12.0.md) | [Published Dec 24, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.12.0) | Download a verified Mac ZIP in Settings, follow installation steps in Finder and sync developer source separately. |
 | [2.11.0](docs/releases/v2.11.0.md) | [Published Dec 24, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.11.0) | Browse videos by subject, preview clips, save personal watch status and opinions, and undo a single watch removal. |
 | [2.10.2](docs/releases/v2.10.2.md) | [Published Dec 23, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.10.2) | Keep paths highlighted while exploring a compact map and restore keyboard focus after reading a note from List. |
 | [2.10.1](docs/releases/v2.10.1.md) | Local build | Package Library, Learning and the full-workspace maps from the same reviewed source. |

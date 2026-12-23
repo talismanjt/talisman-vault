@@ -54,4 +54,4 @@ On a larger display, compare the same board in light and dark. These examples us
 
 Start with a note you already care about. Choose one small follow-up, give it a time, then close the card. When you return, the link takes you back to the reason you made it.
 
-[Quick start](../README.md#quick-start) · [Read the guide](Help.md) · [What’s new](https://github.com/talismanjt/talisman-vault/releases/tag/v2.11.0) · [Social preview](marketing/social.png)
+[Quick start](../README.md#quick-start) · [Read the guide](Help.md) · [What’s new](https://github.com/talismanjt/talisman-vault/releases/tag/v2.12.0) · [Social preview](marketing/social.png)

@@ -5,18 +5,22 @@
 <h1 align="center">Talisman Vault</h1>
 <p align="center"><strong>Turn an Obsidian note into a plan for the week.</strong></p>
 <p align="center">
-  <a href="https://github.com/talismanjt/talisman-vault/releases/latest"><img src="docs/marketing/release.svg" alt="Latest public release: v2.11.0" /></a>
+  <a href="https://github.com/talismanjt/talisman-vault/releases/latest"><img src="docs/marketing/release.svg" alt="Latest public release: v2.12.0" /></a>
   <img src="docs/marketing/platform.svg" alt="macOS · Apple silicon" />
   <a href="LICENSE"><img src="docs/marketing/license.svg" alt="License: MIT" /></a>
 </p>
 
-**[Download 2.11.0 for Mac · Apple silicon](https://github.com/talismanjt/talisman-vault/releases/download/v2.11.0/Talisman-Vault-2.11.0-mac-arm64.zip)** · [Quick start](#quick-start) · [Product tour](docs/Tour.md) · [Help](docs/Help.md) · [Changelog](CHANGELOG.md)
+**[Download 2.12.0 for Mac · Apple silicon](https://github.com/talismanjt/talisman-vault/releases/download/v2.12.0/Talisman-Vault-2.12.0-mac-arm64.zip)** · [Quick start](#quick-start) · [Product tour](docs/Tour.md) · [Help](docs/Help.md) · [Changelog](CHANGELOG.md)
 
 Talisman Vault is a local Mac companion for Obsidian. Pick a focus, read the note that inspired it, and schedule a follow-up. Your original note stays in place. The card lives in a separate Markdown file you can inspect in your vault.
 
 ![Human Today shows a morning walk on Cedar Ridge, related field notes and a reading shelf against Emerald Peaks](docs/screenshots/today.png)
 
-## What’s new in [2.11.0](https://github.com/talismanjt/talisman-vault/releases/tag/v2.11.0)
+## What’s new in [2.12.0](https://github.com/talismanjt/talisman-vault/releases/tag/v2.12.0)
+
+Open **Settings → Update** to read release notes and download future updates without Git, Node.js or a GitHub account. You can cancel or retry a download. The app checks the ZIP’s size and SHA-256 checksum before you finish installation in Finder.
+
+### Included from [2.11.0](https://github.com/talismanjt/talisman-vault/releases/tag/v2.11.0)
 
 - **Find a video.** In [Human → Videos](docs/Help.md#manage-videos-and-watch-history), filter by six subjects and preview a clip before opening YouTube.
 - **Save your take.** Record your opinion and watch status on this Mac for the current vault.
@@ -33,11 +37,11 @@ Talisman Vault is a local Mac companion for Obsidian. Pick a focus, read the not
 
 ## Quick start
 
-1. **Get the app.** On an Apple silicon Mac, download the macOS ZIP and compare its SHA-256 checksum with the [release notes](https://github.com/talismanjt/talisman-vault/releases/tag/v2.11.0). Unzip it and move **Talisman Vault.app** into Applications. The app bundles Electron. Builds are ad hoc signed and lack Apple notarization.
+1. **Get the app.** On an Apple silicon Mac, download the macOS ZIP and compare its SHA-256 checksum with the [release notes](https://github.com/talismanjt/talisman-vault/releases/tag/v2.12.0). Unzip it and move **Talisman Vault.app** into Applications. The app bundles Electron. Builds are ad hoc signed and lack Apple notarization.
 2. **Choose a vault.** Talisman Vault expects two folders at the root: `00 Human` for your notes and `01 Machine` for project records and Planner data. Try a separate vault with one sample note before connecting your own.
 3. **Find your note.** Choose **Connect vault**, select the parent folder, then open **Human → Library**. Choose **Plan a follow-up**, add a date and open **Planner → Week**.
 
-**Updating from 2.11.0 or earlier?** If the local build fails, use the Mac ZIP from the official release page. The [2.12.0 candidate](docs/releases/v2.12.0.md) adds [verified downloads in Settings](docs/Help.md#install-and-update) for future updates. Installation finishes in Finder.
+**Updating from 2.11.0 or earlier?** Use the Mac ZIP above for this upgrade. Quit the app and keep the previous copy in a separate folder for rollback. Starting with 2.12.0, use [verified downloads in Settings](docs/Help.md#install-and-update) for future updates.
 
 ## Screenshots
 
