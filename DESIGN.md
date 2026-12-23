@@ -16,6 +16,12 @@ Use Tabs for panels, ToggleGroup for related choices and SearchField for search.
 
 The Planner view group uses one keyboard stop with arrow navigation and Space to choose. Below 640 px of workspace width the same value appears in a native select. Keep Move explicit. In Library, keep scope, sorting and search beside a Filters disclosure. Active filter names and removal controls remain available when collapsed.
 
+## Knowledge graph
+
+Use the entire remaining workspace for a quiet timber or parchment map. Keep search and view controls in one strip, with the legend and Fit controls in opposite lower corners. Start with details closed. At workspace widths below 800 px, overlay the drawer and keep the covered stage out of keyboard navigation.
+
+Scale dots by connection count and leave unlinked dots hollow. Use the labeled color groups for projects and first tags. Olive marks the focused neighborhood, a ring identifies selection and saddle highlights a path. Show actual link direction in text and allow keyboard exploration in List. Avoid perpetual movement: settle positions once and reveal labels as space allows.
+
 ## Workspace
 
 At workspace widths under 640 px, show one Planner lane with a labeled selector and filtered counts. Keep the title and status controls before the card description. At wider sizes use three or five lanes. Keep keyboard Move available at every width.

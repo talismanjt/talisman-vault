@@ -65,7 +65,7 @@ Press `⌘K` to search, `⌘N` to capture a card and `⌘,` for Settings. In 2.7
 
 ## Build from source
 
-The [2.8.0 development build](docs/releases/v2.8.0.md) brings shared controls to both workspaces. The screenshots above show the published 2.7.0 release.
+The [2.9.0 development build](docs/releases/v2.9.0.md) adds a full-workspace map, related reading in Human and project tracing in Machine. It includes the [2.8.0 shared controls](docs/releases/v2.8.0.md). The screenshots above show the published 2.7.0 release.
 
 Start a screen in `src/modules/<feature>` and expose it through `index.ts`. Connect its route in `src/app`. The shell, shared controls and local shadcn/ui components live in `src/components`. See [Architecture](docs/Architecture.md) and [Development](docs/Development.md) for the boundaries and checks.
 

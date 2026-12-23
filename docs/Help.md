@@ -66,9 +66,15 @@ For alerts, allow Talisman Vault in macOS System Settings → Notifications, ena
 
 ## Explore the knowledge graph
 
-Open **Knowledge graph** in either workspace. Search for a title, select a note in the list or map and inspect its links. A shared neighbor means two notes link to a common note. Check the underlying passages before drawing a conclusion.
+Open **Knowledge graph** to see the current workspace. Choose **Show in graph** from a Library note or indexed Kanban task to start with its direct links. Each additional hop reveals one more layer. **Full map** clears the focus and filters.
 
-Each map includes indexed notes with no neighbors. Clear filters if a note disappears. In Machine, **Project manifests** compares optional Graphify snapshots with indexed Markdown. A difference can mean an edit, an addition or an excluded file. An unverified manifest gives no freshness guarantee. The comparison covers Markdown inputs only.
+- Drag empty space to pan or drag a dot to reposition it. Scroll or pinch to zoom. **Fit** brings the map back into view. **Expand graph** hides the app navigation. Escape closes the active panel, then exits expanded view.
+- Use **List** for every matching note, including notes with no links. With the map focused, use arrow keys to pan, `+` or `-` to zoom, `0` to fit, `[` or `]` to move between visible dots and Enter to select.
+- Search the visible notes by name, path, alias or tag. Select **Focus here** to explore a note. **Filters** controls folders, tags, labels and group colors. Open the note count for the legend.
+- Choose **Find a path** and pick two notes. Arrows show the actual link direction. A backlink follows that link in reverse. If a filter hides a step, try the full map. **Read source** opens the note containing the link. **Return to graph** restores your view.
+- In Human, **Related reading** explains suggestions with shared notes or tags. A suggestion creates no links. **Plan a follow-up** opens a draft; saving creates a separate Planner record in Machine.
+- In Machine, choose **Filters**, a project and **Trace a task**. Pick a task to see nearby records and open it in Kanban. **Skip project indexes** avoids shortcuts through Context, Tasks, Decisions and Activity. Check the cited record before treating a link as a dependency.
+- **Review links** lists isolated notes, cross-workspace-only references and unresolved or ambiguous names. A missing result can mean a file was excluded. Cross-workspace links open separately in Obsidian. Machine's **Project manifests** compares optional Graphify snapshots with indexed Markdown. An unverified manifest gives no freshness guarantee.
 
 ## Check project progress
 

@@ -74,8 +74,8 @@ export function createLinkResolver(notes: Iterable<Pick<VaultNote, 'path' | 'ali
   }
 }
 
-/** Prose only: skip fenced/indented code, inline code, comments and escaped openers. */
-export function linkedTargets(body: string): string[] {
+/** Keep the same token boundaries for edge discovery and on-demand source excerpts. */
+function linkTokens(body: string) {
   let fence: { character: string; length: number } | undefined
   const prose = body.split(/\r?\n/).map(line => {
     const unquoted = line.replace(/^(?:[ \t]*>[ \t]?)+/, '')
@@ -90,18 +90,55 @@ export function linkedTargets(body: string): string[] {
     }
     return /^(?: {4}|\t)/.test(unquoted) ? '' : unquoted
   }).join('\n')
-  const tokens = /<!--[\s\S]*?(?:-->|$)|%%[\s\S]*?(?:%%|$)|(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|`+[^\n]*|\\.|(?<!\[)\[\[([^\n[\]|]+)(?:\|[^\n[\]]*)?\]\](?!\])|(?<!\[)\[[^\n[\]]*\]\((?:<([^>\n]+)>|([^\s()]+))(?:\s+"[^"\n]*")?\)/g
+  const tokens = /<!--[\s\S]*?(?:-->|$)|%%[\s\S]*?(?:%%|$)|(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|`+[^\n]*|\\.|(?<!\[)\[\[(?<wiki>[^\n[\]|]+)(?:\|(?<alias>[^\n[\]]*))?\]\](?!\])|(?<!\[)\[(?<label>[^\n[\]]*)\]\((?:<(?<angled>[^>\n]+)>|(?<bare>[^\s()]+))(?:\s+"[^"\n]*")?\)/g
+  return prose.matchAll(tokens)
+}
+
+function linkTarget(match: RegExpExecArray) {
+  const wiki = match.groups?.wiki?.trim()
+  if (wiki) return wiki
+  const markdown = match.groups?.angled ?? match.groups?.bare
+  if (!markdown || /^(?:[a-z]+:|\/\/)/i.test(markdown)) return
+  const file = markdown.split('#', 1)[0]
+  if (!/\.(md|base)$/i.test(file)) return
+  return /^(?:00(?: |%20)Human|01(?: |%20)Machine|\.\.?)\//i.test(file) ? markdown : `./${markdown}`
+}
+
+/** Prose only: skip fenced/indented code, inline code, comments and escaped openers. */
+export function linkedTargets(body: string): string[] {
   const targets = new Set<string>()
-  for (const match of prose.matchAll(tokens)) {
-    const wiki = match[2]?.trim()
-    if (wiki) targets.add(wiki)
-    const markdown = match[3] ?? match[4]
-    if (!markdown || /^(?:[a-z]+:|\/\/)/i.test(markdown)) continue
-    const file = markdown.split('#', 1)[0]
-    if (!/\.(md|base)$/i.test(file)) continue
-    targets.add(/^(?:00(?: |%20)Human|01(?: |%20)Machine|\.\.?)\//i.test(file) ? markdown : `./${markdown}`)
+  for (const match of linkTokens(body)) {
+    const target = linkTarget(match)
+    if (target) targets.add(target)
   }
   return [...targets]
+}
+
+/** Quote only the matching line. Render as plain text, not as Markdown or HTML. */
+function sourceExcerpt(body: string, matches: (target: string) => boolean) {
+  let text = ''
+  let cursor = 0
+  let focus = -1
+  let prose = ''
+  for (const token of linkTokens(body)) {
+    prose = token.input
+    text += prose.slice(cursor, token.index)
+    cursor = token.index + token[0].length
+    const target = linkTarget(token)
+    const label = token.groups?.alias?.trim() || token.groups?.wiki?.trim() || token.groups?.label?.trim() || target
+    if (focus < 0 && target && matches(target)) focus = text.length
+    text += label || (token[0].includes('\n') ? '\n' : ' ')
+    if (focus >= 0 && text.length > focus + 160) break
+  }
+  if (focus < 0) return ''
+  text += prose.slice(cursor, cursor + 160)
+  const left = text.lastIndexOf('\n', focus) + 1
+  const newline = text.indexOf('\n', focus)
+  const right = newline < 0 ? text.length : newline
+  const start = Math.max(left, Math.min(focus - 64, right - 156))
+  const end = Math.min(right, start + 156)
+  const quote = text.slice(start, end).replace(/<[^>]*>|[<>]/g, ' ').replace(/[\p{Cc}\p{Bidi_Control}\s]+/gu, ' ').trim()
+  return `${start > left ? '…' : ''}${quote}${end < right ? '…' : ''}`
 }
 
 type Edges = Map<string, Set<string>>
@@ -170,7 +207,18 @@ export function buildGraph(snapshot: Inventory, workspace: Workspace) {
       add(graphify, to, from)
     }
   }
-  return { notes, indexed, ordered, incoming, outgoing, adjacent, cross, issues, unresolved, ambiguous,
+  // Resolve against the full snapshot (including ambiguous names in the other workspace).
+  // Do not allocate an excerpt for every edge when building a large map.
+  function excerpt(source: string, target: string) {
+    const note = notes.get(source)
+    if (!note || !notes.has(target) || !outgoing.get(source)?.has(target)) return ''
+    return sourceExcerpt(note.body, raw => {
+      const result = resolve(source, raw)
+      return result.status === 'resolved' && result.path === target
+    })
+  }
+
+  return { notes, indexed, ordered, incoming, outgoing, adjacent, cross, issues, unresolved, ambiguous, excerpt,
     graphify, mismatched, snapshots: projects.length }
 }
 

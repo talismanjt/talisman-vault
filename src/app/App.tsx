@@ -29,7 +29,7 @@ export function App() {
     videos: { videoVisit, videoId, videoDay, openVideo },
     planner: { capturePath, captureVisit, quickAdd, openCardId, captureFragment,
       restorePlanning, changeBatch, undoBatch, openTodayPlanner, savePlanning, removePlanning },
-    detailsHeading, fragment, backNote, planFromNote, closeDetails, scanTime, search,
+    detailsHeading, fragment, backNote, planFromNote, closeDetails, scanTime, search, graph, showInGraph, rememberGraph,
   } = useWorkspace()
 
   const descriptions: Record<Page, string> = {
@@ -127,6 +127,8 @@ export function App() {
                   onShowBoard={showBoard} onShowOperations={() => navigate('operations')} />}
                 {view.page === 'graph' && <Suspense fallback={<p role="status">Opening graph…</p>}>
                   <KnowledgeGraph snapshot={snapshot} workspace={view.workspace} onReadNote={readNote}
+                    start={graph?.start} session={graph?.session} onRemember={rememberGraph}
+                    onPlan={planFromNote} onTask={showBoard}
                     onOpenSource={path => void openNote(path)} />
                 </Suspense>}
                 {view.page === 'projects' && <Projects snapshot={snapshot} onShowBoard={showBoard}
@@ -155,6 +157,7 @@ export function App() {
                  onRefresh={() => load('refresh')}
                  fragment={fragment} onFollow={(path, anchor, scroll) => readNote(path, anchor, scroll, true)}
                  onBack={backNote} onPlan={planFromNote}
+                 onGraph={showInGraph} onReturnGraph={graph?.session ? () => navigate('graph') : undefined}
                  onClose={closeDetails} onOpenSource={(path) => void openNote(path)} />}
             </div>
             <footer className="page-footer mono">

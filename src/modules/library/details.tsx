@@ -1,4 +1,4 @@
-import { ExternalLink, PanelRightClose } from 'lucide-react'
+import { ExternalLink, Network, PanelRightClose } from 'lucide-react'
 import { lazy, Suspense, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import type { VaultNote, VaultSnapshot } from '../../../shared/contracts.js'
 import type { Selection } from '@/lib/workspace'
@@ -17,6 +17,8 @@ interface DetailsProps {
   onOpenSource: (path: string) => void
   onRefresh?: () => Promise<VaultSnapshot | null | undefined>
   onPlan: (path: string) => void
+  onGraph: (path: string) => void
+  onReturnGraph?: () => void
 }
 
 const editMessages: Record<EditStatus, string> = {
@@ -53,7 +55,7 @@ function EditActions({ note, snapshot, onOpenSource, onRefresh, onPlan }: EditPr
   </>
 }
 
-export function Details({ snapshot, selection, headingRef, onClose, onOpenSource, onRefresh, onPlan, fragment, onFollow, onBack }: DetailsProps) {
+export function Details({ snapshot, selection, headingRef, onClose, onOpenSource, onRefresh, onPlan, fragment, onFollow, onBack, onGraph, onReturnGraph }: DetailsProps) {
   const task = selection?.kind === 'task' ? snapshot.tasks.find((task) => task.path === selection.path) : undefined
   const workflow = selection?.kind === 'workflow'
     ? snapshot.workflows.find((workflow) => workflow.path === selection.path) : undefined
@@ -84,6 +86,9 @@ export function Details({ snapshot, selection, headingRef, onClose, onOpenSource
         <p className="source-path mono">{source.path}</p>
         <div className="flex flex-wrap gap-2">
           {onBack && <Button variant="outline" onClick={onBack}>Back</Button>}
+          {onReturnGraph && (task || note) && <Button onClick={onReturnGraph}>Return to graph</Button>}
+          {(note || (task && snapshot.machineNotes?.some(item => item.path === task.path))) &&
+            <Button onClick={() => onGraph(source.path)}><Network /> Show in graph</Button>}
           {note && note.path.startsWith('00 Human/') && /\.md$/i.test(note.path)
             ? <EditActions key={`${snapshot.vaultId}:${note.path}`} note={note} snapshot={snapshot}
                 onOpenSource={onOpenSource} onRefresh={onRefresh} onPlan={onPlan} />
