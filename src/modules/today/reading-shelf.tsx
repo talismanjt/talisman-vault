@@ -30,12 +30,14 @@ export function BookCover({ book, online }: { book: BookRecord; online: boolean 
   )
 }
 
-function BookCard({ book, online, onOpenSource, onReadNote }: Pick<ReadingShelfProps, 'onReadNote' | 'onOpenSource'> & { book: BookRecord; online: boolean }) {
+function BookCard({ book, online, onOpenSource, onReadNote, onShowLearning }: Pick<ReadingShelfProps, 'onReadNote' | 'onOpenSource' | 'onShowLearning'> & { book: BookRecord; online: boolean }) {
   return (
     <li className="reading-book">
       <BookCover book={book} online={online} />
       <div className="reading-book-text">
-        <strong>{book.title}</strong>
+        <Button variant="link" aria-label={`Open ${book.title} in Learning`} onClick={() => onShowLearning(book.path)}>
+          <strong>{book.title}</strong>
+        </Button>
         <span className="muted">{book.author || 'Author not recorded'}</span>
         <span className="reading-book-meta">
           <Badge variant="outline">{book.status}</Badge>
@@ -52,13 +54,14 @@ function BookCard({ book, online, onOpenSource, onReadNote }: Pick<ReadingShelfP
 }
 
 interface ReadingShelfProps {
+  onShowLearning: (path: string) => void
   onReadNote: (path: string) => void
   books: BookRecord[]
   onOpenSource: (path: string) => void
   footer?: ReactNode
 }
 
-export function ReadingShelf({ books, onOpenSource, onReadNote, footer }: ReadingShelfProps) {
+export function ReadingShelf({ books, onOpenSource, onReadNote, onShowLearning, footer }: ReadingShelfProps) {
   const online = useOnline()
   const headingId = useId()
   const reading = books.filter(book => book.status === 'Reading').slice(0, 3)
@@ -77,7 +80,7 @@ export function ReadingShelf({ books, onOpenSource, onReadNote, footer }: Readin
         <div key={label} className="reading-group">
           <h3>{label}</h3>
           <ul className="reading-list">
-            {group.map(book => <BookCard key={book.path} book={book} online={online} onOpenSource={onOpenSource} onReadNote={onReadNote} />)}
+            {group.map(book => <BookCard key={book.path} book={book} online={online} onOpenSource={onOpenSource} onReadNote={onReadNote} onShowLearning={onShowLearning} />)}
           </ul>
         </div>
       ))}

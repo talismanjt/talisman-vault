@@ -23,6 +23,7 @@ interface HumanDashboardProps {
   snapshot: VaultSnapshot
   onOpenSource: (path: string) => void
   onShowLibrary: () => void
+  onShowLearning: (path?: string) => void
   onShowGraph: () => void
   onShowPlanner: () => void
   onShowVideos: (id?: string, day?: string) => void
@@ -145,7 +146,7 @@ function usePinnedCount(vaultId: string) {
   }, () => starterTopics.length)
 }
 
-function DailyFocus({ snapshot, onShowPlanner, onReadNote, onOpenCard, today }: HumanDashboardProps & { today: string }) {
+function DailyFocus({ snapshot, onShowPlanner, onReadNote, onOpenCard, today, onShowLearning }: HumanDashboardProps & { today: string }) {
   const { goals, focus, missed, overdue, dueToday, upcoming } = dailyPlan(snapshot.planning.Human, today)
   const heading = useId()
   const sources = useMemo(() => new Set([...snapshot.humanNotes, ...snapshot.machineNotes ?? []].map(note => note.path)), [snapshot])
@@ -178,7 +179,7 @@ function DailyFocus({ snapshot, onShowPlanner, onReadNote, onOpenCard, today }: 
         <p>{reason}</p>
         {focus && focus.body && <p className="daily-excerpt">{excerpt(focus.body)}</p>}
         <div className="human-actions">
-          {!focus && reading && <Button variant="primary" onClick={() => onReadNote(reading.path)}>Read in Library <ArrowRight /></Button>}
+          {!focus && reading && <Button variant="primary" onClick={() => onShowLearning(reading.path)}>Continue in Learning <ArrowRight /></Button>}
           <Button variant={!focus && reading ? 'outline' : 'primary'}
             onClick={() => focus && onOpenCard ? onOpenCard(focus.id) : onShowPlanner()}>Open planner <ArrowRight /></Button>
           {focus && sourceLink(focus)}
@@ -212,7 +213,7 @@ function DailyFocus({ snapshot, onShowPlanner, onReadNote, onOpenCard, today }: 
   </section>
 }
 
-function HumanOverview({ snapshot, onShowVideos, onShowLibrary, watchDay }: HumanDashboardProps & { watchDay: string }) {
+function HumanOverview({ snapshot, onShowVideos, onShowLearning, watchDay }: HumanDashboardProps & { watchDay: string }) {
   const online = useOnline()
   const pinned = usePinnedCount(snapshot.vaultId)
   const watched = snapshot.videos.filter(video => video.watchDates.includes(watchDay))
@@ -225,7 +226,7 @@ function HumanOverview({ snapshot, onShowVideos, onShowLibrary, watchDay }: Huma
   }
   return (
     <section className="human-actions daily-shortcuts" aria-label="Today overview">
-      <Button variant="ghost" onClick={onShowLibrary}><span>Books reading</span>{reading}</Button>
+      <Button variant="ghost" onClick={() => onShowLearning()}><span>Books reading</span>{reading}</Button>
       <Button variant="ghost" onClick={managePins}><span>Pinned topics</span>{pinned}</Button>
       <Button variant="ghost" onClick={() => onShowVideos(undefined, watchDay)}><span>Watches today</span>{watched.length} · Manila</Button>
       {!online && <p className="muted">Offline · imagery is unavailable. Indexed notes are still readable.</p>}
@@ -250,7 +251,7 @@ export function HumanDashboard(props: HumanDashboardProps) {
       <DailyFocus key={snapshot.vaultId} {...props} today={today} />
       <HumanOverview {...props} watchDay={watchDay} />
       <div className="human-overview">
-        <ReadingShelf books={snapshot.books} onOpenSource={onOpenSource} onReadNote={onReadNote} footer={<>
+        <ReadingShelf books={snapshot.books} onOpenSource={onOpenSource} onReadNote={onReadNote} onShowLearning={props.onShowLearning} footer={<>
           <Button variant="outline" onClick={onShowLibrary}><FolderOpen aria-hidden="true" /> Browse library</Button>
           <Button variant="outline" onClick={onShowGraph}><Network aria-hidden="true" /> Open graph</Button>
         </>} />

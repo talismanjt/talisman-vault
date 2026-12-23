@@ -10,6 +10,7 @@ export function useWorkspace() {
   const [videoId, setVideoId] = useState<string>()
   const [videoDay, setVideoDay] = useState<string>()
   const [videoVisit, setVideoVisit] = useState(0)
+  const [learningBook, setLearningBook] = useState<string>()
   const [openTodayPlanner, setOpenTodayPlanner] = useState(false)
   const [openCardId, setOpenCardId] = useState<string>()
   const [quickAdd, setQuickAdd] = useState(false)
@@ -26,6 +27,7 @@ export function useWorkspace() {
   const searchTrigger = useRef<HTMLButtonElement>(null)
   const searchReturn = useRef<HTMLElement | null>(null)
   const inspectorReturn = useRef<HTMLElement | null>(null)
+  const returnScroll = useRef<number | undefined>(undefined)
   const searchPicked = useRef(false)
   const entries = useMemo(() => makeSearchIndex(snapshot), [snapshot])
   const projects = useMemo(() => [...new Set([...(snapshot?.tasks.map((task) => task.project) ?? []),
@@ -87,12 +89,13 @@ export function useWorkspace() {
   function select(next: Selection) {
     setTrail([])
     setFragment('')
-    const trigger = document.activeElement
-    inspectorReturn.current = trigger instanceof HTMLElement && trigger !== document.body ? trigger : null
     if (next.kind !== 'brief' && activeSelection?.kind === next.kind && activeSelection.path === next.path) {
       closeDetails()
       return
     }
+    const trigger = document.activeElement
+    returnScroll.current = view.page === 'library' || view.page === 'learning' ? window.scrollY : undefined
+    inspectorReturn.current = trigger instanceof HTMLElement && trigger !== document.body ? trigger : null
     setSelection(next)
     requestAnimationFrame(() => detailsHeading.current?.focus())
   }
@@ -103,12 +106,19 @@ export function useWorkspace() {
     setSelection(null)
     requestAnimationFrame(() => {
       const previous = inspectorReturn.current
-      if (previous?.isConnected) previous.focus()
+      if (previous?.isConnected && previous.getClientRects().length) {
+        if (returnScroll.current !== undefined) window.scrollTo(0, returnScroll.current)
+        previous.focus()
+      }
       else {
         const taskCard = selection?.kind === 'task'
           ? document.querySelector<HTMLButtonElement>(`[data-task-path="${CSS.escape(selection.path)}"]`)
           : null
-        const fallback = taskCard ?? heading.current
+        const libraryTarget = view.page === 'library' && selection?.kind === 'note'
+          ? document.querySelector<HTMLButtonElement>(`[data-note-path="${CSS.escape(selection.path)}"]`)
+            ?? document.querySelector<HTMLInputElement>('.library-browser input[type="search"]')
+          : null
+        const fallback = taskCard ?? libraryTarget ?? heading.current
         fallback?.focus()
       }
     })
@@ -121,7 +131,7 @@ export function useWorkspace() {
     } else setTrail([])
     setFragment(anchor)
     const workspace = path.startsWith('00 Human/') ? 'Human' : 'Machine'
-    if (view.page === 'planner' && workspace === view.workspace) {
+    if ((view.page === 'planner' || view.page === 'learning') && workspace === view.workspace) {
       if (!follow && !activeSelection && document.activeElement instanceof HTMLElement) {
         inspectorReturn.current = document.activeElement
       }
@@ -152,6 +162,7 @@ export function useWorkspace() {
       return
     }
     setView({ workspace, page })
+    setLearningBook(undefined)
     setQuickAdd(false)
     setOpenCardId(undefined)
     setCapturePath('')
@@ -164,6 +175,12 @@ export function useWorkspace() {
 
   function switchWorkspace(workspace: Workspace) {
     if (workspace !== view.workspace) navigate('today', workspace)
+  }
+
+  function showLearning(path?: string) {
+    if (view.workspace !== 'Human') return
+    navigate('learning')
+    setLearningBook(path)
   }
 
   function planFromNote(path: string) {
@@ -242,6 +259,7 @@ export function useWorkspace() {
     const next = await load('chooseVault')
     if (next && (next.scannedAt !== snapshot?.scannedAt || next.vaultId !== snapshot?.vaultId)) {
       if (next.vaultId !== snapshot?.vaultId) {
+        setLearningBook(undefined)
         setOpenCardId(undefined)
         setVideoId(undefined)
         setVideoDay(undefined)
@@ -289,6 +307,7 @@ export function useWorkspace() {
 
   return {
     view, snapshot, operation, preferences, searchKey, searchTrigger, openSearch, chooseVault, load,
+    showLearning, learningBook,
     navigate, switchWorkspace, heading, projects, activeProject, filterProject, setSelection, error, setPreferences,
     activeSelection, showBoard, openCard, readNote, select, openNote, showTodayPlanner, showVideos,
     videos: { videoVisit, videoId, videoDay, openVideo },

@@ -56,8 +56,10 @@ export function useVault() {
     setError(null)
     try {
       await window.vault.openNote(path, snapshot?.vaultId ?? '')
+      return true
     } catch {
       setError('Could not open the source note. Check that Obsidian and this vault are available.')
+      return false
     }
   }
 

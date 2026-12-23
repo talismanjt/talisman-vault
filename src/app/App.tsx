@@ -16,6 +16,7 @@ import talisman from '@/assets/talisman.svg'
 import { pageLabels, type Page } from '@/lib/workspace'
 
 const PersonalPlanner = lazy(() => import('@/modules/planner').then(module => ({ default: module.PersonalPlanner })))
+const Learning = lazy(() => import('@/modules/learning').then(module => ({ default: module.Learning })))
 const KnowledgeGraph = lazy(() => import('@/modules/graph').then(module => ({ default: module.KnowledgeGraph })))
 const Settings = lazy(() => import('@/modules/settings').then(module => ({ default: module.Settings })))
 const WorkflowCanvas = lazy(() => import('@/modules/operations').then(module => ({ default: module.WorkflowCanvas })))
@@ -24,6 +25,7 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', tim
 export function App() {
   const {
     view, snapshot, operation, preferences, searchKey, searchTrigger, openSearch, chooseVault, load,
+    showLearning, learningBook,
     navigate, switchWorkspace, heading, projects, activeProject, filterProject, setSelection, error, setPreferences,
     activeSelection, showBoard, openCard, readNote, select, openNote, showTodayPlanner, showVideos,
     videos: { videoVisit, videoId, videoDay, openVideo },
@@ -38,6 +40,7 @@ export function App() {
       : 'Pick up your notes, practise what’s due, or follow a topic.',
     kanban: 'Follow project work as recorded in your Machine task notes.',
     library: `Browse ${view.workspace} notes and open the originals in Obsidian.`,
+    learning: 'Pick up a book, revisit a session or write a new log in Obsidian.',
     operations: 'Review documented workflows and schedules. Live scheduler status is unknown.',
     youtube: 'Revisit watched videos and read their summaries without leaving the vault.',
     health: 'Inspect dated system checks and tasks that need attention.',
@@ -100,17 +103,23 @@ export function App() {
         )}
         {view.page !== 'settings' && snapshot && (
           <>
-            <div className={`work-area${activeSelection && view.page !== 'operations' ? ' has-inspector' : ''}${view.page === 'library' ? ' library-area' : ''}`}>
+            <div className={`work-area${activeSelection && view.page !== 'operations' ? ' has-inspector' : ''}${view.page === 'library' ? ' library-area' : view.page === 'learning' ? ' learning-area' : ''}`}>
               <div className="work-content">
                 {view.page === 'today' && (view.workspace === 'Machine'
                   ? <MachineDashboard snapshot={snapshot} onShowBoard={showBoard} onOpenCard={openCard} onReadNote={readNote}
                       onShowBrief={path => select({ kind: 'brief', path })}
                       onShowHealth={() => navigate('health')} />
                   : <HumanDashboard snapshot={snapshot} onOpenCard={openCard} onReadNote={readNote} onOpenSource={path => void openNote(path)}
-                      onShowLibrary={() => navigate('library')} onShowGraph={() => navigate('graph')}
+                      onShowLibrary={() => navigate('library')} onShowGraph={() => navigate('graph')} onShowLearning={showLearning}
                       onShowPlanner={showTodayPlanner} onShowVideos={showVideos} />)}
                 {view.page === 'kanban' && <Board tasks={snapshot.tasks} project={activeProject}
                   selectedPath={activeSelection?.path} onSelect={select} />}
+                {view.page === 'learning' && view.workspace === 'Human' && <Suspense fallback={<p role="status">Opening Learning…</p>}>
+                  <Learning key={snapshot.vaultId}
+                    snapshot={snapshot} initialBook={learningBook} previewing={!!activeSelection}
+                    onPreview={path => select({ kind: 'note', path })} onOpen={openNote}
+                    busy={operation !== null} onRefresh={() => load('refresh')} />
+                </Suspense>}
                 {view.page === 'library' && <LibraryBrowser key={`${snapshot.vaultId}:${view.workspace}`}
                   vaultId={snapshot.vaultId}
                   notes={view.workspace === 'Human' ? snapshot.humanNotes : snapshot.machineNotes ?? []}
@@ -152,6 +161,8 @@ export function App() {
                 </Suspense>}
               </div>
                 {view.page !== 'operations' && <Details snapshot={snapshot} selection={activeSelection} headingRef={detailsHeading}
+                 onShowLearning={view.page === 'library' && view.workspace === 'Human' ? showLearning : undefined}
+                 returnLabel={view.page === 'learning' ? 'Back to Learning' : view.page === 'library' ? 'Back to results' : undefined}
                  onRefresh={() => load('refresh')}
                  fragment={fragment} onFollow={(path, anchor, scroll) => readNote(path, anchor, scroll, true)}
                  onBack={backNote} onPlan={planFromNote}

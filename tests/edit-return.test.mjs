@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { watchEditReturn } from '../src/modules/library/edit-return.ts'
+import { watchEditReturn, watchReadingReturn } from '../src/modules/library/edit-return.ts'
 
 const note = {
   path: '00 Human/Books/Café #1 50%.md', title: 'Practice', body: 'Original',
@@ -8,6 +8,33 @@ const note = {
 }
 const other = { ...note, path: '00 Human/Articles/Café #1 50%.md', body: 'Different' }
 const snapshot = (...humanNotes) => ({ vaultId: 'one', humanNotes })
+
+test('reading checks only new links in the original vault, once on return and again on request', async () => {
+  const target = new EventTarget()
+  const log = (path, bookPath = note.path, match = 'link') => ({ path, bookPath, match })
+  const before = { vaultId: 'one', books: [note], readingLogs: [log('old')], diagnostics: [{ path: 'unavailable' }] }
+  const after = { ...before, readingLogs: [log('old'), log('unavailable'), log('other', other.path),
+    log('guess', note.path, 'folder'), log('new2'), log('new1')] }
+  const reports = []
+  let calls = 0
+  const watcher = watchReadingReturn(target, before, note.path, async () => ++calls === 1 ? before : after,
+    (status, paths) => reports.push([status, paths]))
+  watcher.observe(before)
+  target.dispatchEvent(new Event('focus'))
+  await Promise.resolve()
+  target.dispatchEvent(new Event('focus'))
+  assert.equal(calls, 1)
+  assert.deepEqual(reports.at(-1), ['unchanged', []])
+  await watcher.check()
+  assert.deepEqual(reports.at(-1), ['changed', ['new2', 'new1']])
+  watcher.observe({ ...after, books: [] })
+  assert.equal(reports.at(-1)[0], 'missing')
+  watcher.observe({ ...after, vaultId: 'two' })
+  assert.equal(reports.at(-1)[0], 'failed')
+  watcher.stop()
+  watcher.observe(after)
+  assert.equal(reports.at(-1)[0], 'failed')
+})
 
 function start(refresh) {
   const target = new EventTarget()
