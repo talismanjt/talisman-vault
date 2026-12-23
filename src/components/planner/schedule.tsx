@@ -103,7 +103,7 @@ export function PlannerSchedule({ view, records, selected, today, zone, busy, pr
     const schedule = `${time ? `${time} · ` : ''}${card.status} · ${durationLabel(card.estimateMinutes)}`
     const warning = block?.conflict ? 'Overlap · ' : ''
     return (
-      <button key={card.id} type="button" className={`schedule-card schedule-${mode}`} disabled={busy}
+      <button key={card.id} type="button" className={`schedule-card schedule-${mode}`} data-planner-item={card.id} disabled={busy}
         data-status={card.status} data-conflict={block?.conflict || undefined} data-schedule-id={source.id}
         data-tall={block && block.end - block.start >= 85 || undefined}
         draggable={!busy && !card.recurrence} aria-label={`${tray ? 'Schedule' : card.recurrence ? 'Edit series' : 'Edit'} ${card.title} · ${warning}${schedule}`}

@@ -12,6 +12,8 @@ The original vector is `src/assets/vault-keeper.svg`. It is the rail and empty-s
 
 At workspace widths under 640 px, show one Planner lane with a labeled selector and filtered counts. Keep the title and status controls before the card description. At wider sizes use three or five lanes. Keep keyboard Move available at every width.
 
+On return, preserve the Planner lane and page position. Return focus to a visible card title when possible. Keep optional Machine manifest comparisons in a disclosure alongside graph coverage and label unverified inputs explicitly.
+
 Keep project context and extra filters collapsible so the Planner opens on work. Use distinct labels for the scheduled day, deadline and goal target. In Library, give the document more width than the results at desktop sizes. Provide a direct keyboard return to the selected result. Keep unsupported views selectable so the reader can switch to a supported table. Graph lists expose the same indexed notes as the map, including isolates.
 
 The desktop glass treatment and illustrated backgrounds are under separate visual review. This build retains the solid timber and parchment surfaces.

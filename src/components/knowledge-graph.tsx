@@ -355,9 +355,16 @@ function GraphWorkspace({ snapshot, workspace, onOpenSource, onReadNote }: Knowl
         <p className="muted knowledge-coverage">
           {graph.unresolved} unresolved targets ({graph.ambiguous} ambiguous). Cross-workspace links are separate.
           {workspace === 'Machine' && (graph.snapshots
-            ? ` ${graph.snapshots} Graphify snapshots · freshness unverified.`
+            ? ` Graphify snapshots: ${graph.snapshots}.`
             : ' No Graphify snapshot available. Notes are independent of Graphify.')}
         </p>
+        {workspace === 'Machine' && !!graph.snapshots && <details className="knowledge-evidence">
+          <summary>Project manifests · Differences in {snapshot.projectGraphs?.filter(item => item.manifest === 'differs').length} of {graph.snapshots}</summary>
+          <p>Differences can mean older snapshots or excluded files. This compares Markdown inputs only. The map uses the current note index.</p>
+          <ul>{snapshot.projectGraphs?.map(item => <li key={item.project}>{item.project} · {
+            item.manifest === 'matches' ? 'Markdown matches' : item.manifest === 'differs' ? 'Markdown differs' : 'Unverified'
+          }</li>)}</ul>
+        </details>}
         {graph.mismatched.size > 0 && <p>Graphify references differ from indexed links; snapshots may be stale: {[...graph.mismatched].join(', ')}.</p>}
         {stale.map(check => <p key={check.name}>{check.date} · {check.detail}</p>)}
       </section>

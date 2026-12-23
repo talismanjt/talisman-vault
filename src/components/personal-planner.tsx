@@ -19,6 +19,7 @@ import { durationLabel, PlannerSchedule, type ScheduleChange } from './planner/s
 import { FilterManager, readFilters, matchQuick, type CardFilters } from './planner/filters'
 import { CardDetails } from './planner/card-details'
 import { Portfolio, useLanePreferences } from './planner/portfolio'
+import { usePlannerPosition } from './planner/position'
 import { displayOccurrence, localDay } from './today/records'
 import { SeriesEditor, SeriesQueue } from './planner/series'
 
@@ -249,7 +250,7 @@ function PlannerCard({ record, sourceTitle, today, busy, moving, error, onEdit, 
   }
 
   return (
-    <li className="planner-card" data-dragging={dragging || undefined}>
+    <li className="planner-card" data-planner-item={record.id} data-dragging={dragging || undefined}>
       <div className="planner-card-head">
         <span className="planner-drag-handle" aria-hidden="true" data-busy={busy || undefined}
           title={busy ? undefined : 'Drag to another status lane'} onPointerDown={onDragStart}>
@@ -436,12 +437,11 @@ function PlannerWorkspace({
     && (!isHuman || (matchesPlanningPreset(preset === 'Today' ? { ...record, scheduledDay: localDay(displayOccurrence(record, today)) } : record, preset, today)
       && matchesPlanningTopics(record.topicTags ?? noTags, tagsFor(record.source), topicFilters))))
   const done = visible.filter((record) => record.status === 'Done').length
-  const [laneChoice, setLaneChoice] = useState<{ status: PlanningStatus; filters: string }>()
   const currentFilters = { filter, projectFilter, query, preset, topicFilters, quick }
   const laneFilters = JSON.stringify(currentFilters)
   const byStatus = new Map(planningStatuses.map(status => [status, visible.filter(card => card.status === status)]))
-  const compactLane = laneChoice?.filters === laneFilters ? laneChoice.status
-    : laneSettings.order.find(status => byStatus.get(status)?.length) ?? 'Inbox'
+  const [compactLane, setLaneChoice] = usePlannerPosition(calendarRoot, savedViewKey, transient, view, laneFilters,
+    laneSettings.order.find(status => byStatus.get(status)?.length) ?? 'Inbox')
   const agenda = view === 'Agenda' ? visible.map(record => ({
     record, display: displayOccurrence(record, today, shiftDay(today, 31)),
   })).sort((a, b) => (localDay(a.display) || a.record.due).localeCompare(localDay(b.display) || b.record.due)
@@ -867,7 +867,7 @@ function PlannerWorkspace({
           )}
         <div className="planner-filter-content" ref={calendarRoot}>
           {organizing ? (
-            <Suspense fallback={<p role="status">Opening {view}…</p>}>
+            <Suspense fallback={<p role="status" data-opening="">Opening {view}…</p>}>
               {historyFailed && <PlannerError>Could not load batch history. Refresh before undoing changes.</PlannerError>}
               <PlannerOrganizer view={view} records={records} visible={visible} today={today} preferenceKey={savedViewKey}
                 busy={busy} history={history} onEdit={editCard}
@@ -942,7 +942,7 @@ function PlannerWorkspace({
                     <h3 id={groupId}>{group}</h3>
                     <ul className="planner-agenda-list">
                       {cards.map(({ record, display }) => (
-                        <li key={record.id}>
+                        <li key={record.id} data-planner-item={record.id}>
                           <span>
                             {record.recurrence && record.status !== 'Done' && !display.scheduledDay &&
                               <>No open repeat in the next 32 days<br /></>}

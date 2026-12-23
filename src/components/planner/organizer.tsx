@@ -81,7 +81,7 @@ function cell(card: PlanningRecord, column: Column, today: string) {
 }
 
 function EditTitle({ card, busy, onEdit }: Pick<OrganizerProps, 'busy' | 'onEdit'> & { card: PlanningRecord }) {
-  return <button type="button" className="organizer-title" aria-label={`Edit ${card.title}`} disabled={busy}
+  return <button type="button" className="organizer-title" data-planner-item={card.id} aria-label={`Edit ${card.title}`} disabled={busy}
     onClick={event => onEdit(card, event.currentTarget)}>{card.title}</button>
 }
 

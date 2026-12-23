@@ -34,6 +34,10 @@ Video bookmarks use a vault-specific local storage key. The old profile-wide lis
 
 ## Planner and recovery
 
+Planner stores a reading position per vault and workspace. It matches the active filters and view before restoring the lane, vertical offset and visible item. Temporary Today and capture sessions bypass that preference. Bulk selections, dialogs and drafts remain in memory.
+
+For optional Machine graph evidence, the inventory retains Graphify-compatible change checksums for project Markdown in the main process. Graphs have priority in the shared 16 MiB allowance. With remaining space, main reads a fixed project-local manifest of up to 512 KiB and compares its Markdown keys and checksums to the indexed files. This does not authenticate the graph or check non-Markdown inputs. Missing evidence cannot suppress a node.
+
 Following a card’s same-workspace link opens the reader beside the existing board. Closing it returns focus to the source button. A book with a unique title can show notes from its matching Reading Logs subfolder. The reader only loads images on request. Main requires a literal indexed embed, a same-owner path and a supported static PNG, JPEG or WebP header. Limits are 4 MiB, 8,192 pixels on either axis and 16 megapixels total.
 
 `scheduledDay` is a civil date. A timed card adds `scheduledTime` and an IANA `timeZone`. A time must resolve to exactly one instant. Deadlines and goal dates remain independent. A repeating card has one UUID. Its original occurrence dates identify exceptions across moves; scheduled and completion-relative rules expand in bounded windows. Week and Month project those dates back to the original card for edits. Use Repeating work for individual dates. Scheduled notifications are opt-in, grouped and checked while running, including a roughly month-long lookback for repeated alerts on return.

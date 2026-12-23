@@ -4,7 +4,7 @@
 
 **A local Mac workspace for your Obsidian vault.** See what to work on today, browse Human notes, and follow Machine tasks and workflows back to the records that explain them.
 
-[GitHub releases](https://github.com/talismanjt/talisman-vault/releases) · [v2.6.0 release notes](docs/releases/v2.6.0.md) · [Development](docs/Development.md) · [MIT license](LICENSE)
+[GitHub releases](https://github.com/talismanjt/talisman-vault/releases) · [v2.6.1 release notes](docs/releases/v2.6.1.md) · [v2.6.0 overview](docs/releases/v2.6.0.md) · [Development](docs/Development.md) · [MIT license](LICENSE)
 
 ![Talisman Vault Today dashboard with a recommended task and the latest brief, using synthetic vault data](docs/screenshots/today.png)
 
@@ -18,7 +18,7 @@
 | **Planner** | Capture with ⌘N. Use Board, List, Agenda, Week, Month, Timeline or Review. Schedule recurring work, set estimates and reminders, compare needs and wants and review dependencies. Preview batch changes and undo them from history. |
 | **Human → Videos** | Keep local revisit and summary requests separate from recorded watches. Preview removal by Manila day. Compatible importers support **Removed watches → Undo removal** after restart. |
 | **Operations** | Inspect a workflow on the canvas, browse scripts and documented schedules, and check dated run evidence. |
-| **Knowledge graph** | Explore each workspace’s indexed notes, including isolates. Focus on a note to inspect direct links, shared neighbors and separate Graphify evidence. |
+| **Knowledge graph** | Explore each workspace’s indexed notes, including isolates. Focus on a note to inspect direct links, shared neighbors and separate Graphify evidence. Check Project manifests in Machine for changes to indexed Markdown. |
 | **Settings** | Configure appearance, notifications, backups, recovery and updates. **Profile** shows the GitHub CLI account or a blank profile when signed out. **Update** supports automatic checks. Syncing the source and installing a new build require confirmation. About shows the running build, offline help, release notes and licensing. Open with `⌘,`. |
 
 Choose **Solid** in Appearance for an opaque window. Desktop Glass can reveal colors from other windows. Six light/dark wallpaper pairs work offline. Book covers and video thumbnails can contact external services. You can disable thumbnails in Videos.

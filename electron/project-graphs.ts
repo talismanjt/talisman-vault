@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { ProjectGraph } from '../shared/contracts.js'
 
-export const maxProjectGraphs = 32
 const maxGraphBytes = 512 * 1024
 const maxGraphNodes = 500
 const maxGraphEdges = 1500
@@ -17,6 +16,26 @@ function text(value: unknown, limit: number): value is string {
 
 function location(value: unknown) {
   return typeof value === 'string' && /^L[1-9]\d{0,7}(?:-L?[1-9]\d{0,7})?$/.test(value) ? value : undefined
+}
+
+// Compare only indexed Markdown. Never open paths supplied by a manifest.
+export function compareManifest(bytes: Buffer, indexed: ReadonlyMap<string, string>): ProjectGraph['manifest'] {
+  const manifest: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+  if (!record(manifest) || !indexed.size) return 'unknown'
+  const paths = Object.keys(manifest).filter(path => /\.md$/i.test(path))
+  if (!paths.length) return 'unknown'
+  if (paths.length !== indexed.size) return 'differs'
+  let incomplete = false
+  for (const path of paths) {
+    const checksum = indexed.get(path)
+    if (!checksum) return 'differs'
+    const item = manifest[path]
+    if (!record(item)) return 'unknown'
+    const hash = item.ast_hash || item.semantic_hash
+    if (typeof hash !== 'string' || !/^[0-9a-f]{32}$/.test(hash)) incomplete = true
+    else if (hash !== checksum) return 'differs'
+  }
+  return incomplete ? 'unknown' : 'matches'
 }
 
 export async function readProjectGraph(

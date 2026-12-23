@@ -1,5 +1,6 @@
 import { _electron as electron, expect, test } from '@playwright/test'
 import { createRequire } from 'node:module'
+import { randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -37,6 +38,55 @@ async function journey(run) {
     await Promise.all([root, profile].map(folder => rm(folder, { recursive: true, force: true })))
   }
 }
+
+test('compact Planner restores lane, focus and scroll across workspaces, Today and restart', async () => {
+  await journey(async (machine, launch) => {
+    const cards = join(machine, 'Planner/Human')
+    await mkdir(cards, { recursive: true })
+    for (let i = 0; i < 36; i++) {
+      await writeFile(join(cards, `${randomUUID()}.md`),
+        `---\nplanner: true\ntitle: Drill ${i}\nkind: Task\nstatus: ${i ? 'Waiting' : 'Inbox'}\npriority: ""\ndue: ""\nsource: ""\n---\n`)
+    }
+    let page = await launch()
+    const compact = () => page.setViewportSize({ width: 720, height: 520 })
+    await compact()
+    const go = name => button(page, name).press('Enter', { timeout: 5000 })
+    const lane = () => page.getByRole('combobox', { name: 'Show lane' })
+    const search = () => page.getByRole('searchbox', { name: 'Find a card' })
+    const item = () => button(page, 'Edit Drill 22')
+    await go('Planner')
+    await search().fill('Drill')
+    await lane().selectOption('Waiting')
+    await page.evaluate(() => document.fonts.ready)
+    await item().evaluate(el => { el.scrollIntoView({ block: 'center' }); el.focus() })
+    const top = await page.evaluate(() => scrollY)
+    expect(top).toBeGreaterThan(500)
+    const restore = async () => {
+      await go('Planner')
+      await expect(search()).toHaveValue('Drill')
+      await expect(lane()).toHaveValue('Waiting')
+      await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(top, 0)
+      await expect(item()).toBeFocused()
+      await expect(item()).toBeInViewport()
+    }
+    await go('Machine')
+    await go('Planner')
+    await expect(search()).toHaveValue('')
+    await expect(lane()).toHaveValue('Inbox')
+    await go('Human')
+    await restore()
+    await go('Today')
+    await go('All goals today')
+    await expect(search()).toHaveValue('')
+    await search().fill('Temporary')
+    await go('Today')
+    await restore()
+    await go('Today')
+    page = await launch()
+    await compact()
+    await restore()
+  })
+})
 
 test('a private backup needs schedule consent and recovers into a separate folder after restart', async () => {
   test.skip(process.platform !== 'darwin')

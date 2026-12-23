@@ -12,6 +12,12 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
   const profile = await mkdtemp(join(tmpdir(), 'talisman-profile-'))
   const watchDay = new Intl.DateTimeFormat('sv', { dateStyle: 'short', timeZone: 'Asia/Manila' }).format()
   const earlierLog = '01 Machine/Outputs/2026-12-22 YouTube/Watch Log.md'
+  const graph = join(root, '01 Machine/Projects/Notebook/graphify-out')
+  await mkdir(graph)
+  await writeFile(join(graph, 'graph.json'), JSON.stringify({
+    directed: false, multigraph: false, links: [], nodes: [{ id: 'x', label: 'context', source_file: 'Context.md' }],
+  }))
+  await writeFile(join(graph, 'manifest.json'), JSON.stringify({ 'Context.md': { ast_hash: '0'.repeat(32) } }))
   const todayLog = `01 Machine/Outputs/${watchDay} YouTube/Watch Log.md`
   await mkdir(dirname(join(root, todayLog)), { recursive: true })
   await writeFile(join(root, todayLog), fixtureNotes[earlierLog])
@@ -132,6 +138,8 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     await page.getByRole('button', { name: 'Operations', exact: true }).click()
     await expect(page.getByRole('list', { name: 'Workflow stages' })).toBeVisible()
     await page.getByRole('button', { name: 'Knowledge graph', exact: true }).click()
+    await page.getByText('Project manifests · Differences in 1 of 1').press('Enter', { timeout: 5000 })
+    await expect(page.getByText('Notebook · Markdown differs', { exact: true })).toBeVisible()
     await page.getByRole('searchbox', { name: /Search Machine notes/ }).fill('Waiting for review')
     await expect(page.getByText('1 match', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Health', exact: true }).click()

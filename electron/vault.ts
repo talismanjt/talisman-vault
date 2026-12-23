@@ -6,7 +6,7 @@ import { booksFolder, readBooks, type BookSource } from './books.js'
 import { humanVideoFolder, scanInsights, type InsightNote } from './insights.js'
 import { buildInventory, readBoundedFile, readPlanningFile } from './inventory.js'
 import { parsePlanningDraft, planningBody, planningId, planningRevision, planningRoot, planningWorkspaces } from './planning.js'
-import { readProjectGraph } from './project-graphs.js'
+import { compareManifest, readProjectGraph } from './project-graphs.js'
 import { resolveProjects } from './projects.js'
 
 export { knownNoteUri } from './inventory.js'
@@ -72,6 +72,14 @@ export async function scanVault(chosenRoot: string) {
 
   const { plannerProjects, tasks } = await resolveProjects(inventory, workflowRecords)
   const projectGraphs: ProjectGraph[] = []
+  const checksums = new Map<string, Map<string, string>>()
+  for (const [path, note] of documents) {
+    if (!note.graphChecksum) continue
+    const name = path.split('/')[2]
+    const files = checksums.get(name) ?? new Map<string, string>()
+    files.set(path.slice(projects.length + name.length + 2), note.graphChecksum)
+    checksums.set(name, files)
+  }
   let graphBudget = 16 * 1024 * 1024
   for (const project of plannerProjects) {
     if (!project.paths?.Context) continue
@@ -82,7 +90,7 @@ export async function scanVault(chosenRoot: string) {
     }
     try {
       const graph = await readProjectGraph(project.name, base, async (path, limit) => {
-        const bytes = await readBoundedFile(root, path, limit)
+        const bytes = await readBoundedFile(root, path, Math.min(limit, graphBudget))
         graphBudget -= bytes.length
         return bytes
       }, async path => {
@@ -95,6 +103,18 @@ export async function scanVault(chosenRoot: string) {
         diagnostics.push({ path: base, kind: 'unavailable', reason: 'Optional project graph could not be read. Notes remain indexed.' })
       }
     }
+  }
+
+  // Optional comparisons use only the remaining budget after loading graph evidence.
+  for (const graph of projectGraphs) {
+    const files = checksums.get(graph.project)
+    if (!files || !graphBudget) continue
+    try {
+      const path = `${projects}/${graph.project}/graphify-out/manifest.json`
+      const bytes = await readBoundedFile(root, path, Math.min(512 * 1024, graphBudget))
+      graphBudget -= bytes.length
+      graph.manifest = compareManifest(bytes, files)
+    } catch { graph.manifest = 'unknown' }
   }
 
   const humanNotes: VaultNote[] = []

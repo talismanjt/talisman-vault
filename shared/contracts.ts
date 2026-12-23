@@ -231,6 +231,7 @@ export interface PlannerProject {
 
 export interface ProjectGraph {
   project: string
+  manifest?: 'matches' | 'differs' | 'unknown'
   sourcePath: string
   sha256: string
   directed: boolean

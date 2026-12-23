@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { constants, type BigIntStats, type Dirent } from 'node:fs'
 import { lstat, open, opendir, realpath } from 'node:fs/promises'
 import { join, posix, sep } from 'node:path'
@@ -78,6 +79,7 @@ export async function readPlanningFile(root: string, path: string) {
 }
 
 export interface IndexedNote {
+  graphChecksum?: string
   record: VaultNote
   properties: Record<string, unknown>
   invalid: boolean
@@ -170,9 +172,16 @@ export async function buildInventory(root: string, projectsOnly = false) {
         return
       }
       const old = cache?.get(path)
-      const note = old && unchanged(old.info, info) ? old.note
-        : parseNote(path, new TextDecoder('utf-8', { fatal: true, ignoreBOM: path.startsWith(`${planningRoot}/`) })
-          .decode(await readBoundedFile(root, path, maxNoteBytes, info)))
+      let note: IndexedNote
+      if (old && unchanged(old.info, info)) note = old.note
+      else {
+        const data = await readBoundedFile(root, path, maxNoteBytes, info)
+        note = parseNote(path, new TextDecoder('utf-8', { fatal: true, ignoreBOM: path.startsWith(`${planningRoot}/`) }).decode(data))
+        // Match Graphify's file-change checksum over original bytes, including frontmatter and BOM.
+        if (/^01 Machine\/Projects\/[^/]+\/.*\.md$/i.test(path)) {
+          note.graphChecksum = createHash('md5').update(data).digest('hex')
+        }
+      }
       bytes += Number(info.size)
       files.set(path, { info, note })
       documents.set(path, note)
