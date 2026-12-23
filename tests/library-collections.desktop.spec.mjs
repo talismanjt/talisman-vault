@@ -20,10 +20,14 @@ async function withLibrary(run) {
     page.on('pageerror', error => errors.push(error.message))
     await isolateServices(desktop, root)
     const button = name => page.getByRole('button', { name, exact: true })
-    const navigate = name => page.getByRole('navigation').getByRole('button', { name, exact: true }).press('Enter')
+    const navigate = async name => {
+      await page.getByRole('navigation').getByRole('button', { name, exact: true }).press('Enter')
+      await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeFocused()
+    }
     const connect = async () => {
       await button('Connect vault').press('Enter')
       await button('Read Practice book in Library').waitFor()
+      await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
     }
     const choose = async directory => {
       await desktop.evaluate(({ dialog }, path) => {
@@ -31,6 +35,7 @@ async function withLibrary(run) {
       }, directory)
       await button('Choose vault').click()
       await expect(page.locator('.vault-name')).toHaveText(basename(directory))
+      await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
     }
     await run({ page, root, other, navigate, button, connect, choose })
     expect(errors).toEqual([])
@@ -152,7 +157,6 @@ test('Library filters, bookmarks, recent opens and searches stay local to the wo
     await button('Machine').press('Enter')
     await expect(headingFocus).toBeFocused()
     await navigate('Library')
-    await expect(headingFocus).toBeFocused()
     await expect(search).toHaveValue('')
     await expect(cards).toBeVisible()
     await expect(scope).toContainText('Bookmarks · 0')

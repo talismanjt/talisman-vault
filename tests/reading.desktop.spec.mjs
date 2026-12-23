@@ -79,9 +79,13 @@ test('Learning keeps reading, preview and log capture bound to the book and vaul
     await expect(sessions).toContainText('Practise two bars')
     await button('All logs').press('Enter')
     await expect(sessions.locator('li')).toHaveCount(2)
+    // Let the wide selection finish before hiding its trigger in the compact view.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())))
+    await expect(button('All logs')).toBeFocused()
     await noOverflow()
 
     await page.setViewportSize({ width: 720, height: 520 })
+    await expect(button('Back to reading list')).toBeInViewport()
     await button('Back to reading list').press('Enter')
     await expect(button('All logs')).toBeFocused()
     const row = button(/Practice book.*Fixture Author/)
