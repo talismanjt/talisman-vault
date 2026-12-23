@@ -1,3 +1,4 @@
+import { NativeSelect } from '@/components/ui/native-select'
 import { useState, type ReactNode } from 'react'
 import { planningStatuses, type PlanningRecord, type PlanningStatus } from '../../../shared/contracts'
 import { Button } from '@/components/ui/button'
@@ -48,7 +49,7 @@ export function useLanePreferences(preferenceKey: string): LanePreferences & { c
       {order.map((status, index) => <div key={status}>
         <strong>{status}</strong>
         <label>Position
-          <select className="planner-select" aria-label={`${status} position`} value={index + 1}
+          <NativeSelect aria-label={`${status} position`} value={index + 1}
             onChange={event => {
               const position = Number(event.currentTarget.value)
               const next = order.filter(lane => lane !== status)
@@ -56,10 +57,10 @@ export function useLanePreferences(preferenceKey: string): LanePreferences & { c
               save({ order: next, limits }, `${status} moved to position ${position}.`)
             }}>
             {order.map((_, i) => <option key={i}>{i + 1}</option>)}
-          </select>
+          </NativeSelect>
         </label>
         <label>WIP limit
-          <Input aria-label={`${status} WIP limit`} type="number" min={1} max={9999} step={1}
+          <Input controlSize="default" aria-label={`${status} WIP limit`} type="number" min={1} max={9999} step={1}
             value={limits[status] ?? ''} placeholder="None" onChange={event => {
               const field = event.currentTarget
               if (!field.validity.valid) return
@@ -122,10 +123,10 @@ function PortfolioReview({ records, today, onEdit, busy }: PortfolioProps) {
   const cards = groups[group]
 
   function edit(card: PlanningRecord) {
-    return <button type="button" className="portfolio-edit" disabled={busy}
+    return <Button variant="item" type="button" className="portfolio-edit" disabled={busy}
       onClick={event => onEdit(card, event.currentTarget)}>
       <span className="sr-only">Edit </span>{card.title}
-    </button>
+    </Button>
   }
 
   function detail(card: PlanningRecord) {

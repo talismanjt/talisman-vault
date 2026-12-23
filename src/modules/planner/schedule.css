@@ -131,14 +131,7 @@
 .schedule-summary > span { color: var(--blocked); }
 .schedule-preferences { border-top: 1px solid var(--line); padding-top: 10px; }
 .schedule-preferences label { gap: 8px; }
-.schedule-preferences input {
-  width: 6em;
-  padding: 4px 6px;
-  border-radius: 6px;
-  background: var(--inset);
-  color: var(--foreground);
-  border: 1px solid var(--border-control);
-}
+.schedule-preferences input { width: 6em; padding-inline: 6px; }
 .schedule-preferences input:invalid { border-color: var(--blocked); }
 
 @container workspace (min-width: 560px) {

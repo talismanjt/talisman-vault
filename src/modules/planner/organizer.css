@@ -42,23 +42,8 @@
 .organizer summary:hover, .organizer details[open] summary { background: var(--selection); }
 .organizer details[open], .organizer-bulk { flex: 1 0 100%; min-width: 0; }
 .organizer details[open] > :not(summary) { margin-top: 6px; }
-.organizer input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--primary);
-  cursor: pointer;
-}
-.organizer input:disabled { cursor: not-allowed; }
-.organizer-controls :is(select, input[type="date"]) {
-  min-height: 32px;
-  max-width: 100%;
-  padding: 4px 7px;
-  color: var(--foreground);
-  background: var(--card-solid);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius);
-}
-.organizer .button { min-height: 32px; padding: 5px 8px; }
+.organizer-controls input[type="date"] { width: auto; }
+.organizer .button { padding-inline: 8px; }
 .organizer .button[aria-pressed=true] {
   background: var(--selection);
   color: var(--primary);

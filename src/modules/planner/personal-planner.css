@@ -129,29 +129,7 @@
 }
 
 .planner-message { color: var(--done); }
-.planner-error { color: var(--blocked); }
-.planner-error svg { margin-top: 3px; flex: none; }
-
-.planner-filters,
-.planner-view-switch {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--panel);
-}
-
-.planner-view-switch { justify-self: start; max-width: 100%; }
-.planner-filters .button,
-.planner-view-switch .button { min-height: 36px; padding-inline: 12px; }
-.planner-filters .button[data-state="active"],
-.planner-view-switch .button[aria-pressed="true"] {
-  border-color: var(--primary);
-  background: var(--selection);
-  color: var(--primary);
-}
+.planner-context .toggle-group { justify-self: start; }
 
 .planner-saved-views {
   display: grid;
@@ -169,7 +147,6 @@
 }
 
 .planner-topic-filter { align-items: flex-end; }
-.planner-topic-filter .planner-select { min-height: 36px; }
 .planner-topic-filter .planner-chip { margin-bottom: 3px; }
 
 .planner-chip {
@@ -349,7 +326,6 @@
 .planner-card-head .planner-complete { margin-inline-start: auto; color: var(--done); }
 .planner-heading .search-control { flex: 1 1 180px; min-width: min(150px, 100%); }
 .planner-context .planner-saved-views { margin-top: 8px; }
-.planner-filters .button[aria-pressed="true"] { background: var(--selection); color: var(--primary); }
 
 .planner-drag-handle {
   display: inline-grid;
@@ -440,18 +416,7 @@
   border-top: 1px solid var(--line);
 }
 
-.planner-select,
-.planner-editor textarea {
-  width: 100%;
-  min-width: 0;
-  min-height: 40px;
-  padding: 5px 8px;
-  border: 1px solid var(--border-control);
-  border-radius: 6px;
-  background: var(--inset);
-  color: var(--foreground);
-  font: inherit;
-}
+.planner-field select { width: 100%; }
 
 .personal-planner[data-workspace="Human"] .planner-card-status select,
 .planner-status-chip { color: var(--planner-status, var(--muted)); }
@@ -534,29 +499,12 @@
 .planner-source-copy p { font-size: 13px; }
 .planner-actions { justify-content: flex-start; gap: 6px; }
 
-.planner-overlay {
-  position: fixed;
-  z-index: 7;
-  inset: 0;
-  background: var(--scrim);
-}
+.planner-overlay { z-index: 7; }
 
 .planner-dialog {
-  position: fixed;
+  --dialog-width: 520px;
+  --dialog-top: min(7dvh, 48px);
   z-index: 8;
-  inset-block-start: min(7dvh, 48px);
-  inset-inline-start: 50%;
-  transform: translateX(-50%);
-  width: min(520px, calc(100% - 24px));
-  max-height: calc(100dvh - min(7dvh, 48px) - 12px);
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 16px;
-  border: 1px solid var(--border-control);
-  border-radius: 12px;
-  background: var(--panel);
-  box-shadow: 0 14px 48px var(--scrim);
-  overflow-wrap: anywhere;
 }
 
 .planner-dialog h2 { font-size: 22px; line-height: 1.25; }
@@ -577,7 +525,6 @@
 .planner-expansion summary { cursor: pointer; font-weight: 650; color: var(--primary); }
 .planner-extra { display: grid; gap: 10px; padding-block: 10px; grid-template-columns: minmax(0, 1fr); }
 .planner-step { display: grid; gap: 8px; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto; }
-.planner-dialog input[type="checkbox"] { accent-color: var(--primary); width: 18px; height: 18px; vertical-align: middle; }
 .planner-dialog-description { margin-block: 4px 12px; color: var(--muted); }
 .planner-editor,
 .planner-editor fieldset { display: grid; min-width: 0; gap: 10px; }
@@ -587,7 +534,6 @@
 .planner-field textarea,
 .planner-field select,
 .planner-field input { font-weight: 400; }
-.planner-field textarea { resize: vertical; }
 .planner-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .planner-human-fields {
   display: grid;
@@ -669,15 +615,6 @@
   .planner-count {
     font: 600 12px/1.5 var(--body-font);
     font-variant-numeric: tabular-nums;
-  }
-  .planner-view-switch, .planner-filters { gap: 2px; padding: 3px; border-radius: 12px; }
-  :is(.planner-view-switch, .planner-filters) .button { min-height: 34px; border-radius: 8px; }
-  :is(.planner-view-switch, .planner-filters) .button:focus-visible { z-index: 1; }
-  :is(.planner-view-switch, .planner-filters) .button[aria-pressed="true"] {
-    color: var(--primary);
-    background: var(--selection);
-    border-color: var(--primary);
-    box-shadow: 0 1px 4px var(--planner-shadow);
   }
   .planner-projects { padding: 0; background: none; border: 0; }
   .planner-project-heading select, .planner-topic-filter .planner-field { max-width: 100%; }

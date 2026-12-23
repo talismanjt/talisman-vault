@@ -1,3 +1,5 @@
+import { Input } from '@/components/ui/input'
+import { EmptyState, ErrorMessage } from '@/components/shared/feedback'
 import { ChevronLeft, ChevronRight, Clock3, Folder } from 'lucide-react'
 import { useId, useMemo, useRef, useState, type DragEvent } from 'react'
 import type { PlanningDraft, PlanningRecord } from '../../../shared/contracts'
@@ -103,7 +105,7 @@ export function PlannerSchedule({ view, records, selected, today, zone, busy, pr
     const schedule = `${time ? `${time} · ` : ''}${card.status} · ${durationLabel(card.estimateMinutes)}`
     const warning = block?.conflict ? 'Overlap · ' : ''
     return (
-      <button key={card.id} type="button" className={`schedule-card schedule-${mode}`} data-planner-item={card.id} disabled={busy}
+      <Button variant="item" key={card.id} type="button" className={`schedule-card schedule-${mode}`} data-planner-item={card.id} disabled={busy}
         data-status={card.status} data-conflict={block?.conflict || undefined} data-schedule-id={source.id}
         data-tall={block && block.end - block.start >= 85 || undefined}
         draggable={!busy && !card.recurrence} aria-label={`${tray ? 'Schedule' : card.recurrence ? 'Edit series' : 'Edit'} ${card.title} · ${warning}${schedule}`}
@@ -119,7 +121,7 @@ export function PlannerSchedule({ view, records, selected, today, zone, busy, pr
         {tray && <span><Folder aria-hidden="true" size={13} />{card.linkedProject?.split('/').at(-1) || card.kind} · {card.status}</span>}
         <strong>{card.recurrence && '↻ '}{card.title}</strong>
         <span>{tray && <Clock3 aria-hidden="true" size={13} />}{warning}{tray ? durationLabel(card.estimateMinutes) : schedule}</span>
-      </button>
+      </Button>
     )
   }
 
@@ -172,7 +174,7 @@ export function PlannerSchedule({ view, records, selected, today, zone, busy, pr
             const overlap = info.blocks.some(block => block.conflict)
             const label = `${shortDate.format(dateValue(date))} · ${count} cards · ${loadLabel(info, capacity)}`
               + (overlap ? ' · Overlap' : '')
-            return <button type="button" key={date} className="schedule-day" {...dropZone(date)}
+            return <Button variant="item" type="button" key={date} className="schedule-day" {...dropZone(date)}
               aria-label={label} aria-current={date === today ? 'date' : undefined} aria-pressed={date === selected}
               title={label} data-outside={month && date.slice(0, 7) !== selected.slice(0, 7) || undefined}
               data-over={info.minutes > capacity || overlap || undefined} onClick={() => onSelect(date)}>
@@ -182,7 +184,7 @@ export function PlannerSchedule({ view, records, selected, today, zone, busy, pr
                 : <>{durationLabel(info.minutes)}<span className="schedule-limit"> / {durationLabel(capacity)}</span></>}
                 {(info.minutes > capacity || overlap) && ' !'}</span>
               <span className="schedule-meter"><span style={{ width: `${Math.min(100, info.minutes / capacity * 100)}%` }} /></span>
-            </button>
+            </Button>
           })}
         </div>
         {invalid.map(card => <Button key={card.id} disabled={busy} onClick={event => onEdit(series.get(card.id) ?? card, event.currentTarget)}>
@@ -218,11 +220,11 @@ export function PlannerSchedule({ view, records, selected, today, zone, busy, pr
         {month && <div className="schedule-list">
           {current.allDay.map(card => cardButton(card, 'row'))}
           {current.blocks.map(block => cardButton(block.card, 'row', block))}
-          {!current.allDay.length && !current.blocks.length && <p className="planner-empty">No matching cards scheduled on this day.</p>}
+          {!current.allDay.length && !current.blocks.length && <EmptyState className="planner-empty">No matching cards scheduled on this day.</EmptyState>}
         </div>}
         <div className="schedule-preferences">
           <label>Daily capacity (minutes)
-            <input type="number" min="1" max="1440" step="1" required value={capacityInput}
+            <Input controlSize="default" type="number" min="1" max="1440" step="1" required value={capacityInput}
               aria-invalid={badCapacity} aria-describedby={badCapacity ? capacityHelp : undefined}
               onChange={event => {
                 const input = event.currentTarget
@@ -233,7 +235,7 @@ export function PlannerSchedule({ view, records, selected, today, zone, busy, pr
                 catch { setStorageFailed(true) }
               }} />
           </label>
-          {badCapacity && <span role="alert" id={capacityHelp}>Enter a whole number from 1 to 1,440. Using {capacity} minutes for now.</span>}
+          {badCapacity && <ErrorMessage id={capacityHelp}>Enter a whole number from 1 to 1,440. Using {capacity} minutes for now.</ErrorMessage>}
           {storageFailed && <span role="status">Capacity changed for this session only.</span>}
           <p>Workload and overlaps use visible, open cards with estimates. Times in {zone}.</p>
         </div>

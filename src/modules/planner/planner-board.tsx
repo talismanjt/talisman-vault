@@ -2,6 +2,7 @@ import { CalendarDays, CheckCircle2, Clock3, Inbox, ListChecks, Plus } from 'luc
 import type { ReactNode } from 'react'
 import { planningStatuses, type PlanningRecord, type PlanningStatus } from '../../../shared/contracts'
 import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/shared/feedback'
 import { NativeSelect } from '@/components/ui/native-select'
 import { compareCards } from './planner-card'
 import type { useLanePreferences } from './portfolio'
@@ -64,7 +65,7 @@ export function PlannerBoard({
                 <ul className="planner-cards">
                   {cards.map(renderCard)}
                 </ul>
-              ) : <p className="planner-empty">No cards here.</p>}
+              ) : <EmptyState className="planner-empty">No cards here.</EmptyState>}
               <Button variant="ghost" className="planner-lane-add" disabled={busy}
                 aria-label={`Add card to ${status}`} onClick={(event) => createCard(event.currentTarget, status)}
               ><Plus aria-hidden="true" /> Add card</Button>

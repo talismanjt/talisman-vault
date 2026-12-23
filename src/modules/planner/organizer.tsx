@@ -1,3 +1,6 @@
+import { Checkbox } from '@/components/ui/choice'
+import { NativeSelect } from '@/components/ui/native-select'
+import { EmptyState } from '@/components/shared/feedback'
 import { ArrowDown, ArrowUp, CalendarDays, Columns3, Folder, ListChecks } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type {
@@ -32,14 +35,14 @@ const reviewLayout: Layout = {
 function ListOptions({ layout, update }: { layout: Layout; update: (layout: Layout) => void }) {
   return <div className="organizer-controls" role="group" aria-label="List layout">
     <label>Group by
-      <select aria-label="Group by" value={layout.group} onChange={event => update({ ...layout, group: groups[event.target.selectedIndex] })}>
+      <NativeSelect aria-label="Group by" value={layout.group} onChange={event => update({ ...layout, group: groups[event.target.selectedIndex] })}>
         {groups.map(group => <option key={group}>{group}</option>)}
-      </select>
+      </NativeSelect>
     </label>
     <label>Sort by
-      <select aria-label="Sort by" value={layout.sort} onChange={event => update({ ...layout, sort: sorts[event.target.selectedIndex] })}>
+      <NativeSelect aria-label="Sort by" value={layout.sort} onChange={event => update({ ...layout, sort: sorts[event.target.selectedIndex] })}>
         {sorts.map(sort => <option key={sort}>{sort}</option>)}
-      </select>
+      </NativeSelect>
     </label>
     <Button size="icon" aria-label="Descending order" aria-pressed={layout.descending}
       title={layout.descending ? 'Descending' : 'Ascending'} onClick={() => update({ ...layout, descending: !layout.descending })}>
@@ -49,7 +52,7 @@ function ListOptions({ layout, update }: { layout: Layout; update: (layout: Layo
       <summary><Columns3 size={15} aria-hidden="true" /> Columns</summary>
       <div className="organizer-controls">
         {columns.map(column => <label key={column}>
-          <input type="checkbox" checked={layout.columns.includes(column)}
+          <Checkbox checked={layout.columns.includes(column)}
             onChange={event => update({ ...layout, columns: columns.filter(value =>
               value === column ? event.target.checked : layout.columns.includes(value)) })} />
           {column}
@@ -81,8 +84,8 @@ function cell(card: PlanningRecord, column: Column, today: string) {
 }
 
 function EditTitle({ card, busy, onEdit }: Pick<OrganizerProps, 'busy' | 'onEdit'> & { card: PlanningRecord }) {
-  return <button type="button" className="organizer-title" data-planner-item={card.id} aria-label={`Edit ${card.title}`} disabled={busy}
-    onClick={event => onEdit(card, event.currentTarget)}>{card.title}</button>
+  return <Button variant="item" type="button" className="organizer-title" data-planner-item={card.id} aria-label={`Edit ${card.title}`} disabled={busy}
+    onClick={event => onEdit(card, event.currentTarget)}>{card.title}</Button>
 }
 
 function CardList({ entries, layout, today, busy, onEdit, selected, onSelect }: Pick<OrganizerProps, 'today' | 'busy' | 'onEdit'> & {
@@ -105,7 +108,7 @@ function CardList({ entries, layout, today, busy, onEdit, selected, onSelect }: 
         </tr>}
         {cards.map(card => <tr key={card.id} data-selected={selected.has(card.id)} data-status={card.status}>
           <td><label className="organizer-check">
-            <input type="checkbox" aria-label={`Select ${card.title}`} checked={selected.has(card.id)}
+            <Checkbox aria-label={`Select ${card.title}`} checked={selected.has(card.id)}
               disabled={busy || (!selected.has(card.id) && selected.size >= selectionLimit)} onChange={event => {
                 const next = new Map(selected)
                 if (!event.target.checked) next.delete(card.id)
@@ -129,7 +132,7 @@ function Timeline({ visible, busy, today, onEdit }: Pick<OrganizerProps, 'visibl
   return <>
     <div className="organizer-controls">
       <h3><CalendarDays aria-hidden="true" /> Timeline</h3>
-      <label><input type="checkbox" checked={byProject} onChange={event => setByProject(event.target.checked)} />Group by project</label>
+      <label><Checkbox checked={byProject} onChange={event => setByProject(event.target.checked)} />Group by project</label>
       <span className="muted">Dates and times as recorded on each card.</span>
     </div>
     {sections.map(({ project, label, events }) => <section key={project} className="organizer-track">
@@ -218,7 +221,7 @@ function OrganizerView(props: OrganizerProps) {
     {view === 'Timeline' ? <Timeline visible={visible} busy={busy} today={today} onEdit={onEdit} />
       : !!rows.length && <CardList entries={entries} layout={layout} today={today} busy={busy}
         selected={selected} onSelect={setSelected} onEdit={onEdit} />}
-    {!rows.length && <p className="planner-empty">{review ? `No matching cards in ${queue}.` : 'No matching cards.'}</p>}
+    {!rows.length && <EmptyState className="planner-empty">{review ? `No matching cards in ${queue}.` : 'No matching cards.'}</EmptyState>}
   </section>
 }
 

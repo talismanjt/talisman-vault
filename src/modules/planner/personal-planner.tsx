@@ -1,5 +1,8 @@
+import { NativeSelect } from '@/components/ui/native-select'
+import { FilterGroup } from '@/components/shared/filter-group'
+import { EmptyState } from '@/components/shared/feedback'
 import { Archive, ArrowUpRight, FileText, Pencil, Plus, X } from 'lucide-react'
-import { AlertDialog } from 'radix-ui'
+import { AlertDialog } from '@/components/ui/dialog'
 import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   isMissedPlanningGoal, matchesPlanningPreset, matchesPlanningTopics,
@@ -474,40 +477,33 @@ function PlannerWorkspace({
           {projectFilter && ` · ${projectFilter === 'unlinked' ? 'No project' : projectFilter.split('/').at(-1)}`}</summary>
         <FilterManager storageKey={`${savedViewKey}:named`} current={currentFilters} apply={applyFilters} />
         <label className="planner-field">Filter by project
-          <select className="planner-select" value={projectFilter} onChange={event => setProjectFilter(event.target.value)}>
+          <NativeSelect controlSize="lg" value={projectFilter} onChange={event => setProjectFilter(event.target.value)}>
             <option value="">All projects</option>
             <option value="unlinked">No project</option>
             {[...new Set([...projects.keys(), ...linked, projectFilter])].filter(path => path && path !== 'unlinked').map(path =>
               <option key={path} value={path}>{projects.get(path) ?? `${path.split('/').at(-1)} (unavailable)`}</option>)}
-          </select>
+          </NativeSelect>
         </label>
-        <div className="planner-filters" role="group" aria-label="Filter planning cards by type">
-          {filters.map(kind => <Button key={kind} variant="ghost" aria-pressed={kind === filter}
-            onClick={() => { stopDrag(); setFilter(kind); setSourceLimit(sourcePageSize) }}>{filterCopy[kind].label}</Button>)}
-        </div>
+        <FilterGroup label="Filter planning cards by type" options={filters} value={filter}
+          format={kind => filterCopy[kind].label}
+          onChange={kind => { stopDrag(); setFilter(kind); setSourceLimit(sourcePageSize) }} />
       {isHuman && (
         <>
           <div className="planner-saved-views">
-            <div className="planner-view-switch" role="group" aria-label="Saved planner views">
-              {planningPresets.map((option) => (
-                <Button key={option} variant="ghost" aria-pressed={preset === option}
-                  onClick={() => { stopDrag(); setSavedView((current) => ({ ...current, preset: option })) }}>
-                  {option}
-                </Button>
-              ))}
-            </div>
+            <FilterGroup label="Saved planner views" options={planningPresets} value={preset}
+              onChange={option => { stopDrag(); setSavedView(current => ({ ...current, preset: option })) }} />
             {(suggestions.length > 0 || topicFilters.length > 0) && (
               <div className="planner-topic-filter" role="group" aria-label="Topic filters (matches all selected topics)">
                 <label className="planner-field">
                   Topic tags
-                  <select className="planner-select" ref={topicFilterInput} value=""
+                  <NativeSelect controlSize="lg" ref={topicFilterInput} value=""
                     onChange={(event) => {
                       const tag = event.target.value
                       if (tag) { stopDrag(); setTopicFilters((current) => [...current, tag]) }
                     }}>
                     <option value="">Add topic filter</option>
                     {suggestions.filter((tag) => !hasTopicFilter(tag)).map((tag) => <option key={tag}>{tag}</option>)}
-                  </select>
+                  </NativeSelect>
                 </label>
                 {topicFilters.map((tag) => <Button key={tag} variant="outline" className="planner-chip" aria-label={`Remove ${tag} topic filter`}
                   onClick={() => { stopDrag(); setTopicFilters((current) => current.filter((item) => item !== tag)); topicFilterInput.current?.focus() }}>
@@ -604,7 +600,7 @@ function PlannerWorkspace({
                 )
               })}
             </div>
-          ) : <p className="planner-empty">No cards match these filters.</p>}
+          ) : <EmptyState className="planner-empty">No cards match these filters.</EmptyState>}
         </div>
 
       {view === 'Board' && laneSettings.controls}
@@ -661,7 +657,7 @@ function PlannerWorkspace({
               </li>
             ))}
           </ul>
-        ) : <p className="planner-empty">{filter === 'All' ? 'No planning sources were found in this workspace.' : 'No Obsidian sources match this type.'}</p>}
+        ) : <EmptyState className="planner-empty">{filter === 'All' ? 'No planning sources were found in this workspace.' : 'No Obsidian sources match this type.'}</EmptyState>}
         {visibleSources.length > sourcePageSize && (
           <Button variant="outline" aria-disabled={visibleSources.length <= sourceLimit || undefined}
             onClick={() => setSourceLimit((current) => Math.min(current + sourcePageSize, visibleSources.length))}

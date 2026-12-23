@@ -1,3 +1,5 @@
+import { ErrorMessage } from '@/components/shared/feedback'
+import { NativeSelect } from '@/components/ui/native-select'
 import { useMemo, useRef, useState } from 'react'
 import type { PlanningDraft, PlanningRecord } from '../../../shared/contracts'
 import {
@@ -20,7 +22,7 @@ function PatternFields({ value, change, optional }: {
 }) {
   return <>
     <label className="planner-field">Repeat
-      <select className="planner-select" value={value?.frequency ?? ''} disabled={optional?.disabled}
+      <NativeSelect controlSize="lg" value={value?.frequency ?? ''} disabled={optional?.disabled}
         onChange={event => {
           const frequency = event.target.value as Pattern['frequency'] | ''
           if (!frequency) optional?.clear()
@@ -28,7 +30,7 @@ function PatternFields({ value, change, optional }: {
         }}>
         {optional && <option value="">Does not repeat</option>}
         {Object.entries(frequencies).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-      </select>
+      </NativeSelect>
     </label>
     {value?.frequency === 'weekdays' && <div role="group" aria-label="Repeat on" className="series-weekdays">
       {[1, 2, 3, 4, 5, 6, 0].map(day => {
@@ -56,11 +58,11 @@ export function SeriesEditor({ draft, onChange }: { draft: PlanningDraft; onChan
     {rule && <>
       <div className="planner-fields">
         <label className="planner-field">Repeat from
-          <select className="planner-select" value={rule.mode}
+          <NativeSelect controlSize="lg" value={rule.mode}
             onChange={event => update({ ...rule, mode: event.target.value as Recurrence['mode'] })}>
             <option value="scheduled">Scheduled dates</option>
             <option value="completion">Last completion</option>
-          </select>
+          </NativeSelect>
         </label>
         <label className="planner-field">Repeat until (inclusive)
           <Input type="date" min={scheduledDay || first} max={last} value={rule.until ?? ''}
@@ -93,14 +95,14 @@ function EditOccurrence({ row, save, cancel, disabled }: {
       : editPattern(card.recurrence, pattern, scope === 'future' ? originalDay : undefined), 'Repeat updated.')
   }}>
     <label className="planner-field">Edit
-      <select className="planner-select" value={scope} disabled={disabled} onChange={event => {
+      <NativeSelect controlSize="lg" value={scope} disabled={disabled} onChange={event => {
         setScope(event.target.value)
         setPattern(event.target.value === 'all' ? card.recurrence : patternAt(card.recurrence, originalDay))
       }}>
         <option value="one">This occurrence only</option>
         <option value="future">This and future occurrences</option>
         <option value="all">All occurrences</option>
-      </select>
+      </NativeSelect>
     </label>
     {scope === 'one' ? <label className="planner-field">Move to
       <Input type="date" required min={first} max={last} value={to} disabled={disabled}
@@ -110,7 +112,7 @@ function EditOccurrence({ row, save, cancel, disabled }: {
       <p>Replace the pattern and any moves from {scope === 'all' ? card.scheduledDay : originalDay}.
         Completed and skipped dates stay recorded.</p>
     </>}
-    {invalid && <p role="alert">This time is missing or repeated in {card.timeZone}. Choose another day.</p>}
+    {invalid && <ErrorMessage>This time is missing or repeated in {card.timeZone}. Choose another day.</ErrorMessage>}
     <div className="series-actions">
       <Button type="submit" variant="primary" disabled={disabled || !!invalid}>Save repeat</Button>
       <Button onClick={cancel} disabled={disabled}>Cancel</Button>

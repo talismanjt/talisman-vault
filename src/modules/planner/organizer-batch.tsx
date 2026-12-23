@@ -1,5 +1,8 @@
+import { ErrorMessage } from '@/components/shared/feedback'
+import { Input } from '@/components/ui/input'
+import { NativeSelect } from '@/components/ui/native-select'
 import { History, RotateCcw } from 'lucide-react'
-import { AlertDialog } from 'radix-ui'
+import { AlertDialog } from '@/components/ui/dialog'
 import { useRef, useState } from 'react'
 import { planningStatuses, type PlanningBatchChange, type PlanningBatchReceipt, type PlanningRecord } from '../../../shared/contracts'
 import { resolveWallTime } from '../../../shared/scheduling'
@@ -122,16 +125,16 @@ export function BatchActions({ busy, history, records, rows, selected, onSelect,
       </details>
       {!!selected.size && <div className="organizer-controls organizer-bulk" role="group" aria-label="Selected cards">
         <label>Action
-          <select value={action} disabled={busy} onChange={event => setAction(event.target.value)}>
+          <NativeSelect value={action} disabled={busy} onChange={event => setAction(event.target.value)}>
             <option>Status</option><option>Rollover</option>
-          </select>
+          </NativeSelect>
         </label>
         {action === 'Status' ? <label>New status
-          <select disabled={busy} value={status} onChange={event => setStatus(planningStatuses[event.target.selectedIndex])}>
+          <NativeSelect disabled={busy} value={status} onChange={event => setStatus(planningStatuses[event.target.selectedIndex])}>
             {planningStatuses.map(value => <option key={value}>{value}</option>)}
-          </select>
+          </NativeSelect>
         </label> : <label>Roll over to
-          <input type="date" required min="0001-01-01" max="9998-12-31" disabled={busy} value={date}
+          <Input controlSize="default" type="date" required min="0001-01-01" max="9998-12-31" disabled={busy} value={date}
             onChange={event => setDate(event.target.value)} />
         </label>}
         <Button variant="primary" disabled={busy || (action === 'Rollover' && (!/^\d{4}-\d\d-\d\d$/.test(date)
@@ -162,7 +165,7 @@ export function BatchActions({ busy, history, records, rows, selected, onSelect,
               : ' Deadlines and goal dates stay unchanged. Times and time zones stay unchanged.'}
           </AlertDialog.Description>
           <p className="muted">Local time: {localStamp(Date.now())}</p>
-          {movingSeries && <p role="alert">Deselect recurring cards. Move individual dates in the repeat queue.</p>}
+          {movingSeries && <ErrorMessage>Deselect recurring cards. Move individual dates in the repeat queue.</ErrorMessage>}
           <ul aria-label="Cards in this change" tabIndex={0}>
             {preview.ids.map(id => {
               const card = current.get(id)
@@ -178,10 +181,10 @@ export function BatchActions({ busy, history, records, rows, selected, onSelect,
               </li>
             })}
           </ul>
-          {stale ? <p role="alert">Cards or history changed. Cancel and check your selection again.</p>
-            : invalid.size ? <p role="alert">Choose a different day or edit the flagged times first.</p>
+          {stale ? <ErrorMessage>Cards or history changed. Cancel and check your selection again.</ErrorMessage>
+            : invalid.size ? <ErrorMessage>Choose a different day or edit the flagged times first.</ErrorMessage>
               : !affected.length ? <p role="status">Nothing to change.</p> : null}
-          {error && <p role="alert">{error}</p>}
+          {error && <ErrorMessage>{error}</ErrorMessage>}
           <div className="planner-actions planner-dialog-actions">
             <AlertDialog.Cancel asChild><Button disabled={pending}>Cancel</Button></AlertDialog.Cancel>
             <Button variant="primary" disabled={blocked} onClick={confirm}>

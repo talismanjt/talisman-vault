@@ -1,4 +1,4 @@
-import { CircleAlert } from 'lucide-react'
+import { ErrorMessage } from '@/components/shared/feedback'
 import { planningStatuses } from '../../../shared/contracts'
 
 export type EditField = 'horizon' | 'goalDate' | 'topics' | 'schedule'
@@ -9,5 +9,5 @@ export function StatusOptions() {
 }
 
 export function PlannerError({ children, id }: { children: string; id?: string }) {
-  return <p id={id} className="planner-error" role="alert"><CircleAlert size={16} aria-hidden="true" /> {children}</p>
+  return <ErrorMessage id={id} className="planner-error">{children}</ErrorMessage>
 }

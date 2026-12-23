@@ -1,3 +1,4 @@
+import { NativeSelect } from '@/components/ui/native-select'
 import { useState } from 'react'
 import { planningKinds, planningPresets, uniquePlanningTags, type PlanningKind, type PlanningPreset, type PlanningRecord } from '../../../shared/contracts'
 import { calendarDays, displayScheduleDay } from '../../../shared/scheduling'
@@ -73,10 +74,10 @@ export function FilterManager({ storageKey, current, apply }: {
   return <div className="planner-named-filters">
     <div className="planner-actions">
       <label className="planner-field">Show cards
-        <select className="planner-select" value={current.quick} onChange={event => {
+        <NativeSelect controlSize="lg" value={current.quick} onChange={event => {
           const quick = quickFilters.find(item => item === event.target.value)
           if (quick) apply({ ...current, quick })
-        }}>{quickFilters.map(option => <option key={option}>{option}</option>)}</select>
+        }}>{quickFilters.map(option => <option key={option}>{option}</option>)}</NativeSelect>
       </label>
       <Button onClick={() => apply(normalize())}>Clear all filters</Button>
     </div>

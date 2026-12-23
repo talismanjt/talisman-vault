@@ -28,8 +28,6 @@
   gap: 4px;
 }
 .planner-lane-settings :is(input, select), .portfolio-groups .button, .planner-lanes .button {
-  min-height: 32px;
-  height: auto;
   padding: 4px 7px;
   font-size: inherit;
 }

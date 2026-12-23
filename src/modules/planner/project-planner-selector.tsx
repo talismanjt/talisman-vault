@@ -58,7 +58,7 @@ export function ProjectPlannerSelector({ snapshot, workspace }: ProjectPlannerSe
             return <div key={status} data-group={status.toLowerCase()}>
               <dt>{status} <small>{items.length}</small></dt>
               <dd>{items.length ? <ul>{items.map(task => <li key={task.path}>
-                <button className="project-task-link" title={task.path} onClick={() => open(task.path)}>{task.title}</button>
+                <Button variant="link" className="project-task-link" title={task.path} onClick={() => open(task.path)}>{task.title}</Button>
                 {task.unlisted && <small> · Outside index</small>}
                 {task.indexStatus && task.indexStatus !== status && <small> · Index says {task.indexStatus}</small>}
               </li>)}</ul> : 'None'}</dd>

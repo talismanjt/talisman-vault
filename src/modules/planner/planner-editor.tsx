@@ -1,5 +1,7 @@
+import { NativeSelect } from '@/components/ui/native-select'
+import { Textarea } from '@/components/ui/textarea'
 import { X } from 'lucide-react'
-import { AlertDialog, Dialog } from 'radix-ui'
+import { AlertDialog, Dialog } from '@/components/ui/dialog'
 import { useId, useRef, useState, type FormEvent, type RefObject } from 'react'
 import {
   cleanPlanningTag, maxPlanningTags, planningHorizons, planningKinds, planningTagKey, uniquePlanningTags,
@@ -179,15 +181,15 @@ export function PlannerEditor({
                   <div className="planner-fields">
                     <label className="planner-field">
                       <span>Type</span>
-                      <select className="planner-select" value={editor.draft.kind} onChange={(event) => changeField('kind', event.target.value as PlanningKind)}>
+                      <NativeSelect controlSize="lg" value={editor.draft.kind} onChange={(event) => changeField('kind', event.target.value as PlanningKind)}>
                         {planningKinds.map((kind) => <option key={kind}>{kind}</option>)}
-                      </select>
+                      </NativeSelect>
                     </label>
                     <label className="planner-field">
                       <span>Status</span>
-                      <select className="planner-select" value={editor.draft.status} onChange={(event) => changeField('status', event.target.value as PlanningStatus)}>
+                      <NativeSelect controlSize="lg" value={editor.draft.status} onChange={(event) => changeField('status', event.target.value as PlanningStatus)}>
                         <StatusOptions />
-                      </select>
+                      </NativeSelect>
                     </label>
                     <label className="planner-field">
                       <span>Scheduled day</span>
@@ -206,11 +208,11 @@ export function PlannerEditor({
                     </label>
                     <label className="planner-field">
                       <span>Time zone</span>
-                      <select className="planner-select" disabled={!editor.draft.scheduledTime} value={editor.draft.timeZone ?? zone}
+                      <NativeSelect controlSize="lg" disabled={!editor.draft.scheduledTime} value={editor.draft.timeZone ?? zone}
                         onChange={event => changeField('timeZone', event.target.value)}>
                         {Array.from(new Set([zone, 'UTC', editor.draft.timeZone ?? zone, ...zones])).map(value =>
                           <option key={value} value={value}>{value}</option>)}
-                      </select>
+                      </NativeSelect>
                     </label>
                     <label className="planner-field">
                       <span>Estimate (minutes)</span>
@@ -219,10 +221,10 @@ export function PlannerEditor({
                     </label>
                     <label className="planner-field">
                       <span>Priority</span>
-                      <select className="planner-select" value={editor.draft.priority} onChange={(event) => changeField('priority', event.target.value as PlanningDraft['priority'])}>
+                      <NativeSelect controlSize="lg" value={editor.draft.priority} onChange={(event) => changeField('priority', event.target.value as PlanningDraft['priority'])}>
                         <option value="">No priority</option>
                         {priorities.map((priority) => <option key={priority}>{priority}</option>)}
-                      </select>
+                      </NativeSelect>
                     </label>
                   </div>
                   <p className="planner-field-help" id={`${editorLabelId}-time-help`}>
@@ -233,11 +235,11 @@ export function PlannerEditor({
                       <div className="planner-fields">
                         <label className="planner-field">
                           <span>Goal horizon</span>
-                          <select ref={horizonInput} className="planner-select" value={editor.draft.horizon ?? ''}
+                          <NativeSelect controlSize="lg" ref={horizonInput} value={editor.draft.horizon ?? ''}
                             onChange={(event) => changeField('horizon', planningHorizons.find((value) => value === event.target.value))}>
                             <option value="">No horizon</option>
                             {planningHorizons.map((horizon) => <option key={horizon}>{horizon}</option>)}
-                          </select>
+                          </NativeSelect>
                         </label>
                         <label className="planner-field">
                           <span>Goal date</span>
@@ -292,20 +294,20 @@ export function PlannerEditor({
                   )}
                   <label className="planner-field">
                     <span>Notes</span>
-                    <textarea rows={3} value={editor.draft.body} onChange={(event) => changeField('body', event.target.value)} />
+                    <Textarea rows={3} value={editor.draft.body} onChange={(event) => changeField('body', event.target.value)} />
                   </label>
                   <label className="planner-field">Link this card to a project
-                    <select className="planner-select" value={editor.draft.linkedProject ?? ''}
+                    <NativeSelect controlSize="lg" value={editor.draft.linkedProject ?? ''}
                       onChange={event => changeField('linkedProject', event.target.value || undefined)}>
                       <option value="">No project</option>
                       {editor.draft.linkedProject && !projects.has(editor.draft.linkedProject) &&
                         <option value={editor.draft.linkedProject}>{editor.draft.linkedProject} (unavailable)</option>}
                       {[...projects].map(([path, name]) => <option key={path} value={path}>{name}</option>)}
-                    </select>
+                    </NativeSelect>
                   </label>
                   <label className="planner-field">
                     <span>Obsidian source</span>
-                    <select className="planner-select" value={editor.draft.source} aria-describedby={editorLabelId}
+                    <NativeSelect controlSize="lg" value={editor.draft.source} aria-describedby={editorLabelId}
                       onChange={(event) => changeField('source', event.target.value)}
                     >
                       <option value="">No linked note</option>
@@ -313,7 +315,7 @@ export function PlannerEditor({
                         <option value={editor.draft.source}>{editor.draft.source} (not in the source list)</option>
                       )}
                       {[...sourceTitles].map(([path, title]) => <option key={path} value={path}>{title} — {path}</option>)}
-                    </select>
+                    </NativeSelect>
                   </label>
                   <p id={editorLabelId} className="planner-field-help">Link a note for reference without changing it.</p>
                   <CardDetails draft={editor.draft} records={records} id={editor.previous?.id}

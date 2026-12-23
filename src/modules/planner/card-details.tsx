@@ -1,8 +1,11 @@
+import { Checkbox } from '@/components/ui/choice'
+import { NativeSelect } from '@/components/ui/native-select'
 import { useState } from 'react'
 import type { PlanningDraft, PlanningRecord } from '../../../shared/contracts'
 import type { PlanningDetails } from '../../../shared/planning-details'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { SearchField } from '@/components/shared/search-field'
 
 export function CardDetails({ draft, records, id, change }: {
   draft: PlanningDraft
@@ -25,12 +28,12 @@ export function CardDetails({ draft, records, id, change }: {
   }
   return <>
     {draft.scheduledTime && <label className="planner-field">Reminder
-      <select className="planner-select" value={details.remindBefore ?? ''} onChange={event =>
+      <NativeSelect controlSize="lg" value={details.remindBefore ?? ''} onChange={event =>
         update({ remindBefore: event.target.value === '' ? undefined : Number(event.target.value) })}>
         <option value="">None</option>
         {[...new Set([0, 5, 15, 30, 60, 1440, ...(details.remindBefore === undefined ? [] : [details.remindBefore])])].map(n =>
           <option key={n} value={n}>{n === 0 ? 'At start' : n === 1440 ? '24 hours before' : `${n} minutes before`}</option>)}
-      </select>
+      </NativeSelect>
       <small>Enable scheduled alerts in Settings → Notifications. Missed alerts are checked on reopen.</small>
     </label>}
     {!!waiting.length && <p role="status">{waiting.length} unfinished or unavailable dependencies. You can still save this card.</p>}
@@ -39,16 +42,16 @@ export function CardDetails({ draft, records, id, change }: {
       <div className="planner-extra">
         {field('nextAction', 'Next action')}
         {field('blocker', 'What is blocking this?')}
-        <label><input type="checkbox" checked={!!details.milestone} onChange={event => update({ milestone: event.target.checked })} /> Milestone</label>
+        <label><Checkbox checked={!!details.milestone} onChange={event => update({ milestone: event.target.checked })} /> Milestone</label>
         <label className="planner-field">Parent goal
-          <select className="planner-select" value={details.parentGoal ?? ''} onChange={event => update({ parentGoal: event.target.value || undefined })}>
+          <NativeSelect controlSize="lg" value={details.parentGoal ?? ''} onChange={event => update({ parentGoal: event.target.value || undefined })}>
             <option value="">No parent</option>
             {details.parentGoal && !goals.some(card => card.id === details.parentGoal) && <option value={details.parentGoal}>Goal unavailable</option>}
             {goals.map(card => <option key={card.id} value={card.id}>{card.title} · {card.id.slice(0, 8)}</option>)}
-          </select>
+          </NativeSelect>
         </label>
         {steps.map((step, index) => <div className="planner-step" key={index}>
-          <input type="checkbox" aria-label={`Finish step ${index + 1}`} checked={step.done} onChange={event =>
+          <Checkbox aria-label={`Finish step ${index + 1}`} checked={step.done} onChange={event =>
             update({ checklist: steps.map((s, i) => i === index ? { ...s, done: event.target.checked } : s) })} />
           <Input aria-label={`Step ${index + 1}`} maxLength={500} value={step.title} required onChange={event =>
             update({ checklist: steps.map((s, i) => i === index ? { ...s, title: event.target.value } : s) })} />
@@ -64,14 +67,14 @@ export function CardDetails({ draft, records, id, change }: {
           return <div key={target}>Depends on {card ? `${card.title} · ${card.status}` : `unavailable card ${target}`}{' '}
             <Button onClick={() => update({ dependsOn: links.filter(item => item !== target) })}>Unlink</Button></div>
         })}
-        <Input type="search" aria-label="Find dependency" placeholder="Find dependency" value={search} onChange={event => setSearch(event.target.value)} />
+        <SearchField controlSize="lg" aria-label="Find dependency" placeholder="Find dependency" value={search} onChange={event => setSearch(event.target.value)} />
         <label className="planner-field">Add dependency
-          <select className="planner-select" value="" disabled={links.length >= 100} onChange={event => {
+          <NativeSelect controlSize="lg" value="" disabled={links.length >= 100} onChange={event => {
             if (event.target.value) update({ dependsOn: [...links, event.target.value] })
           }}>
             <option value="">Choose a card · {matches.length} matches</option>
             {matches.map(card => <option key={card.id} value={card.id}>{card.title} · {card.status} · {card.id.slice(0, 8)}</option>)}
-          </select>
+          </NativeSelect>
         </label>
       </div>
     </details>
