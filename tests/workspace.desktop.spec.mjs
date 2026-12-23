@@ -215,6 +215,10 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     await page.getByRole('tab', { name: 'About', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Talisman Vault', exact: true })).toBeVisible()
     await expect(page.getByText(await desktop.evaluate(({ app }) => app.getVersion()), { exact: true })).toBeVisible()
+    if (packagedExecutable) {
+      const commit = await page.evaluate(() => window.vault.utilities.appInfo().then(info => info.sourceCommit))
+      expect(commit).toMatch(/^[0-9a-f]{40}$/)
+    }
     await page.getByText('Read the MIT project license', { exact: true }).click()
     await expect(page.getByText(/Permission is hereby granted/)).toBeVisible()
     expect(errors).toEqual([])
