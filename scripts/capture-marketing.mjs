@@ -118,6 +118,7 @@ async function gallery(desktop, vault) {
     await button('Library').click()
     await expect(page.getByRole('searchbox', { name: 'Search library' })).toBeInViewport()
     await capture('library-compact', compact)
+    if (await button('All notes').isVisible()) await button('All notes').click()
     if (await button('Filters').isVisible()) {
       await button('Filters').click()
       await page.getByRole('combobox', { name: 'Filter by tag' }).selectOption('Botany')

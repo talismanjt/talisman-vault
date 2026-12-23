@@ -1,5 +1,5 @@
 import { EmptyState } from '@/components/shared/feedback'
-import { BookOpen, ExternalLink, LayoutList, Plus, Table2, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bookmark, BookOpen, ExternalLink, LayoutList, Plus, Table2, X } from 'lucide-react'
 import { Dialog } from '@/components/ui/dialog'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -25,29 +25,53 @@ interface LibraryProps {
 }
 
 const pageSize = 50
+const destinations = [
+  ['Source materials', 'Books, articles, videos and more'],
+  ['My notes', 'Rough notes and main notes'],
+  ['All notes', 'Browse the full index'],
+] as const
 
 export function LibraryBrowser({ vaultId, notes, workspace, selectedPath, onSelect, onRefresh, onOpenVault }: LibraryProps) {
   const { preferences, setPreferences, list, unavailable } = useLibraryPreferences(vaultId, workspace)
   const search = useRef<HTMLInputElement>(null)
   const focusRow = useRef<number | null>(null)
   const revealed = useRef<string | undefined>(undefined)
+  const [showPaths, setShowPaths] = useState(false)
   const index = useMemo(() => indexNotes(notes), [notes])
   const { filters, table, recent, saved } = preferences
   const { scope } = filters
+  const human = workspace === 'Human'
+  const selection = selectedPath && index.paths.has(selectedPath) ? selectedPath : undefined
+  const home = preferences.home
+  const collection = scope === 'Source materials' || scope === 'My notes'
   const bookmarks = useMemo(() => new Set(preferences.bookmarks.filter(path => index.paths.has(path))), [index, preferences.bookmarks])
   const recentCount = recent.filter(path => index.paths.has(path)).length
-  const filtered = filters.query || scope !== defaults.scope || facets.some(key => filters[key])
-  const results = useMemo(() => filterRows(index.rows, filters, bookmarks, recent), [index, filters, bookmarks, recent])
+  const filtered = filters.query || (!collection && scope !== defaults.scope) || facets.some(key => filters[key])
+  const results = useMemo(() => home
+    ? filterRows(index.rows, { ...defaults, scope: 'Recents' }, bookmarks, recent).slice(0, 5)
+    : filterRows(index.rows, filters, bookmarks, recent), [home, index, filters, bookmarks, recent])
   const pages = Math.ceil(results.length / pageSize)
   const page = Math.max(0, Math.min(preferences.page, pages - 1))
   const shown = results.slice(page * pageSize, (page + 1) * pageSize)
-  const selection = selectedPath && index.paths.has(selectedPath) ? selectedPath : undefined
   const position = selection ? results.findIndex(row => row.note.path === selection) : -1
-  const outside = selection && position < 0 ? index.rows.find(row => row.note.path === selection) : undefined
+  const outside = selection && (position < 0 || (human && Math.floor(position / pageSize) !== page))
+    ? index.rows.find(row => row.note.path === selection) : undefined
 
   function change(patch: Partial<Filters>) {
-    setPreferences(current => ({ ...current, filters: { ...current.filters, ...patch }, page: 0 }))
+    setPreferences(current => ({ ...current, home: false, filters: { ...current.filters, ...patch }, page: 0 }))
     list.current?.scrollTo(0, 0)
+  }
+
+  function browse(scope: string) {
+    change({ ...defaults, scope, sort: filters.sort })
+    search.current?.focus()
+  }
+
+  function returnHome() {
+    if (selection) onSelect({ kind: 'note', path: selection })
+    setPreferences(current => ({ ...current, home: true, filters: { ...defaults, sort: filters.sort }, page: 0 }))
+    list.current?.scrollTo(0, 0)
+    requestAnimationFrame(() => search.current?.focus())
   }
 
   function turnPage(next: number) {
@@ -97,40 +121,74 @@ export function LibraryBrowser({ vaultId, notes, workspace, selectedPath, onSele
     revealed.current = selection
   }, [selection, position, page, scope, recent, list, setPreferences])
 
+  const savedSearches = <SavedSearches saved={saved} filters={filters} home={home}
+    onApply={filters => { change(filters); if (home) search.current?.focus() }}
+    onChange={saved => setPreferences(current => ({ ...current, saved }))} />
+  const newEntry = human && <NewEntry notes={notes} onRefresh={onRefresh} onOpenVault={onOpenVault} onSelect={onSelect}
+    initialType={scope === 'Source materials' ? filters.type : scope === 'My notes' ? 'Main note' : ''} />
+
   return (
-    <section className="panel library-browser" aria-label={`${workspace} library`}>
-      <div className="panel-header">
-        <h2><BookOpen size={16} aria-hidden="true" />Vault notes</h2>
+    <section className="panel library-browser" aria-label={`${workspace} library`} data-workspace={workspace} data-home={home}>
+      {!home && <div className="panel-header">
+        {human ? <div className="library-heading">
+          <Button variant="ghost" aria-label="Back to Library" onClick={returnHome}><ArrowLeft />Library</Button>
+          <h2>{scope}</h2>
+        </div> : <h2><BookOpen size={16} aria-hidden="true" />Vault notes</h2>}
         <div className="library-tools">
-          <SavedSearches saved={saved} filters={filters} onApply={change}
-            onChange={saved => setPreferences(current => ({ ...current, saved }))} />
+          {savedSearches}
           <Button size="icon" variant={table ? 'primary' : 'ghost'} aria-label="Compact table" title={table ? 'Show cards' : 'Compact table'} aria-pressed={table}
             onClick={() => setPreferences(current => ({ ...current, table: !current.table }))}>
             {table ? <LayoutList /> : <Table2 />}
           </Button>
-          {workspace === 'Human' && <NewEntry notes={notes} onRefresh={onRefresh} onOpenVault={onOpenVault} onSelect={onSelect} />}
+          {newEntry}
         </div>
-      </div>
+      </div>}
       {unavailable && <p className="library-warning" role="status">Library preferences could not be saved on this Mac.</p>}
       <LibraryFilters filters={filters} index={index} recentCount={recentCount} bookmarkCount={bookmarks.size}
+        human={human} showPaths={showPaths} onShowPaths={setShowPaths}
+        homeActions={home ? <>
+          <Button size="lg" onClick={() => browse('Bookmarks')}><Bookmark />Bookmarks</Button>
+          {newEntry}
+        </> : undefined}
         search={search} onChange={change}
-        onResults={() => list.current?.querySelector<HTMLButtonElement>('.note-row')?.focus()} />
+        onResults={() => {
+          if (home && !results.length) browse('All notes')
+          else list.current?.querySelector<HTMLButtonElement>('.note-row')?.focus()
+        }} />
+      {home && <>
+        <div className="library-destinations">
+          {destinations.map(([name, description]) =>
+            <Button variant="item" key={name} aria-label={name} aria-description={description} onClick={() => browse(name)}>
+              <strong>{name} <ArrowRight size={17} aria-hidden="true" /></strong>
+              <small className="muted">{description}</small>
+            </Button>)}
+        </div>
+        <div className="panel-header library-recent">
+          <h2>Recently opened</h2>
+          <div className="library-tools">
+            {recentCount > 5 && <Button variant="ghost" onClick={() => browse('Recents')}>All recents</Button>}
+            {savedSearches}
+          </div>
+        </div>
+      </>}
       {outside && <Button variant="item" type="button" className="note-row library-outside" aria-pressed="true"
+        data-note-path={outside.note.path}
         onClick={() => onSelect({ kind: 'note', path: outside.note.path })}>
-        Outside filters · {outside.note.title}
+        {position < 0 ? 'Outside filters' : 'On another page'} · {outside.title}
       </Button>}
-      <div className="library-actions">
+      {!home && <div className="library-actions">
         <span className="mono muted" role="status">{results.length} of {notes.length} indexed</span>
-        {filtered && <Button variant="ghost" onClick={() => {
-          change({ ...defaults, sort: filters.sort })
-          search.current?.focus()
-        }}>
+        {filtered && <Button variant="ghost" onClick={() => browse(collection ? scope : defaults.scope)}>
           Clear filters
         </Button>}
-      </div>
-      <Results list={list} rows={shown} table={table} selectedPath={selection} bookmarks={bookmarks}
+      </div>}
+      <Results list={list} rows={shown} table={!home && table} selectedPath={selection} bookmarks={bookmarks}
+        human={human} titles={index.titles} showPaths={!home && showPaths}
         onOpen={path => onSelect({ kind: 'note', path })} onBookmark={toggleBookmark} />
       {!results.length && <EmptyState>{!notes.length ? `No ${workspace} notes indexed.`
+        : home ? 'Open a note to see it here.'
+        : scope === 'Source materials' && filters.type && !index.counts.has(filters.type)
+          ? 'No entries in this collection yet. Choose New Library entry for the folder and template.'
         : scope === 'Bookmarks' && !bookmarks.size ? 'No indexed bookmarks. Use the bookmark beside a note to save it here.'
         : scope === 'Recents' && !recentCount ? 'Open a note to see it here.'
         : 'No notes match these filters.'}</EmptyState>}
@@ -145,7 +203,7 @@ export function LibraryBrowser({ vaultId, notes, workspace, selectedPath, onSele
 
 type EntryProps = Pick<LibraryProps, 'notes' | 'onRefresh' | 'onOpenVault' | 'onSelect'>
 
-function NewEntry(props: EntryProps) {
+function NewEntry({ initialType, ...props }: EntryProps & { initialType: string }) {
   const picked = useRef<string | null>(null)
   return (
     <Dialog.Root>
@@ -163,15 +221,15 @@ function NewEntry(props: EntryProps) {
             <Dialog.Close asChild><Button variant="ghost" size="icon" aria-label="Close"><X /></Button></Dialog.Close>
           </div>
           <Dialog.Description>Create and save the note yourself in Obsidian. Nothing here writes or sends note text.</Dialog.Description>
-          <EntryCheck {...props} onSelect={selection => { picked.current = selection.path }} />
+          <EntryCheck {...props} initialType={initialType} onSelect={selection => { picked.current = selection.path }} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   )
 }
 
-function EntryCheck({ notes, onRefresh, onOpenVault, onSelect }: EntryProps) {
-  const [collection, setCollection] = useState(0)
+function EntryCheck({ notes, onRefresh, onOpenVault, onSelect, initialType }: EntryProps & { initialType: string }) {
+  const [collection, setCollection] = useState(() => Math.max(0, collections.findIndex(([, type]) => type === initialType)))
   const [title, setTitle] = useState('')
   const [baseline, setBaseline] = useState<{ vaultId: string; paths: Set<string> }>()
   const [busy, setBusy] = useState(false)

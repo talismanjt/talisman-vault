@@ -138,6 +138,9 @@
   box-shadow: inset 0 1px var(--shine), var(--shadow);
 
   .panel-header h2 { font-size: 20px; letter-spacing: -.024em; font-weight: 760; }
+}
+
+.shell:not([data-surface="solid"]) .library-browser[data-workspace="Machine"] {
   .note-list { grid-template-columns: minmax(0, 1fr); gap: 11px; }
   .note-row:not(.library-table *) {
     padding: 12px 14px;
@@ -155,4 +158,92 @@
     background: var(--selection);
     box-shadow: 0 0 0 1px var(--primary), 0 6px 12px -6px var(--library-shadow);
   }
+}
+
+.library-browser[data-workspace="Human"] {
+  padding: clamp(12px, 1.5vw, 22px);
+
+  .panel-header { padding: 0; border: 0; }
+  .panel-header h2 { font-size: 21px; font-weight: 760; letter-spacing: -.024em; }
+  .library-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .library-heading .button { color: var(--primary); margin-left: -9px; }
+  .library-tools { gap: 4px; }
+  .library-home-tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .library-home-tools .library-search { grid-column: 1 / -1; }
+  .library-home-tools .button { min-width: 0; min-height: var(--control-large); font-size: 14px; }
+  .library-destinations {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin: 12px 0 16px;
+  }
+  .library-destinations button {
+    text-align: start;
+    padding: 11px 12px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .library-destinations button:hover { background: var(--raised); border-color: var(--primary); }
+  .library-destinations strong {
+    font: 760 16px/1.35 var(--heading-font);
+    letter-spacing: -.02em;
+  }
+  .library-destinations svg { display: inline; vertical-align: -.16em; color: var(--primary); }
+  .library-destinations small { display: none; margin-top: 4px; font-size: 14px; }
+  .library-recent .library-saved-trigger { color: var(--primary); }
+  .library-recent .library-saved-trigger span { display: inline; }
+  .library-path-switch { display: inline-flex; gap: 7px; align-items: center; margin-top: 8px; min-height: 32px; }
+  .library-sources { grid-template-columns: minmax(0, 1fr) auto; }
+  .library-sources .library-search { grid-column: 1 / -1; }
+  .library-table .library-path { white-space: normal; }
+  .note-list { gap: 0; }
+  .note-list li { border-top: 1px solid var(--line); }
+  .note-list .note-row {
+    background: transparent;
+    border: 0;
+    padding-block: 12px;
+    line-height: 1.45;
+  }
+  .note-list .note-row:hover { background: var(--raised); }
+  .note-list .note-row[aria-pressed="true"] {
+    background: var(--selection);
+    box-shadow: inset 3px 0 var(--primary);
+    color: var(--primary);
+  }
+  .note-list strong { font-weight: 670; font-size: 16px; }
+  .library-kind { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .library-excerpt { color: var(--foreground); font-size: 14px; }
+  .note-list .library-bookmark { top: 7px; }
+
+  @container library (min-width: 460px) {
+    .library-destinations { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @container library (min-width: 540px) {
+    .library-home-tools { grid-template-columns: minmax(0, 1fr) auto auto; }
+    .library-home-tools .library-search { grid-column: auto; }
+    .library-sources { grid-template-columns: minmax(0, 1fr) 178px auto; }
+    .library-sources .library-search { grid-column: auto; }
+  }
+  @container library (min-width: 700px) {
+    .library-destinations { gap: 12px; margin: 20px 0 28px; }
+    .library-destinations button { padding: 18px; }
+    .library-destinations strong { font-size: 18px; }
+    .library-destinations small { display: block; }
+    .library-kind { font-size: 14px; }
+    .library-excerpt { font-size: 15px; }
+  }
+  @container library (max-width: 369px) {
+    .library-search { grid-column: 1 / -1; }
+    .library-toolbar:not(.library-sources) .button { grid-column: 1 / -1; }
+  }
+}
+
+.library-browser[data-home="true"] {
+  .library-filters { margin-top: 0; }
+  .library-scroll { max-height: none; }
 }

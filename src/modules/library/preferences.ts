@@ -1,14 +1,16 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { Workspace } from '@/lib/workspace'
-import { defaults, facets, normalize, sorts, type Filters } from './catalog'
+import { defaults, facets, normalize, sorts, sourceCollections, type Filters } from './catalog'
 
 export type SavedSearch = { name: string; filters: Filters }
 export const recentLimit = 50
 export const nameLimit = 64
 export const queryLimit = 512
 export const scopes = ['All notes', 'Recents', 'Bookmarks']
+export const humanScopes = [...scopes, 'Source materials', 'My notes']
 
 interface Preferences {
+  home: boolean
   filters: Filters
   page: number
   table: boolean
@@ -21,7 +23,7 @@ function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-function readFilters(raw: unknown): Filters | undefined {
+function readFilters(raw: unknown, workspace: Workspace): Filters | undefined {
   if (!record(raw)) return
   const filters = { ...defaults }
   for (const key of ['query', 'scope', 'sort', ...facets] as const) {
@@ -29,7 +31,8 @@ function readFilters(raw: unknown): Filters | undefined {
     if (typeof value !== 'string' || value.length > (key === 'query' ? queryLimit : 4096)) return
     filters[key] = value
   }
-  if (scopes.includes(filters.scope) && sorts.includes(filters.sort)) return filters
+  if (filters.scope === 'Source materials' && filters.type && !sourceCollections.some(([, type]) => type === filters.type)) return
+  if ((workspace === 'Human' ? humanScopes : scopes).includes(filters.scope) && sorts.includes(filters.sort)) return filters
 }
 
 function readPreferences(key: string, workspace: Workspace) {
@@ -48,19 +51,25 @@ function readPreferences(key: string, workspace: Workspace) {
   if (Array.isArray(raw.saved)) for (const item of raw.saved) {
     if (!record(item) || typeof item.name !== 'string') continue
     const name = item.name.trim()
-    const filters = readFilters(item.filters)
+    const filters = readFilters(item.filters, workspace)
     if (filters && name && name.length <= nameLimit && !names.has(normalize(name))) {
       saved.push({ name, filters })
       names.add(normalize(name))
     }
   }
-  const filters = readFilters(raw.filters)
+  const filters = readFilters(raw.filters, workspace)
   const page = filters && typeof raw.page === 'number' && Number.isSafeInteger(raw.page) && raw.page >= 0 ? raw.page : 0
   const scroll = filters && typeof raw.scroll === 'number' && Number.isFinite(raw.scroll) && raw.scroll > 0 ? raw.scroll : 0
+  // v1 records predate the opening view. Resume an in-progress search,
+  // table or scrolled list, but don't strand a default record in All notes.
+  const resume = filters && (raw.home === false || (raw.home !== true && (page || scroll || raw.table === true
+    || filters.scope !== defaults.scope || filters.query || facets.some(key => filters[key]))))
+  const home = workspace === 'Human' && !resume
   return {
-    scroll,
+    scroll: home ? 0 : scroll,
     preferences: {
-      filters: filters ?? defaults, page, table: raw.table === true,
+      home, filters: home ? { ...defaults, sort: filters?.sort ?? defaults.sort } : filters ?? defaults,
+      page: home ? 0 : page, table: raw.table === true,
       bookmarks: paths(raw.bookmarks), recent: paths(raw.recent).slice(0, recentLimit), saved,
     },
   }
@@ -101,7 +110,7 @@ export function useLibraryPreferences(vaultId: string, workspace: Workspace) {
       window.removeEventListener('pagehide', save)
       save()
     }
-  }, [persist, preferences.table])
+  }, [persist, preferences.table, preferences.home])
 
   return { preferences, setPreferences, list, unavailable }
 }

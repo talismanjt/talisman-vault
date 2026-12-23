@@ -6,10 +6,13 @@ import type { CatalogRow } from './catalog'
 
 const icons = {
   Book: BookOpen, Article: Newspaper, Paper: ScrollText, Movie: Clapperboard, Series: Tv,
-  Video, 'Scanned note': ScanText, 'Main note': NotebookPen, 'Reading log': LibraryBig, Note: FileText, Base: Table2,
+  Video, 'Scanned note': ScanText, 'Main note': NotebookPen, 'Rough note': NotebookPen, 'Reading log': LibraryBig, Note: FileText, Base: Table2,
 }
 
 interface ResultsProps {
+  human: boolean
+  titles: Map<string, number>
+  showPaths: boolean
   list: RefObject<HTMLDivElement | HTMLUListElement | null>
   rows: CatalogRow[]
   table: boolean
@@ -19,11 +22,12 @@ interface ResultsProps {
   onBookmark: (path: string, index: number) => void
 }
 
-export function Results({ list, rows, table, selectedPath, bookmarks, onOpen, onBookmark }: ResultsProps) {
-  const entries = rows.map(({ note, type, statusLabel, details, excerpt }, i) => {
+export function Results({ human, titles, showPaths, list, rows, table, selectedPath, bookmarks, onOpen, onBookmark }: ResultsProps) {
+  const entries = rows.map(({ note, title, titleKey, type, statusLabel, detail, details, excerpt }, i) => {
     const Icon = icons[type]
     const marked = bookmarks.has(note.path)
-    const label = `Bookmark ${note.title}`
+    const label = `Bookmark ${title}`
+    const reveal = showPaths || (titles.get(titleKey) ?? 0) > 1
     // Retain one Tab stop per result. Left/right move within the result,
     // including when the metadata and bookmark are in separate table cells.
     const mark = (
@@ -40,7 +44,8 @@ export function Results({ list, rows, table, selectedPath, bookmarks, onOpen, on
     )
     const open = (
       <Button variant="item" className="note-row" type="button" aria-pressed={selectedPath === note.path}
-        aria-label={`${note.title} · ${type} · ${note.path}`}
+        title={human ? note.path : undefined} data-note-path={note.path}
+        aria-label={`${title} · ${type} · ${note.path}`}
         aria-description={`${marked ? 'Bookmarked. ' : ''}Right arrow then Space to toggle bookmark. ${statusLabel} ${details} ${excerpt}`}
         onKeyDown={event => {
           if (event.key !== 'ArrowRight') return
@@ -49,9 +54,12 @@ export function Results({ list, rows, table, selectedPath, bookmarks, onOpen, on
         }}
         onClick={() => onOpen(note.path)}>
         <span className="row-label">
-          <strong>{!table && <Icon size={16} aria-hidden="true" />}{note.title}</strong>
-          <small className="mono muted" title={note.path}>{type} · {note.path}</small>
-          {!table && (statusLabel || details) && <span className="library-meta">
+          <strong>{!table && !human && <Icon size={16} aria-hidden="true" />}{title}</strong>
+          {human ? <>
+            <small className="library-kind muted">{type}{!table && detail && ` · ${detail}`}</small>
+            {reveal && <small className="library-path mono muted">{note.path}</small>}
+          </> : <small className="mono muted" title={note.path}>{type} · {note.path}</small>}
+          {!human && !table && (statusLabel || details) && <span className="library-meta">
             {statusLabel && <span>{statusLabel}</span>}{details}
           </span>}
           {!table && excerpt && <span className="library-excerpt muted">{excerpt}</span>}
