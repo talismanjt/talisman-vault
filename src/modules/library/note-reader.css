@@ -1,14 +1,25 @@
-.reader { margin-top: 12px; min-width: 0; }
+.reader { margin-top: 10px; min-width: 0; }
+.reader-results-return { display: none; margin-top: 8px; }
 .note-reading {
-  margin-top: 8px; max-height: 55vh; overflow: auto; overscroll-behavior: contain;
-  padding: clamp(14px, 2vw, 30px); background: var(--card); border: 1px solid var(--line);
-  border-radius: var(--radius); font-size: 16px; line-height: 1.65; overflow-wrap: anywhere;
+  margin-top: 8px; max-height: max(15rem, calc(100dvh - var(--bar-height) - 17rem));
+  overflow: auto; overscroll-behavior: contain; scroll-padding: 8px;
+  padding: clamp(14px, 1.8vw, 28px); background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--radius); font-size: 16px; line-height: 1.7; overflow-wrap: anywhere;
 }
-.note-reading :is(p, pre, blockquote, details, .reader-inset, .reader-table) { margin-block: .65em; }
-.note-reading h3 { margin-block: 1.1em .4em; font-size: 1.25em; line-height: 1.3; }
-.note-reading h3[data-depth="1"] { font-size: 1.45em; }
-.note-reading :is(ul, ol) { padding-left: 1.5em; list-style: revert; }
-.note-reading button { text-align: left; color: var(--primary); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.reader-measure { max-width: 68ch; margin-inline: auto; }
+.note-reading :is(p, pre, blockquote, details, .reader-inset, .reader-table, ul, ol) { margin-block: .8em; }
+.note-reading :is(h3, h4, h5, h6) {
+  margin-block: 1.3em .4em; font-size: 1em; font-weight: 700; line-height: 1.3; letter-spacing: -.015em;
+}
+.note-reading [data-depth="1"] { font-size: 1.48em; }
+.note-reading [data-depth="2"] { font-size: 1.3em; }
+.note-reading [data-depth="3"] { font-size: 1.13em; }
+.note-reading :is(ul, ol) { padding-inline-start: 1.55em; list-style: revert; }
+.note-reading li + li { margin-top: .25em; }
+.note-reading li :is(ul, ol) { margin-block: .25em; }
+.reader-task { list-style: none; }
+.reader-task > input { margin-inline-start: -1.45em; margin-inline-end: .3em; }
+.note-reading .button-link { max-width: 100%; text-align: left; white-space: normal; cursor: pointer; }
 .reader-image { display: block; min-width: 0; }
 .reader-image button { min-height: 36px; max-width: 100%; overflow-wrap: anywhere; }
 .reader-image button[aria-disabled="true"] { cursor: progress; }
@@ -17,7 +28,13 @@
 .note-reading summary { color: var(--saddle); cursor: pointer; padding-block: 6px; }
 .note-reading :is(blockquote, .reader-inset, pre) { background: var(--inset); border-radius: 6px; padding: 12px; }
 .note-reading blockquote { border-inline-start: 3px solid var(--saddle); }
+.reader-callout-title { font-weight: 650; line-height: 1.4; }
+.reader-callout-title > strong:first-child { color: var(--primary); margin-inline-end: .65em; font-size: .83em; text-transform: uppercase; letter-spacing: .05em; }
+.note-reading :is(.reader-measure, blockquote, .reader-inset) > :first-child { margin-block-start: 0; }
+.note-reading :is(.reader-measure, blockquote, .reader-inset) > :last-child { margin-block-end: 0; }
+.note-reading :not(pre) > code { font: .88em var(--mono-font); background: var(--inset); padding: .12em .3em; border-radius: 4px; }
 .note-reading pre { white-space: pre-wrap; font: 13px/1.65 var(--mono-font); }
+.note-reading pre code { font: inherit; }
 .reader-table { overflow: auto; max-height: 40vh; font-size: 14px; }
 .reader-table table { width: 100%; border-collapse: collapse; }
 .reader-table :is(th, td) { min-width: 8em; text-align: left; padding: .45em; border-bottom: 1px solid var(--line); }
@@ -25,6 +42,7 @@
 .reader-table thead th { position: sticky; top: 0; }
 @media (min-width: 1120px) {
   .work-area.library-area.has-inspector { grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr); }
+  .library-area .reader-results-return { display: block; }
 }
 @media (max-width: 1119px) {
   .library-area.has-inspector .inspector { grid-row: 1; }
@@ -43,8 +61,8 @@
     line-height: 1.18;
     letter-spacing: -.024em;
   }
-  .reader .button[aria-pressed] { border-color: var(--border-control); }
-  .reader .button[aria-pressed="true"] {
+  .reader .button[data-source] { border-color: var(--border-control); }
+  .reader .button[data-source="true"] {
     background: var(--selection);
     border-color: var(--primary);
     color: var(--primary);
@@ -53,10 +71,7 @@
     margin-top: 12px;
     background: var(--card-solid);
     box-shadow: inset 0 1px var(--shine);
-    scroll-padding: 8px;
   }
-  .note-reading > :first-child { margin-top: 0; }
-  .note-reading > :last-child { margin-bottom: 0; }
   .note-reading h3 { letter-spacing: -.024em; font-weight: 760; }
   .note-reading :is(blockquote, .reader-inset, pre) { border-radius: 10px; }
   .note-reading blockquote { border-inline-start-color: var(--primary); }

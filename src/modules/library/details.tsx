@@ -1,4 +1,4 @@
-import { ExternalLink, PanelRightClose } from 'lucide-react'
+import { ArrowLeft, ExternalLink, GraduationCap, PanelRightClose } from 'lucide-react'
 import { lazy, Suspense, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import type { VaultNote, VaultSnapshot } from '../../../shared/contracts.js'
 import type { Selection } from '@/lib/workspace'
@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button'
 const NoteReader = lazy(() => import('./note-reader'))
 
 interface DetailsProps {
+  returnLabel?: string
+  onShowLearning?: (path: string) => void
   fragment: string
   onFollow: (path: string, fragment: string, scroll: number) => void
   onBack?: () => void
@@ -53,7 +55,13 @@ function EditActions({ note, snapshot, onOpenSource, onRefresh, onPlan }: EditPr
   </>
 }
 
-export function Details({ snapshot, selection, headingRef, onClose, onOpenSource, onRefresh, onPlan, fragment, onFollow, onBack }: DetailsProps) {
+export function Details({ snapshot, selection, headingRef, onClose, onOpenSource, onRefresh, onPlan, fragment, onFollow, onBack, returnLabel, onShowLearning }: DetailsProps) {
+  const inspector = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (!returnLabel || !selection || !matchMedia('(max-width: 1119px)').matches) return
+    const frame = requestAnimationFrame(() => inspector.current?.scrollIntoView({ block: 'start' }))
+    return () => cancelAnimationFrame(frame)
+  }, [returnLabel, selection, fragment])
   const task = selection?.kind === 'task' ? snapshot.tasks.find((task) => task.path === selection.path) : undefined
   const workflow = selection?.kind === 'workflow'
     ? snapshot.workflows.find((workflow) => workflow.path === selection.path) : undefined
@@ -73,16 +81,23 @@ export function Details({ snapshot, selection, headingRef, onClose, onOpenSource
   const document = note ?? task
 
   return (
-    <aside className="inspector" aria-labelledby="inspector-title">
+    <aside ref={inspector} className="inspector" aria-labelledby="inspector-title" onKeyDown={event => {
+      if (returnLabel && event.key === 'Escape' && !event.defaultPrevented && !(event.target instanceof HTMLSelectElement)) {
+        event.preventDefault()
+        if (onBack) onBack()
+        else onClose()
+      }
+    }}>
       <div className="inspector-content">
+        {returnLabel && <Button variant="ghost" className="reader-return" onClick={onClose}><ArrowLeft />{returnLabel}</Button>}
         <div className="inspector-heading">
           <h2 id="inspector-title" ref={headingRef} tabIndex={-1}>{source.title}</h2>
           <Button variant="ghost" size="icon" aria-label="Close details" title="Close details" onClick={onClose}>
             <PanelRightClose />
           </Button>
         </div>
-        <p className="source-path mono">{source.path}</p>
-        <div className="flex flex-wrap gap-2">
+        {!document && <p className="source-path mono">{source.path}</p>}
+        <div className="mt-3 flex flex-wrap gap-2">
           {onBack && <Button variant="outline" onClick={onBack}>Back</Button>}
           {note && note.path.startsWith('00 Human/') && /\.md$/i.test(note.path)
             ? <EditActions key={`${snapshot.vaultId}:${note.path}`} note={note} snapshot={snapshot}
@@ -92,7 +107,15 @@ export function Details({ snapshot, selection, headingRef, onClose, onOpenSource
               </Button>}
           {(task || note) && /^01 Machine\/Projects\/[^/]+\/.+\.md$/i.test(source.path) &&
             <Button onClick={() => onPlan(source.path)}>Plan a follow-up</Button>}
+          {onShowLearning && snapshot.books.some(book => book.path === source.path) &&
+            <Button onClick={() => onShowLearning(source.path)}><GraduationCap />Open in Learning</Button>}
         </div>
+        {document && <details className="reader-properties" key={source.path}>
+          <summary>File details</summary>
+          <p className="source-path mono">{source.path}</p>
+          {document.properties && <dl className="detail-fields">{Object.entries(document.properties).map(([key, value]) =>
+            <div key={key}><dt>{key}</dt><dd>{Array.isArray(value) ? value.join(', ') : String(value)}</dd></div>)}</dl>}
+        </details>}
         {fields.some(([, value]) => value) && (
           <dl className="detail-fields">
             {fields.map(([label, value]) => value && <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}

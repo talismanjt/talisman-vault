@@ -29,11 +29,42 @@ views:
       - file.name
 `)
     await writeFile(join(root, book), source)
-    await writeFile(join(root, humanPath), '# Practice\n\nBefore the section\n\n## Scales\n\nStart slowly.\n\n## Coda\n\nEnd.')
+    const logs = join(root, '00 Human/2 - Source Material/Books/Reading Logs')
+    await writeFile(join(logs, '002 - linked.md'), `---\ndate: 2026-12-18\npages: "v–ix"\n---\n[[${book}|Practice book]] · evening`)
+    await writeFile(join(logs, 'Practice book/003 - other.md'), '[[002 - Up next book|Up next book]] · morning')
+    await writeFile(join(root, humanPath), `# Practice
+
+Before the section
+
+<!--
+## Scales
+Hidden lesson
+-->
+
+~~~~example
+## Scales
+Fenced lesson
+~~~~
+
+## **Scales**
+
+Start slowly.
+
+~~~example
+## Fenced boundary
+~~~
+
+### Fingering
+Use both hands.
+
+## Coda
+
+End.`)
     await writeFile(join(profile, 'utility-settings.json'), JSON.stringify({ autoUpdate: 'off' }))
     desktop = await electron.launch({ executablePath: executable || createRequire(import.meta.url)('electron'),
       ...isolatedDesktop(profile, executable) })
     const page = await desktop.firstWindow()
+    await page.setViewportSize({ width: 1440, height: 940 })
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
     await isolateServices(desktop, root)
@@ -46,12 +77,24 @@ views:
     const reader = page.getByRole('region', { name: 'Note preview' })
     const heading = page.getByRole('complementary').getByRole('heading', { level: 2 })
     await expect(heading).toBeFocused()
+    const fileDetails = page.getByRole('complementary').getByText('File details', { exact: true })
+    await expect(reader.locator('dl')).toHaveCount(0)
+    await expect(page.getByRole('complementary').getByText(book, { exact: true })).toBeHidden()
+    await fileDetails.press('Enter')
+    await expect(page.getByRole('complementary').getByText(book, { exact: true })).toBeVisible()
+    await expect(page.getByRole('complementary').locator('dd')).toHaveText('Reading')
+    await fileDetails.press('Enter')
     await expect(reader.locator('blockquote')).toContainText('Rehearse')
     await expect(reader.locator('img')).toHaveCount(0)
     await expect(reader.getByRole('checkbox', { name: 'Try again' })).toBeDisabled()
-    await reader.getByText('Reading history · 1').press('Enter')
+    await reader.getByText('Reading history · 2').press('Enter')
+    const history = reader.locator('details').filter({ hasText: 'Reading history' })
+    await expect(history.getByRole('button')).toHaveText(['2026-12-18 · Pages: v–ix · 002 - linked.md', 'Undated · 001 - log.md'])
+    await expect(history.getByText('Folder-only match', { exact: false })).toHaveCount(1)
     await reader.getByRole('button', { name: /001 - log.md/ }).press('Enter')
-    await expect(page.getByRole('complementary')).toContainText('Reading Logs/Practice book/001 - log.md')
+    await expect(heading).toHaveText('Reading log')
+    await fileDetails.press('Enter')
+    await expect(page.getByRole('complementary').locator('.source-path')).toContainText('Reading Logs/Practice book/001 - log.md')
     await page.getByRole('button', { name: 'Back', exact: true }).press('Enter')
     await expect(reader.locator('blockquote')).toContainText('Rehearse')
     const views = reader.getByRole('combobox', { name: 'View of Shelf' })
@@ -79,6 +122,10 @@ views:
     await expect(heading).toBeFocused()
     await reader.getByRole('button', { name: 'Play scales' }).press('Enter')
     await expect(reader).toContainText('Start slowly.')
+    await expect(reader).toContainText('Use both hands.')
+    await expect(reader).not.toContainText(/Hidden lesson|Fenced lesson|Coda/)
+    await expect(reader.getByRole('heading', { name: 'Scales', level: 3 })).toBeVisible()
+    await expect(reader.getByRole('heading', { name: 'Fingering', level: 4 })).toBeVisible()
     await expect(reader).not.toContainText('Before the section')
     await expect(reader.locator('summary')).toHaveText(/Backlinks · [12]/)
     await page.getByRole('button', { name: 'Full note' }).press('Enter')
@@ -86,6 +133,8 @@ views:
     await page.setViewportSize({ width: 720, height: 520 })
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await expect(page.getByRole('button', { name: 'Return to Library results' })).toBeHidden()
+    await page.setViewportSize({ width: 1440, height: 940 })
     await reader.locator('summary').focus()
     await page.keyboard.press('Tab')
     await expect(page.getByRole('button', { name: 'Return to Library results' })).toBeFocused()
@@ -110,6 +159,92 @@ views:
     expect(await readFile(added, 'utf8')).toBe(text)
     expect(await readFile(join(root, book), 'utf8')).toBe(source)
     expect(errors).toEqual([])
+  } finally {
+    await desktop?.close()
+    await rm(profile, { force: true, recursive: true })
+    await rm(root, { force: true, recursive: true })
+  }
+})
+
+test('Markdown preview groups prose, protects code and comments, and limits embeds and long passages', async () => {
+  const root = await createVault()
+  const profile = await mkdtemp(join(tmpdir(), 'talisman-markdown-'))
+  const executable = process.env.TALISMAN_TEST_EXECUTABLE
+  const book = '00 Human/2 - Source Material/Books/Non-fiction/001 - Practice book.md'
+  const body = [
+    '# Practice book', '', 'A *short* line', 'continues with **bold _emphasis_** and snake_case_value.  ', 'Hard break.',
+    '', 'Another paragraph.', '', '## Notes', '### Exercises',
+    '- [ ] First task', '- [x] Second task', '  - Nested item', '3. Third', '4. Fourth',
+    '', '> [!TIP]+ A *hint*', '> First part', '> second part', '>', '> Last part',
+    '> [!NOTE] Another callout', '> - Primary', '> - Secondary',
+    '', 'Name | Description | Code', ':--- | ---: | ---',
+    '| [[Practice#^real|Go to passage]] | piano \\| strings | `a|b` |',
+    '| [[Practice\\|Alias]] | **details** | ``x ` y`` |',
+    '', '%% Obsidian secret', '[[Practice|Hidden target]]', '%%',
+    'Before <!-- HTML secret', '[[Practice|Hidden HTML target]] --> after',
+    '', 'Inline ``[[Practice|Code target]] ` %% literal %%`` and \\[[Practice|Escaped target]].',
+    '', '    [[Practice|Indented target]]', '', '````dataviewjs', '```', '````not the end',
+    '[[Practice|Fenced target]]', '%% keep in code %%', '````', '',
+    '<script>window.previewRan = true</script>', '<iframe src="https://invalid.example/frame"></iframe>',
+    '![External](https://invalid.example/image.png)', '[Outside](javascript:alert)',
+    '', ...Array(5).fill('![[Practice]]'), '', ...Array(2000).fill('line'), 'Beyond main limit.',
+  ].join('\n')
+  const source = `---\nstatus: Reading\n---\n${body}`
+  let desktop
+  try {
+    await writeFile(join(root, book), source)
+    await writeFile(join(root, humanPath), [
+      '# Practice', '```', 'Wrong code ^real', '```', '%%', 'Wrong comment ^real', '%%', '',
+      'This first line', 'belongs to the passage. ^real', '', 'Not the passage.',
+      ...Array(80).fill('inside'), 'Beyond embed limit.',
+    ].join('\n'))
+    await writeFile(join(profile, 'utility-settings.json'), JSON.stringify({ autoUpdate: 'off' }))
+    desktop = await electron.launch({ executablePath: executable || createRequire(import.meta.url)('electron'),
+      ...isolatedDesktop(profile, executable) })
+    const page = await desktop.firstWindow()
+    await page.setViewportSize({ width: 1440, height: 940 })
+    await isolateServices(desktop, root)
+    const remote = []
+    page.on('request', request => { if (request.url().includes('invalid.example')) remote.push(request.url()) })
+    await page.getByRole('button', { name: 'Connect vault' }).press('Enter')
+    await page.getByRole('button', { name: 'Read Practice book in Library' }).press('Enter')
+    const reader = page.getByRole('region', { name: 'Note preview' })
+    const prose = reader.locator('p').first()
+    await expect(prose).toContainText('A short line continues with bold emphasis and snake_case_value.')
+    await expect(prose.locator('strong em')).toHaveText('emphasis')
+    await expect(prose.locator('br')).toHaveCount(1)
+    await expect(reader.locator('p').nth(1)).toHaveText('Another paragraph.')
+    await expect(reader.getByRole('heading', { name: 'Practice book' })).toHaveCount(0)
+    await expect(reader.locator('ul').first().locator(':scope > li')).toHaveCount(2)
+    await expect(reader.locator('ul ul li')).toHaveText('Nested item')
+    await expect(reader.getByRole('checkbox', { name: 'First task' })).toBeDisabled()
+    await expect(reader.getByRole('checkbox', { name: 'Second task' })).toBeChecked()
+    await expect(reader.locator('ol')).toHaveAttribute('start', '3')
+    await expect(reader.locator('ol li')).toHaveText(['Third', 'Fourth'])
+    const quotes = reader.locator('blockquote')
+    await expect(quotes).toHaveCount(2)
+    await expect(quotes.first().locator('em')).toHaveText('hint')
+    await expect(quotes.first().locator('p')).toHaveText(['First part second part', 'Last part'])
+    await expect(quotes.last().locator('li')).toHaveText(['Primary', 'Secondary'])
+    await expect(reader.getByRole('cell')).toHaveText(['Go to passage', 'piano | strings', 'a|b', 'Alias', 'details', 'x ` y'])
+    await expect(reader.getByRole('button', { name: 'Alias', exact: true })).toBeVisible()
+    await expect(reader).not.toContainText(/Obsidian secret|HTML secret|Hidden target|Hidden HTML target|Beyond .* limit/)
+    await expect(reader).toContainText('Before after')
+    await expect(reader.locator('pre').first()).toHaveText('[[Practice|Indented target]]')
+    await expect(reader.locator('pre').nth(1)).toContainText('%% keep in code %%')
+    await expect(reader.locator('code').filter({ hasText: 'Code target' })).toHaveText('[[Practice|Code target]] ` %% literal %%')
+    await expect(reader.getByRole('button', { name: /target|Outside|External/ })).toHaveCount(0)
+    await expect(reader.locator('script, iframe, img, a')).toHaveCount(0)
+    await expect(reader.locator('.reader-inset')).toHaveCount(4)
+    await expect(reader.getByText(/Preview limit reached/)).toHaveCount(5)
+    await page.getByRole('button', { name: 'Source', exact: true }).press('Enter')
+    await expect(reader.locator('pre')).toHaveText(body)
+    await page.getByRole('button', { name: 'Reading view', exact: true }).press('Enter')
+    await reader.getByRole('button', { name: 'Go to passage' }).press('Enter')
+    await expect(reader.locator('p').first()).toHaveText('This first line belongs to the passage.')
+    await expect(reader).not.toContainText(/Wrong code|Wrong comment|Not the passage|\^real/)
+    expect(remote).toEqual([])
+    expect(await readFile(join(root, book), 'utf8')).toBe(source)
   } finally {
     await desktop?.close()
     await rm(profile, { force: true, recursive: true })

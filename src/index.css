@@ -435,6 +435,15 @@ kbd {
 .inspector-content { padding: 16px; }
 .inspector h2 { font-size: 20px; line-height: 1.24; overflow-wrap: anywhere; }
 .source-path { margin: 6px 0 14px; color: var(--muted); overflow-wrap: anywhere; }
+.reader-properties { margin-top: 10px; overflow-wrap: anywhere; }
+.reader-properties summary { color: var(--muted); padding-block: 5px; cursor: pointer; }
+.inspector .reader-return { margin-bottom: 8px; }
+@media (min-width: 1120px) {
+  .library-area .reader-return { display: none; }
+}
+@media (max-width: 1119px) {
+  .library-area.has-inspector .work-content { display: none; }
+}
 .detail-fields { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--line); }
 .detail-fields > div { display: grid; grid-template-columns: minmax(0, 40%) minmax(0, 1fr); gap: 10px; margin-bottom: 7px; }
 .detail-fields dt { color: var(--muted); overflow-wrap: anywhere; }
