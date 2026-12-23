@@ -46,6 +46,10 @@ Video bookmarks use a vault-specific local storage key. The old profile-wide lis
 
 `src/lib/calendar.ts` supplies calendar display and validation. Shared date arithmetic lives in `shared/scheduling.ts`. Both processes use `shared/attachment-targets.ts` for pure matching. Only Electron authorizes and reads an attachment.
 
+For a new screen, keep its components, styles and feature-specific logic together in `src/modules/<feature>`. Export only the components and types other modules need through `index.ts`. Import those with `@/modules/<feature>` and use relative paths for siblings. Keep shared controls independent of screen state.
+
+Planner's `personal-planner.tsx` coordinates filters, writes and recovery. `planner-board.tsx` lays out lanes, `planner-card.tsx` holds the pending destination, `planner-editor.tsx` manages drafts and `use-planner-drag.ts` handles pointer capture and cancellation. Move and drag feed the same write path.
+
 ## Planner and recovery
 
 Planner stores a reading position per vault and workspace. It matches the active filters and view before restoring the lane, vertical offset and visible item. Temporary Today and capture sessions bypass that preference. Bulk selections, dialogs and drafts remain in memory.

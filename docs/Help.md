@@ -31,6 +31,7 @@ The app leaves original Human notes untouched. It saves editable Planner cards a
 - **Machine → Today** shows dated work and the records behind it. Change the date to inspect a different day.
 - Press `⌘K` to search indexed content. Open a result to see its source. Press `Esc` to dismiss search.
 - Press `⌘N` to capture a card in the current workspace. Press `⌘,` for Settings. You can read this guide in **About** even with no vault connected.
+- In Settings, use Up and Down when the sections run down the side. Use Left and Right when they run across the top. Home and End jump to the first and last sections.
 
 ## Read and edit in Obsidian
 
@@ -81,7 +82,7 @@ The project board and workflow controls are read-only. Use [Plan a follow-up](#p
 
 In **Human → Videos**, use **Saved** to revisit bookmarks. When upgrading, open **Bookmarks from earlier versions → Copy matching bookmarks** to bring matching items into this vault. The older shared list stays intact. A revisit or summary request records your intent only.
 
-1. Open **Watch history**, select records and review the titles and Manila dates, including hidden selections. Each record represents a video on one day.
+1. Open **Watch history**, select records and choose **Preview removal**. Review the titles and Manila dates, including hidden selections. Each record represents a video on one day. The preview starts on **Cancel**. Escape returns to your selection.
 2. With a compatible importer, confirm removal to update Machine history and generated logs. Same-day re-import is suppressed. A watch on a later day can still appear.
 3. Choose **Removed watches → Undo removal** to restore records, even after restarting.
 

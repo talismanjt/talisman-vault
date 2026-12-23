@@ -1,4 +1,4 @@
-import { ErrorMessage } from '@/components/shared/feedback'
+import { EmptyState, ErrorMessage } from '@/components/shared/feedback'
 import { Checkbox } from '@/components/ui/choice'
 import { NativeSelect } from '@/components/ui/native-select'
 import { ArrowRight, BookOpen, Bookmark, Check, Clapperboard, ExternalLink, LayoutGrid, List, Play, X } from 'lucide-react'
@@ -505,7 +505,7 @@ export function VideoLibrary({ vaultId, videos, initialId, initialDay, onOpenSou
                   <h3>{label}</h3>
                   {selected[key].trim()
                     ? <p className="video-reader-text">{selected[key].trim()}</p>
-                    : <p className="video-reader-no-text">{empty}</p>}
+                    : <EmptyState className="video-reader-no-text">{empty}</EmptyState>}
                   {key === 'summary' && !hasSummary(selected) && validYouTubeId(selected.id) &&
                     <SummaryRequest activity={activity} video={selected} />}
                 </section>

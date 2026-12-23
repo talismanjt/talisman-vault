@@ -12,6 +12,8 @@ An olive V surrounds a T cut into a timber tile. Keep the broad shoulders, round
 
 Use the local [shadcn/ui](https://ui.shadcn.com/docs/components) New York components with the VaultOS palette. Standard actions and fields are 34 px, with 16 px icons. Prominent controls are 40 px. Align controls in the same row. Preserve the visible focus outline across materials. Use plain text for counts and reserve solid olive for primary actions and selections.
 
+Use Tabs for panels, ToggleGroup for related choices and SearchField for search. Keep selected text and its outline visible. Use the shared dialog surface, with a named title and a safe initial focus target for destructive actions. Let long labels wrap in lists and allow dialog contents to scroll at high zoom. Keep native file selection and range sliders in Appearance.
+
 The Planner view group uses one keyboard stop with arrow navigation and Space to choose. Below 640 px of workspace width the same value appears in a native select. Keep Move explicit. In Library, keep scope, sorting and search beside a Filters disclosure. Active filter names and removal controls remain available when collapsed.
 
 ## Workspace

@@ -22,6 +22,14 @@ The recovery suite also leaves a scrolled compact board, switches workspaces, op
 
 Planner tests use a disposable vault and cover persistence, archives, external revisions, read-only Human sources and symlink rejection. The desktop journey covers search focus, task inspection, the YouTube reader, documented workflow canvas and personal planner. The Obsidian and YouTube handoffs are intercepted during automated tests.
 
+## Add a screen or control
+
+Add a feature under `src/modules`, export its public surface from `index.ts`, then wire it into `src/app` and the shell. Import other features by their public entry. Keep route changes, selection resets and shortcuts in `use-workspace.ts`. Check that lazy routes still produce separate chunks.
+
+Use `src/components/ui` for primitives and `src/components/shared` for reusable combinations. NativeSelect keeps empty options, selected indexes and focus refs. Input keeps native number, time and date semantics. Checkbox and Radio preserve labels, keyboard actions and form values. Use the `item` Button for a whole row and `link` for actions embedded in prose. Keep real links and native `details` disclosures.
+
+Two raw inputs remain in `settings/appearance.tsx`: the OS file chooser supplies local wallpaper files and the range control preserves slider stepping and keyboard behavior. Add any new exception by path and type with a reason and regression test. `pnpm lint` and `tests/renderer-boundaries.test.mjs` check direct Radix imports, access to feature internals and custom controls.
+
 ## Reproduce the Field Guide gallery
 
 For a control comparison, build each revision and run `node scripts/capture-marketing.mjs --controls --output <separate-directory>` with a fresh destination for each. Compare compact and wide Planner and Library, including the shell. The compact view switches at 640 px of workspace width. Check keyboard selection, explicit Move, grip dragging, filter removal, saved searches and bookmark focus in the desktop suite.
