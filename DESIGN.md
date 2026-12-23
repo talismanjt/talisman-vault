@@ -2,6 +2,12 @@
 
 Source: owner-approved VaultOS design system and six screens in the Obsidian Workspace Dashboard Stitch export (`17275664991079944293`). Talisman Vault is the product name.
 
+## Human → Videos
+
+Keep the view switch, search, sort, layout and More together. Underline the active view and use a single olive fill for the selected subject. Let search take a full line in narrow windows. Put secondary filters behind one button with a count. Keep selection optional and the dated trash button beside the bookmark in Watch history.
+
+The reader pairs a 16:9 image or privacy placeholder with metadata and a saved excerpt. Give **My take** a labeled opinion field and a separate Save action. Confirm before discarding edits.
+
 ## Keystone
 
 An olive V surrounds a T cut into a timber tile. Keep the broad shoulders, rounded foot and open space around the T. Check the cutout at 16 and 32 px in both appearances. Keep the Talisman Vault wordmark separate.
