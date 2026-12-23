@@ -1,0 +1,152 @@
+.shell .command-bar {
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+}
+
+.shell .workspace-switch {
+  margin: 0;
+  flex-direction: row;
+}
+
+.shell .workspace-switch .button[aria-pressed="true"],
+.shell-navigation .shell-nav-item[aria-current="page"] {
+  background: var(--selection);
+  color: var(--primary);
+}
+
+.shell-navigation {
+  min-width: 0;
+  background: var(--panel-solid);
+}
+
+.shell-navigation .brand-mark {
+  font: 750 16px/1.2 var(--heading-font);
+  white-space: nowrap;
+}
+
+.shell-nav-item { white-space: nowrap; }
+
+.shell[data-layout="sidebar"] {
+  transition: grid-template-columns var(--motion-enter) var(--motion-ease-in);
+}
+
+.shell[data-layout="sidebar"][data-compact="true"] {
+  transition-duration: var(--motion-exit);
+  transition-timing-function: var(--motion-ease-out);
+}
+
+.shell[data-layout="sidebar"] .shell-navigation {
+  position: sticky;
+  inset-block-start: 0;
+  grid-area: 1 / 1 / 3 / 2;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  block-size: 100dvh;
+  padding: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-inline-end: 1px solid var(--line);
+}
+
+.shell[data-layout="sidebar"] .shell-navigation .button {
+  flex: none;
+  justify-content: flex-start;
+  min-height: 38px;
+  overflow: clip;
+}
+
+.shell[data-layout="sidebar"] .shell-navigation .brand-mark {
+  min-height: 44px;
+  margin-block-end: 12px;
+  padding-inline: 0;
+}
+
+.shell[data-layout="sidebar"] .shell-nav-item[aria-current="page"] {
+  box-shadow: inset 2px 0 var(--primary);
+}
+
+.shell[data-layout="sidebar"] .shell-nav-item[data-route="settings"] { margin-block-start: auto; }
+
+.shell[data-layout="sidebar"][data-compact="true"] .shell-navigation { padding-inline: 6px; }
+.shell[data-layout="sidebar"][data-compact="true"] .shell-navigation .button { justify-content: center; }
+.shell[data-layout="sidebar"][data-compact="true"] .shell-navigation .button > span { display: none; }
+
+/* The measured height includes any wrapping, so focused content clears the island. */
+:root:has(.shell[data-layout="island"]) {
+  --island-target: 40px;
+  --island-gap: 4px;
+  --island-offset: max(16px, env(safe-area-inset-bottom, 0px));
+  --island-height: calc(var(--island-target) + 14px);
+  --island-clearance: calc(var(--island-offset) + var(--island-height) + 16px);
+  scroll-padding-block-end: var(--island-clearance);
+}
+
+.shell[data-layout="island"] { grid-template-columns: minmax(0, 1fr); }
+.shell[data-layout="island"] :is(.command-bar, .page) { grid-column: 1; }
+.shell[data-layout="island"] .page {
+  padding-block-end: calc(var(--page-inset) + var(--island-clearance));
+}
+
+.shell[data-layout="island"] .shell-navigation {
+  position: fixed;
+  inset-block-end: var(--island-offset);
+  left: 50%;
+  translate: -50%;
+  z-index: 4; /* Below modal scrims and dialogs. */
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--island-gap);
+  inline-size: max-content;
+  max-inline-size: calc(100% - 24px);
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--scrim), transparent 72%);
+}
+
+.shell[data-layout="island"] .shell-navigation .button {
+  flex: 0 0 var(--island-target);
+  width: var(--island-target);
+  min-height: var(--island-target);
+  padding: 0;
+  border-radius: 8px;
+}
+
+.shell[data-layout="island"] .shell-navigation .button > span { display: none; }
+.shell[data-layout="island"] .shell-navigation .button svg { width: 18px; height: 18px; }
+.shell[data-layout="island"] .shell-nav-item[aria-current="page"] { border-color: var(--primary); }
+
+.shell[data-surface="glass"] {
+  --panel: color-mix(in srgb, var(--panel-solid) var(--glass-opacity), transparent);
+  --card: color-mix(in srgb, var(--card-solid) var(--glass-opacity), transparent);
+  background-image: radial-gradient(circle at center, color-mix(in srgb, var(--line), transparent 52%) 0.7px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Blur only overlapping chrome; tinted content panels share the dot-grid backdrop. */
+.shell[data-surface="glass"] :is(.command-bar, .shell-navigation) {
+  background: var(--panel);
+  backdrop-filter: blur(14px);
+}
+
+@media (max-width: 800px) {
+  .shell[data-layout="sidebar"] .shell-navigation { padding-inline: 6px; }
+  .shell[data-layout="sidebar"] .shell-navigation .button { justify-content: center; }
+  .shell[data-layout="sidebar"] .shell-navigation .button > span { display: none; }
+}
+
+@media (max-width: 600px) {
+  .shell .command-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    padding-block: 7px;
+  }
+
+  .shell .workspace-switch {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: start;
+  }
+}

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { knownNoteUri, scanVault, validateVault } from './vault.js'
 import { changePlanning, isPlanningWorkspace, parsePlanningDraft } from './planning.js'
+import { registerSettings } from './settings.js'
 
 const renderer = fileURLToPath(new URL('../../renderer/index.html', import.meta.url))
 const preload = fileURLToPath(new URL('./preload.cjs', import.meta.url))
@@ -79,6 +80,7 @@ void app.whenReady().then(async () => {
     }
     return window
   }
+  registerSettings(authorize, () => root)
 
   ipcMain.handle('vault:snapshot', event => {
     authorize(event)

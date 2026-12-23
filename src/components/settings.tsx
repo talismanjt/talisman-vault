@@ -1,0 +1,226 @@
+import { Archive, Bell, Database, GitBranch, Monitor, RefreshCw, Settings2 } from 'lucide-react'
+import { Tabs } from 'radix-ui'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { BackupResult, ReleaseInfo, RepositoryStatus, StorageReport, VaultSnapshot } from '../../shared/contracts.js'
+import type { Preferences } from '../hooks/use-preferences'
+import { Badge } from './ui/badge'
+import { Button } from './ui/button'
+import './settings.css'
+
+interface SettingsProps {
+  preferences: Preferences
+  onChange: (value: Preferences) => void
+  snapshot: VaultSnapshot | null
+  onChoose: () => void
+  onRefresh: () => void
+}
+
+type ChoiceKey = 'theme' | 'layout' | 'surface' | 'motion'
+type ToggleKey = 'refreshOnFocus' | 'notifyDue' | 'notifyHealth'
+const tabs = [
+  ['appearance', 'Appearance', Monitor], ['vault', 'Vault & Sync', Database],
+  ['storage', 'Storage & Memory', Archive], ['notifications', 'Notifications', Bell],
+  ['updates', 'Updates', GitBranch],
+] as const
+const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB']
+function size(bytes: number) {
+  const i = Math.min(units.length - 1, Math.max(0, Math.floor(Math.log(Math.max(1, bytes)) / Math.log(1024))))
+  return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(bytes / 1024 ** i)} ${units[i]}`
+}
+const date = (value: string) => new Date(value).toLocaleString()
+
+function newerRelease(latest: string, installed: string) {
+  const [remote, remotePrerelease] = latest.replace(/^v/, '').split('+')[0].split('-', 2)
+  const [local, localPrerelease] = installed.split('+')[0].split('-', 2)
+  const difference = remote.localeCompare(local, undefined, { numeric: true })
+  return difference > 0 || difference === 0 && !remotePrerelease && Boolean(localPrerelease)
+}
+
+function Panel({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+  return <section className="settings-panel"><h2>{title}</h2>{description && <p className="muted">{description}</p>}{children}</section>
+}
+
+export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh }: SettingsProps) {
+  const api = window.vault.utilities
+  const [tab, setTab] = useState('appearance')
+  const [measurement, setMeasurement] = useState<{ report: StorageReport; indexedAt: string }>()
+  const [memory, setMemory] = useState<{ name: string; bytes: number }[]>([])
+  const [backup, setBackup] = useState<BackupResult | null>(null)
+  const [repo, setRepo] = useState<RepositoryStatus | null>(null)
+  const [release, setRelease] = useState<ReleaseInfo>()
+  const [version, setVersion] = useState('')
+  const [busy, setBusy] = useState('')
+  const lock = useRef(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const storage = measurement?.indexedAt === snapshot?.scannedAt ? measurement?.report : undefined
+
+  useEffect(() => {
+    let live = true
+    const update = <T,>(call: Promise<T>, set: (value: T) => void) => {
+      void call.then(value => { if (live) set(value) }).catch(() => undefined)
+    }
+    update(api.version(), setVersion)
+    update(api.repository(), setRepo)
+    update(api.lastBackup(), setBackup)
+    return () => { live = false }
+  }, [api])
+
+  useEffect(() => {
+    if (tab !== 'storage') return
+    let live = true
+    if (snapshot) void api.storage().then(report => { if (live) setMeasurement({ report, indexedAt: snapshot.scannedAt }) }).catch(() => {
+      if (live) setError('Storage details could not be read. Try Rescan.')
+    })
+    void api.memory().then(value => { if (live) setMemory(value) }).catch(() => undefined)
+    return () => { live = false }
+  }, [api, snapshot, tab])
+
+  async function run(label: string, action: () => Promise<string | undefined>) {
+    if (lock.current) return
+    lock.current = true
+    setBusy(label)
+    setError('')
+    setMessage('')
+    try {
+      setMessage(await action() ?? '')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message.replace(/^Error invoking remote method '[^']+': Error: /, '') : `${label} failed.`)
+    } finally {
+      setBusy('')
+      lock.current = false
+    }
+  }
+
+  function choices<K extends ChoiceKey>(key: K, title: string, options: readonly (readonly [Preferences[K], string])[]) {
+    return <fieldset className="settings-choice"><legend>{title}</legend><div>
+      {options.map(([value, label]) => <label key={value}>
+        <input type="radio" name={key} checked={preferences[key] === value} onChange={() => onChange({ ...preferences, [key]: value })} />
+        <span>{label}</span>
+      </label>)}
+    </div></fieldset>
+  }
+  function toggle(key: ToggleKey, title: string, description: string) {
+    return <label className="settings-toggle"><span><strong>{title}</strong><small>{description}</small></span>
+      <input type="checkbox" role="switch" checked={preferences[key]}
+        onChange={event => onChange({ ...preferences, [key]: event.currentTarget.checked })} />
+    </label>
+  }
+  const repoCounts = repo ? `${repo.ahead} ahead · ${repo.behind} behind` : ''
+  const releaseNewer = !!(version && release && newerRelease(release.version, version))
+
+  return <Tabs.Root value={tab} onValueChange={value => { setTab(value); setError(''); setMessage('') }} className="settings">
+    <Tabs.List className="settings-tabs" aria-label="Settings sections">
+      {tabs.map(([id, label, Icon]) => <Tabs.Trigger key={id} className="settings-tab" value={id}><Icon size={17} aria-hidden="true" />{label}</Tabs.Trigger>)}
+    </Tabs.List>
+    <div className="settings-content">
+      <div className="settings-live" role="status">{busy ? `${busy}…` : message}</div>
+      {error && <p role="alert" className="notice notice-error">{error}</p>}
+      <Tabs.Content value="appearance">
+        <Panel title="Appearance" description="Changes are applied immediately on this Mac.">
+          {choices('theme', 'Theme', [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']])}
+          {choices('layout', 'Navigation', [['sidebar', 'Sidebar'], ['island', 'Floating island']])}
+          {choices('surface', 'Surface', [['solid', 'Solid'], ['glass', 'Frosted glass']])}
+          <label className="settings-range"><span>Glass opacity</span>
+            <input type="range" min={65} max={100} value={preferences.opacity} disabled={preferences.surface === 'solid'}
+              onChange={event => onChange({ ...preferences, opacity: event.currentTarget.valueAsNumber })} />
+            <output>{preferences.opacity}%</output>
+          </label>
+          {choices('motion', 'Motion', [['system', 'Follow system'], ['full', 'Full motion'], ['reduced', 'Reduce motion']])}
+        </Panel>
+      </Tabs.Content>
+      <Tabs.Content value="vault">
+        <Panel title="Vault & Sync" description="Rescans read local Obsidian files and leave original notes unchanged.">
+          <dl className="settings-values"><div><dt>Connected vault</dt><dd>{snapshot?.vaultName ?? 'None'}</dd></div>
+            <div><dt>Last indexed</dt><dd>{snapshot ? date(snapshot.scannedAt) : '—'}</dd></div></dl>
+          {toggle('refreshOnFocus', 'Refresh when returning to the app', 'Rescan Obsidian when the window regains focus.')}
+          <div className="settings-actions"><Button onClick={onChoose}>Choose vault</Button><Button onClick={onRefresh} disabled={!snapshot}><RefreshCw /> Refresh index</Button></div>
+        </Panel>
+      </Tabs.Content>
+      <Tabs.Content value="storage">
+        <Panel title="Obsidian storage" description="Logical sizes, including configuration. Local disk usage can differ for iCloud files.">
+          {storage && snapshot ? <>
+            <div className="settings-metric"><strong>{size(storage.bytes)}</strong><span>{storage.files} files · {storage.markdown} Markdown</span></div>
+            <div className="settings-chart" aria-hidden="true">{storage.groups.filter(group => group.bytes > 0).map((group, index) =>
+              <span key={group.name} data-color={index % 5} style={{ flexGrow: group.bytes, flexBasis: 0 }} />)}</div>
+            <dl className="settings-values">{storage.groups.map((group, index) => <div key={group.name}>
+              <dt><i className="settings-dot" data-color={index % 5} aria-hidden="true" />{group.name} <small>{group.files} files</small></dt><dd>{size(group.bytes)}</dd>
+            </div>)}
+              <div><dt>Free space on vault volume</dt><dd>{storage.freeBytes === null ? 'Unknown' : size(storage.freeBytes)}</dd></div>
+              <div><dt>Skipped entries</dt><dd>{storage.skipped}</dd></div></dl>
+            <p className="muted">Measured {date(storage.scannedAt)}</p>
+          </> : <p className="muted">{snapshot ? 'Storage measurements are not available yet.' : 'Connect a vault to measure storage.'}</p>}
+          <Button disabled={!!busy || !snapshot} onClick={() => void run('Scanning storage', async () => {
+            if (snapshot) setMeasurement({ report: await api.storage(), indexedAt: snapshot.scannedAt })
+            setMemory(await api.memory())
+            return 'Storage and memory measurements refreshed.'
+          })}><RefreshCw /> Rescan</Button>
+        </Panel>
+        <Panel title="Application memory" description="Working-set memory by process; shared pages can appear in more than one process.">
+          <dl className="settings-values">{memory.map((item, index) => <div key={`${item.name}:${index}`}><dt>{item.name}</dt><dd>{size(item.bytes)}</dd></div>)}</dl>
+        </Panel>
+        <Panel title="Backup & Recovery" description="Save a verified archive of eligible Human and Machine content to a folder outside Obsidian. Hidden, credential-like and generated cache paths are excluded.">
+          <p className="muted">{backup ? `Last backup: ${date(backup.createdAt)} · ${size(backup.bytes)}` : 'No backup recorded on this Mac.'}</p>
+          <div className="settings-actions">
+            <Button variant="primary" disabled={!!busy || !snapshot} onClick={() => void run('Creating backup', async () => {
+              const result = await api.backup()
+              if (!result) return
+              setBackup(result)
+              return 'Archive created and checked.'
+            })}><Archive /> Backup now</Button>
+            {backup && <Button disabled={!!busy} onClick={() => void run('Opening Finder', async () => { await api.revealBackup() })}>Reveal backup</Button>}
+          </div>
+          <p className="muted">The ZIP is unencrypted. For recovery, expand it into a separate folder before deciding what to restore.</p>
+        </Panel>
+      </Tabs.Content>
+      <Tabs.Content value="notifications">
+        <Panel title="Notifications" description="Alerts are evaluated when the open app scans the vault. Previews contain no note titles or personal details.">
+          {toggle('notifyDue', 'Planner due reminders', 'Notify once a day when an open Human planner card is due or overdue.')}
+          {toggle('notifyHealth', 'Recorded health alerts', 'Notify once a day when a dated check from today reports a warning or failure.')}
+          <Button disabled={!!busy} onClick={() => void run('Sending notification', async () =>
+            await api.notify('test') ? 'Test notification requested. Check macOS notification settings if it does not appear.' : 'Notifications are unavailable or were requested too recently.')}>
+            <Bell /> Send test notification
+          </Button>
+        </Panel>
+      </Tabs.Content>
+      <Tabs.Content value="updates">
+        <Panel title="Application updates" description="Check private GitHub releases using the Mac’s existing GitHub CLI session.">
+          <dl className="settings-values"><div><dt>Installed version</dt><dd>{version || '—'}</dd></div>
+            <div><dt>Published release</dt><dd>{release?.version ?? 'Not checked'}</dd></div></dl>
+          {release && <Badge variant="outline">{releaseNewer ? 'Newer release available' : 'No newer release found'}</Badge>}
+          <div className="settings-actions">
+            <Button disabled={!!busy} onClick={() => void run('Checking releases', async () => {
+              setRelease(await api.release())
+              return 'Release check finished.'
+            })}><RefreshCw /> Check for updates</Button>
+            <Button onClick={() => void run('Opening releases', async () => { await api.openReleases() })}>Open GitHub releases</Button>
+          </div>
+          <p className="muted">Source sync does not replace the installed app. Automatic installation requires a trusted signed update channel.</p>
+        </Panel>
+        <Panel title="Repository sync" description="Fetch the private source repository and fast-forward your clean local main branch if possible.">
+          {repo && <dl className="settings-values">
+            <div><dt>Branch</dt><dd>{repo.branch}</dd></div><div><dt>Source state</dt><dd>{repoCounts}{repo.dirty ? ' · Uncommitted changes' : ''}</dd></div>
+            <div><dt>Current commit</dt><dd className="mono">{repo.head.slice(0, 10)}</dd></div>
+          </dl>}
+          <div className="settings-actions"><Button disabled={!!busy} onClick={() => void run('Checking repository', async () => {
+            const result = await api.chooseRepository()
+            if (result) setRepo(result)
+          })}><Settings2 /> Choose repository</Button>
+            <Button disabled={!repo || !!busy} onClick={() => void run('Fetching', async () => {
+              const result = await api.syncRepository(false)
+              if (result) setRepo(result)
+              return 'Remote branches refreshed.'
+            })}>Fetch</Button>
+            <Button variant="primary" disabled={!repo || !!busy} onClick={() => void run('Syncing source', async () => {
+              const result = await api.syncRepository(true)
+              if (!result) return 'Source sync cancelled.'
+              setRepo(result)
+              if (result.dirty || result.behind > 0 || result.ahead > 0) return 'Local work was kept in place.'
+              return 'Local source is up to date.'
+            })}>Update &amp; sync source</Button>
+          </div>
+        </Panel>
+      </Tabs.Content>
+    </div>
+  </Tabs.Root>
+}

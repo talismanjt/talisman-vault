@@ -24,3 +24,5 @@ The packaging script uses macOS `sips` and `iconutil` to make the `.icns` from `
 Verify the packaged executable with `TALISMAN_TEST_EXECUTABLE="/path/to/Talisman Vault.app/Contents/MacOS/Talisman Vault" pnpm test:desktop`. A packaged app runs without Node or pnpm installed separately. Release outputs stay outside Git and the application Graphify index.
 
 The app graph belongs to this repository. The Machine project graph is refreshed separately with the vault's project graph workflow.
+
+Use **Settings → Storage & Memory** to verify a ZIP with a disposable vault. Extract into a new folder to inspect recovery. **Updates** checks the private repository through existing local GitHub authentication. A source sync does not rebuild or install the app; use the macOS packaging command for local builds.

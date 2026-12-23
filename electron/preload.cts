@@ -9,6 +9,20 @@ const vault: VaultApi = {
   openVideo: id => ipcRenderer.invoke('vault:open-video', id),
   savePlanning: (workspace, input, previous) => ipcRenderer.invoke('vault:save-planning', workspace, input, previous),
   removePlanning: (workspace, record) => ipcRenderer.invoke('vault:remove-planning', workspace, record),
+  utilities: {
+    storage: () => ipcRenderer.invoke('settings:storage'),
+    memory: () => ipcRenderer.invoke('settings:memory'),
+    backup: () => ipcRenderer.invoke('settings:backup'),
+    lastBackup: () => ipcRenderer.invoke('settings:last-backup'),
+    revealBackup: () => ipcRenderer.invoke('settings:reveal-backup'),
+    repository: () => ipcRenderer.invoke('settings:repository'),
+    chooseRepository: () => ipcRenderer.invoke('settings:choose-repository'),
+    syncRepository: apply => ipcRenderer.invoke('settings:sync-repository', apply),
+    release: () => ipcRenderer.invoke('settings:release'),
+    openReleases: () => ipcRenderer.invoke('settings:open-releases'),
+    version: () => ipcRenderer.invoke('settings:version'),
+    notify: kind => ipcRenderer.invoke('settings:notify', kind),
+  },
 }
 
 contextBridge.exposeInMainWorld('vault', vault)

@@ -8,11 +8,13 @@ import { HealthDashboard, MachineDashboard } from './components/machine-dashboar
 import { PersonalPlanner } from './components/personal-planner'
 import { Projects } from './components/projects'
 import { SearchDialog } from './components/search-dialog'
+import { Settings } from './components/settings'
 import { Shell } from './components/shell'
 import { Button } from './components/ui/button'
 import { VideoLibrary } from './components/video-library'
 import { WorkflowCanvas } from './components/workflow-canvas'
 import { useVault } from './hooks/use-vault'
+import { usePreferences } from './hooks/use-preferences'
 import keeper from './assets/vault-keeper.svg'
 import { makeSearchIndex, pageLabels, type Page, type SearchEntry, type Selection, type View, type Workspace } from './lib/workspace'
 
@@ -26,6 +28,7 @@ export function App() {
   const [videoVisit, setVideoVisit] = useState(0)
   const [searchOpen, setSearchOpen] = useState(false)
   const { snapshot, operation, error, load, openNote, openVideo, savePlanning, removePlanning } = useVault()
+  const [preferences, setPreferences] = usePreferences(snapshot)
   const heading = useRef<HTMLHeadingElement>(null)
   const detailsHeading = useRef<HTMLHeadingElement>(null)
   const searchTrigger = useRef<HTMLButtonElement>(null)
@@ -62,6 +65,25 @@ export function App() {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [searchOpen])
+
+  useEffect(() => {
+    function onSettingsShortcut(event: KeyboardEvent) {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key !== ',' || searchOpen) return
+      event.preventDefault()
+      setView(current => ({ ...current, page: 'settings' }))
+      setSelection(null)
+      requestAnimationFrame(() => heading.current?.focus())
+    }
+    window.addEventListener('keydown', onSettingsShortcut)
+    return () => window.removeEventListener('keydown', onSettingsShortcut)
+  }, [searchOpen])
+
+  useEffect(() => {
+    if (!preferences.refreshOnFocus || !snapshot) return
+    const refresh = () => { void load('refresh') }
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [preferences.refreshOnFocus, snapshot, load])
 
   function select(next: Selection) {
     const trigger = document.activeElement
@@ -181,10 +203,11 @@ export function App() {
     planner: view.workspace === 'Human'
       ? 'Organize your tasks, goals, projects, needs, wants, and things. Original Human notes stay read-only.'
       : 'Create and organize app-managed Machine records stored as Obsidian Markdown.',
+    settings: 'Manage appearance, vault storage, backups, notifications, and source updates.',
   }
 
   return (
-    <Shell view={view} snapshot={snapshot} busy={operation !== null} searchKey={searchKey}
+    <Shell view={view} snapshot={snapshot} busy={operation !== null} searchKey={searchKey} appearance={preferences}
       searchTrigger={searchTrigger} onSearch={openSearch} onChoose={() => void chooseVault()}
       onRefresh={() => void load('refresh')} onNavigate={navigate} onWorkspace={switchWorkspace}>
       <main className="page" id="main-content" tabIndex={-1}>
@@ -216,7 +239,9 @@ export function App() {
             {snapshot.unavailable} {snapshot.unavailable === 1 ? 'entry was' : 'entries were'} skipped or unavailable. Results may be incomplete.
           </p>}
         </div>
-        {!snapshot && operation !== 'snapshot' && (
+        {view.page === 'settings' && <Settings preferences={preferences} onChange={setPreferences} snapshot={snapshot}
+          onChoose={() => void chooseVault()} onRefresh={() => void load('refresh')} />}
+        {view.page !== 'settings' && !snapshot && operation !== 'snapshot' && (
           <section className="empty-vault">
             <img className="empty-mark" src={keeper} alt="" width={52} height={52} />
             <h2>Choose your Obsidian vault</h2>
@@ -226,7 +251,7 @@ export function App() {
             </Button>
           </section>
         )}
-        {snapshot && (
+        {view.page !== 'settings' && snapshot && (
           <>
             <div className={`work-area${activeSelection && view.page !== 'operations' ? ' has-inspector' : ''}`}>
               <div className="work-content">

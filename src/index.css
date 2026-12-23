@@ -2,24 +2,26 @@
 
 :root {
   color-scheme: light dark;
-  --background: #fff9ed;
-  --foreground: #1e1b14;
-  --panel: #f9f3e6;
-  --card: #fff9ed;
-  --raised: #eee7db;
-  --inset: #f4ede1;
-  --line: #c6c8b7;
-  --border-control: #76786a;
-  --muted: #555648;
-  --primary: #52621e;
-  --on-primary: #fff;
-  --selection: #edf0d9;
-  --saddle: #775935;
-  --saddle-bg: #f3e5cf;
-  --blocked: #8b3c19;
-  --done: #266543;
-  --focus: #274f9c;
-  --scrim: #25211488;
+  --background: light-dark(#fff9ed, #15130c);
+  --foreground: light-dark(#1e1b14, #e8e2d6);
+  --panel-solid: light-dark(#f9f3e6, #1e1b14);
+  --card-solid: light-dark(#fff9ed, #222018);
+  --panel: var(--panel-solid);
+  --card: var(--card-solid);
+  --raised: light-dark(#eee7db, #2c2a22);
+  --inset: light-dark(#f4ede1, #100e08);
+  --line: light-dark(#c6c8b7, #45483b);
+  --border-control: light-dark(#76786a, #797b6d);
+  --muted: light-dark(#555648, #c6c8b7);
+  --primary: light-dark(#52621e, #bbcf7e);
+  --on-primary: light-dark(#fff, #283500);
+  --selection: light-dark(#edf0d9, #2d321b);
+  --saddle: light-dark(#775935, #e8bf94);
+  --saddle-bg: light-dark(#f3e5cf, #422f1c);
+  --blocked: light-dark(#8b3c19, #ffb597);
+  --done: light-dark(#266543, #9fd2ac);
+  --focus: light-dark(#274f9c, #afd4ff);
+  --scrim: light-dark(#25211488, #080705bb);
   --heading-font: "Red Hat Display Variable", sans-serif;
   --body-font: "Commissioner Variable", system-ui, sans-serif;
   --mono-font: "Red Hat Mono Variable", monospace;
@@ -27,30 +29,15 @@
   --bar-height: 56px;
   --page-inset: 24px;
   --radius: 8px;
+  --motion-state: 100ms;
+  --motion-enter: 200ms;
+  --motion-exit: 140ms;
+  --motion-ease-in: cubic-bezier(.2, 0, 0, 1);
+  --motion-ease-out: cubic-bezier(.3, 0, 1, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #15130c;
-    --foreground: #e8e2d6;
-    --panel: #1e1b14;
-    --card: #222018;
-    --raised: #2c2a22;
-    --inset: #100e08;
-    --line: #45483b;
-    --border-control: #797b6d;
-    --muted: #c6c8b7;
-    --primary: #bbcf7e;
-    --on-primary: #283500;
-    --selection: #2d321b;
-    --saddle: #e8bf94;
-    --saddle-bg: #422f1c;
-    --blocked: #ffb597;
-    --done: #9fd2ac;
-    --focus: #afd4ff;
-    --scrim: #080705bb;
-  }
-}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 @theme inline {
   --color-background: var(--background);
@@ -103,6 +90,8 @@ html { scroll-padding-block-start: calc(var(--bar-height) + 12px); }
   font-weight: 600;
   font-size: 13px;
   line-height: 1.25;
+  transition: background-color var(--motion-state) ease-out, color var(--motion-state) ease-out,
+    border-color var(--motion-state) ease-out;
 }
 .button svg { width: 16px; height: 16px; flex: none; }
 .button-icon { width: 34px; padding: 0; }
@@ -498,6 +487,18 @@ kbd {
   .note-row > .project-tag { display: none; }
 }
 
+:root[data-motion="reduced"] {
+  --motion-state: 0ms;
+  --motion-enter: 0ms;
+  --motion-exit: 0ms;
+  scroll-behavior: auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; }
+  :root:not([data-motion="full"]) {
+    --motion-state: 0ms;
+    --motion-enter: 0ms;
+    --motion-exit: 0ms;
+    scroll-behavior: auto;
+  }
 }

@@ -61,9 +61,43 @@
   background: var(--selection);
 }
 
+.video-facets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-block-start: 10px;
+}
+
+.video-facets label {
+  display: flex;
+  flex: 1 1 180px;
+  align-items: center;
+  gap: 8px;
+  max-width: 240px;
+  min-width: 0;
+  color: var(--muted);
+}
+
+.video-facets select {
+  appearance: auto;
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 4px 6px;
+  border: 1px solid var(--border-control);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--foreground);
+}
+
 .video-result-count {
   margin-block-start: 9px;
   color: var(--muted);
+}
+
+.video-bookmark-feedback:not(:empty) {
+  margin-block-start: 6px;
+  color: var(--blocked);
 }
 
 .video-empty {
@@ -219,12 +253,31 @@
   line-height: 1.45;
 }
 
-.video-card .video-card-action {
-  justify-content: flex-start;
+.video-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
   margin-block-start: auto;
+}
+
+.video-card-actions .video-card-action {
+  justify-content: flex-start;
   max-width: 100%;
   color: var(--primary);
   text-align: start;
+}
+
+.video-bookmark[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--selection);
+  color: var(--primary);
+}
+
+.video-bookmark[aria-pressed="true"] svg {
+  fill: currentColor;
 }
 
 @container video-library (min-width: 455px) {

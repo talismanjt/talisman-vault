@@ -1,9 +1,9 @@
 import {
   Archive, ArrowRight, ArrowUpRight, CalendarDays, CheckCircle2, CircleAlert, Clock3,
-  FileText, Flag, Inbox, Link2, ListChecks, Pencil, Plus, Trash2, X,
+  FileText, Flag, GripVertical, Inbox, Link2, ListChecks, Pencil, Plus, Trash2, X,
 } from 'lucide-react'
 import { AlertDialog, Dialog, Tabs } from 'radix-ui'
-import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react'
 import {
   planningKinds, planningStatuses, type PlanningDraft, type PlanningKind, type PlanningRecord, type PlanningSource,
 } from '../../shared/contracts'
@@ -13,6 +13,7 @@ import './personal-planner.css'
 
 type PlanningStatus = PlanningDraft['status']
 type Filter = 'All' | PlanningKind
+type PlannerView = 'Board' | 'Agenda'
 
 interface PersonalPlannerProps {
   records: PlanningRecord[]
@@ -25,7 +26,7 @@ interface PersonalPlannerProps {
 
 const filters: readonly Filter[] = ['All', ...planningKinds]
 const filterCopy = {
-  All: { label: 'All', description: 'See everything on this board, from things to sort to work you’ve finished.' },
+  All: { label: 'All', description: 'From things to sort to work you’ve finished.' },
   Task: { label: 'Tasks', description: 'Track concrete to-dos and decide what to work on next.' },
   Goal: { label: 'Goals', description: 'Track outcomes you want to reach.' },
   Project: { label: 'Projects', description: 'Follow work that takes more than one step.' },
@@ -46,6 +47,7 @@ const priorities = ['Low', 'Medium', 'High'] as const
 const priorityOrder: Record<PlanningDraft['priority'], number> = { High: 0, Medium: 1, Low: 2, '': 3 }
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 const sourcePageSize = 8
+const agendaGroups = ['Overdue', 'Due today', 'Upcoming'] as const
 
 function toDraft({ kind, status, title, body, due, priority, source }: PlanningDraft): PlanningDraft {
   return { kind, status, title, body, due, priority, source }
@@ -63,6 +65,10 @@ function displayDate(value: string) {
 function localDate() {
   const date = new Date()
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+function dueGroup(due: string, today: string) {
+  return due < today ? 'Overdue' : due === today ? 'Due today' : 'Upcoming'
 }
 
 function errorMessage(action: string, error: unknown) {
@@ -95,12 +101,14 @@ interface PlannerCardProps {
   onOpenSource: (path: string) => void
   onMove: (status: PlanningStatus, trigger: HTMLElement) => void
   registerStatus: (element: HTMLSelectElement | null) => void
+  dragging: boolean
+  onDragStart: (event: PointerEvent<HTMLSpanElement>) => void
 }
 
-function PlannerCard({ record, sourceTitle, today, busy, moving, error, onEdit, onRemove, onOpenSource, onMove, registerStatus }: PlannerCardProps) {
+function PlannerCard({ record, sourceTitle, today, busy, moving, error, onEdit, onRemove, onOpenSource, onMove, registerStatus, dragging, onDragStart }: PlannerCardProps) {
   const [choice, setChoice] = useState({ revision: record.revision, value: record.status })
   const targetStatus = choice.revision === record.revision ? choice.value : record.status
-  const overdue = record.due && record.due < today && record.status !== 'Done'
+  const timing = record.due && record.status !== 'Done' ? dueGroup(record.due, today) : undefined
 
   function move(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -110,8 +118,12 @@ function PlannerCard({ record, sourceTitle, today, busy, moving, error, onEdit, 
   }
 
   return (
-    <li className="planner-card">
+    <li className="planner-card" data-dragging={dragging || undefined}>
       <div className="planner-card-head">
+        <span className="planner-drag-handle" aria-hidden="true" data-busy={busy || undefined}
+          title={busy ? undefined : 'Drag to another status lane'} onPointerDown={onDragStart}>
+          <GripVertical />
+        </span>
         <span className="planner-kind">{record.kind}</span>
         <Button
           variant="ghost" size="icon" className="planner-delete" aria-label={`Remove ${record.title}`}
@@ -127,9 +139,9 @@ function PlannerCard({ record, sourceTitle, today, busy, moving, error, onEdit, 
       {(record.due || record.priority) && (
         <div className="planner-card-meta">
           {record.due && (
-            <span className="planner-card-spec" data-overdue={overdue ? 'true' : undefined}>
+            <span className="planner-card-spec" data-timing={timing}>
               <CalendarDays size={13} aria-hidden="true" />
-              <span>{overdue ? 'Overdue ' : 'Due '}<time dateTime={record.due}>{displayDate(record.due)}</time></span>
+              <span>{timing === 'Overdue' ? 'Overdue · ' : timing === 'Due today' ? 'Due today · ' : 'Due '}<time dateTime={record.due}>{displayDate(record.due)}</time></span>
             </span>
           )}
           {record.priority && (
@@ -166,6 +178,14 @@ function PlannerCard({ record, sourceTitle, today, busy, moving, error, onEdit, 
 
 type Editor = { draft: PlanningDraft; previous?: PlanningRecord; imported: boolean }
 type Operation = { kind: 'save' | 'remove' | 'restore' | 'move'; id?: string }
+type CardDrag = { pointerId: number; handle: HTMLSpanElement; record: PlanningRecord; trigger?: HTMLElement }
+
+function dragLane(event: PointerEvent<HTMLDivElement>) {
+  // Pointer capture keeps events on the handle; hit-test the position, not event.target.
+  const lane = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.planner-lane')
+  if (lane?.parentElement !== event.currentTarget) return null
+  return planningStatuses.find((status) => status === lane.dataset.status) ?? null
+}
 
 export function PersonalPlanner(props: PersonalPlannerProps) {
   return <PlannerWorkspace key={props.workspace} {...props} />
@@ -173,6 +193,7 @@ export function PersonalPlanner(props: PersonalPlannerProps) {
 
 function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource, workspace }: PersonalPlannerProps) {
   const [filter, setFilter] = useState<Filter>('All')
+  const [view, setView] = useState<PlannerView>('Board')
   const [editor, setEditor] = useState<Editor | null>(null)
   const [removing, setRemoving] = useState<PlanningRecord | null>(null)
   const [removed, setRemoved] = useState<PlanningRecord[]>([])
@@ -183,6 +204,9 @@ function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource
   const [message, setMessage] = useState('')
   const [sourceLimit, setSourceLimit] = useState(sourcePageSize)
   const [moveFocus, setMoveFocus] = useState<{ id: string; trigger: HTMLElement } | null>(null)
+  const [draggingId, setDraggingId] = useState<string | null>(null)
+  const [dropTarget, setDropTarget] = useState<PlanningStatus | null>(null)
+  const dragRef = useRef<CardDrag | null>(null)
   const writeLock = useRef(false)
   const titleInput = useRef<HTMLInputElement>(null)
   const addButton = useRef<HTMLButtonElement>(null)
@@ -195,6 +219,8 @@ function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource
 
   const visible = records.filter((record) => filter === 'All' || record.kind === filter)
   const done = visible.filter((record) => record.status === 'Done').length
+  const agenda = view === 'Agenda' ? visible.filter((record) => record.status !== 'Done' && record.due).sort(compareCards) : []
+  const hiddenMoveError = boardError?.kind === 'move' && (view === 'Agenda' || !visible.some((record) => record.id === boardError.id))
   const visibleSources = sourceItems.filter((source) => filter === 'All' || source.kind === filter)
   const sourceTitles = new Map<string, string>()
   for (const source of sourceItems) {
@@ -210,8 +236,64 @@ function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource
     target?.focus()
   }, [moveFocus])
 
+  const stopDrag = useCallback(() => {
+    const drag = dragRef.current
+    if (!drag) return
+    dragRef.current = null
+    if (drag.handle.hasPointerCapture(drag.pointerId)) drag.handle.releasePointerCapture(drag.pointerId)
+    setDraggingId(null)
+    setDropTarget(null)
+  }, [])
+
+  useEffect(() => {
+    if (draggingId === null) return
+    function onEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape' && dragRef.current) {
+        event.preventDefault()
+        stopDrag()
+      }
+    }
+    window.addEventListener('keydown', onEscape)
+    window.addEventListener('blur', stopDrag)
+    return () => {
+      window.removeEventListener('keydown', onEscape)
+      window.removeEventListener('blur', stopDrag)
+    }
+  }, [draggingId, stopDrag])
+
+  function startDrag(event: PointerEvent<HTMLSpanElement>, record: PlanningRecord) {
+    if (event.button !== 0 || !event.isPrimary || writeLock.current || editor || removing || dragRef.current) return
+    event.preventDefault()
+    const handle = event.currentTarget
+    const active = document.activeElement
+    const trigger = active instanceof HTMLElement && handle.closest('.planner-card')?.contains(active) ? active : undefined
+    handle.setPointerCapture(event.pointerId)
+    dragRef.current = { pointerId: event.pointerId, handle, record, trigger }
+    setDraggingId(record.id)
+  }
+
+  function trackDrag(event: PointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+    const status = dragLane(event)
+    setDropTarget(status === drag.record.status ? null : status)
+  }
+
+  function dropCard(event: PointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+    const status = dragLane(event)
+    stopDrag()
+    if (status) void move(drag.record, status, drag.trigger)
+  }
+
+  function onDragCancel(event: PointerEvent<HTMLDivElement>) {
+    if (dragRef.current?.pointerId === event.pointerId) stopDrag()
+  }
+
   function startWrite(next: Operation) {
     if (writeLock.current) return false
+    stopDrag()
     writeLock.current = true
     setOperation(next)
     setBoardError(null)
@@ -232,6 +314,7 @@ function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource
   }
 
   function createCard(trigger: HTMLElement, status: PlanningStatus = 'Inbox', source?: PlanningSource) {
+    stopDrag()
     dialogTrigger.current = trigger
     setEditorError('')
     const kind = source?.kind ?? (filter === 'All' ? 'Task' : filter)
@@ -239,12 +322,14 @@ function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource
   }
 
   function editCard(record: PlanningRecord, trigger: HTMLElement) {
+    stopDrag()
     dialogTrigger.current = trigger
     setEditorError('')
     setEditor({ draft: toDraft(record), previous: record, imported: false })
   }
 
   function askRemove(record: PlanningRecord, trigger: HTMLElement) {
+    stopDrag()
     dialogTrigger.current = trigger
     setRemoveError('')
     setRemoving(record)
@@ -281,11 +366,11 @@ function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource
     }
   }
 
-  async function move(record: PlanningRecord, status: PlanningStatus, trigger: HTMLElement) {
-    if (!startWrite({ kind: 'move', id: record.id })) return
+  async function move(record: PlanningRecord, status: PlanningStatus, trigger?: HTMLElement) {
+    if (status === record.status || !startWrite({ kind: 'move', id: record.id })) return
     try {
       await onSave({ ...toDraft(record), status }, record)
-      setMoveFocus({ id: record.id, trigger })
+      if (trigger) setMoveFocus({ id: record.id, trigger })
       setMessage(`Moved “${record.title}” to ${status}.`)
     } catch (error) {
       setBoardError({ kind: 'move', id: record.id, text: errorMessage('Could not move this card', error) })
@@ -327,7 +412,7 @@ function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource
     <section className="personal-planner" aria-labelledby={headingId}>
       <div className="planner-heading">
         <div>
-          <h2 id={headingId}>Planning board</h2>
+          <h2 id={headingId}>{view === 'Board' ? 'Planning board' : 'Planning agenda'}</h2>
           <p>{workspace === 'Human' ? 'Personal to-dos, goals and the things you’re keeping track of.' : 'Plans for Machine work, separate from its vault tasks.'}</p>
         </div>
         <Button ref={addButton} variant="primary" disabled={busy} onClick={(event) => createCard(event.currentTarget)}>
@@ -337,9 +422,19 @@ function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource
 
       <div className="planner-feedback">
         <p className={message ? 'planner-message' : 'sr-only'} role="status">{message}</p>
+        {hiddenMoveError && <PlannerError>{boardError.text}</PlannerError>}
       </div>
 
-      <Tabs.Root value={filter} onValueChange={(value) => { setFilter(value as Filter); setSourceLimit(sourcePageSize) }}>
+      <div className="planner-view-switch" role="group" aria-label="Planner view">
+        {(['Board', 'Agenda'] as const).map((option) => (
+          <Button key={option} variant="ghost" aria-pressed={view === option} onClick={() => { stopDrag(); setView(option) }}>
+            {option === 'Board' ? <ListChecks aria-hidden="true" /> : <CalendarDays aria-hidden="true" />}
+            {option}
+          </Button>
+        ))}
+      </div>
+
+      <Tabs.Root value={filter} onValueChange={(value) => { stopDrag(); setFilter(value as Filter); setSourceLimit(sourcePageSize) }}>
         <Tabs.List className="planner-filters" aria-label="Filter planning cards by type">
           {filters.map((kind) => (
             <Tabs.Trigger key={kind} value={kind} asChild>
@@ -350,44 +445,77 @@ function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource
         {filters.filter((kind) => kind !== filter).map((kind) => <Tabs.Content key={kind} value={kind} />)}
         <Tabs.Content value={filter} className="planner-filter-content">
           <div className="planner-summary">
-            <p>{filterCopy[filter].description}</p>
-            <span className="mono">{visible.length - done} open · {done} done</span>
+            <p>{view === 'Board' ? filterCopy[filter].description : 'Open cards with a due date, ordered by date.'}</p>
+            <span className="mono">{view === 'Board' ? `${visible.length - done} open · ${done} done` : `${agenda.length} dated`}</span>
           </div>
-          <div className="planner-board">
-            {planningStatuses.map((status) => {
-              const cards = visible.filter((record) => record.status === status).sort(compareCards)
-              const { icon: Icon, description } = lanes[status]
-              const laneId = `${headingId}-${status}`
-              return (
-                <section className="planner-lane" data-status={status} aria-labelledby={laneId} key={status}>
-                  <header className="planner-lane-header">
-                    <h3 id={laneId}><Icon aria-hidden="true" />{status}</h3>
-                    <span className="planner-count mono" aria-label={`${cards.length} ${cards.length === 1 ? 'card' : 'cards'}`}>{cards.length}</span>
-                  </header>
-                  <p className="planner-lane-description">{description}</p>
-                  {cards.length ? (
-                    <ul className="planner-cards">
+          {view === 'Board' ? (
+            <>
+              <p className="planner-board-help">Drag a card by its grip, or choose a status and use Move.</p>
+              <div className="planner-board" data-dragging={draggingId !== null || undefined}
+                onPointerMove={trackDrag} onPointerUp={dropCard} onPointerCancel={onDragCancel} onLostPointerCapture={onDragCancel}>
+                {planningStatuses.map((status) => {
+                  const cards = visible.filter((record) => record.status === status).sort(compareCards)
+                  const { icon: Icon, description } = lanes[status]
+                  const laneId = `${headingId}-${status}`
+                  return (
+                    <section className="planner-lane" data-status={status} data-drop-target={status === dropTarget || undefined}
+                      aria-labelledby={laneId} key={status}>
+                      <header className="planner-lane-header">
+                        <h3 id={laneId}><Icon aria-hidden="true" />{status}</h3>
+                        <span className="planner-count mono" aria-label={`${cards.length} ${cards.length === 1 ? 'card' : 'cards'}`}>{cards.length}</span>
+                      </header>
+                      <p className="planner-lane-description">{description}</p>
+                      {cards.length ? (
+                        <ul className="planner-cards">
+                          {cards.map((record) => (
+                            <PlannerCard key={record.id} record={record} today={today} sourceTitle={sourceTitles.get(record.source)}
+                              busy={busy} moving={operation?.kind === 'move' && operation.id === record.id}
+                              error={boardError?.kind === 'move' && boardError.id === record.id ? boardError.text : undefined}
+                              onEdit={(trigger) => editCard(record, trigger)} onRemove={(trigger) => askRemove(record, trigger)}
+                              onOpenSource={onOpenSource} onMove={(next, trigger) => { void move(record, next, trigger) }}
+                              dragging={draggingId === record.id} onDragStart={(event) => startDrag(event, record)}
+                              registerStatus={(element) => {
+                                if (element) statusFields.current.set(record.id, element)
+                                else statusFields.current.delete(record.id)
+                              }}
+                            />
+                          ))}
+                        </ul>
+                      ) : <p className="planner-empty">No cards here.</p>}
+                      <Button variant="ghost" className="planner-lane-add" disabled={busy}
+                        aria-label={`Add card to ${status}`} onClick={(event) => createCard(event.currentTarget, status)}
+                      ><Plus aria-hidden="true" /> Add card</Button>
+                    </section>
+                  )
+                })}
+              </div>
+            </>
+          ) : agenda.length ? (
+            <div className="planner-agenda">
+              {agendaGroups.map((group) => {
+                const cards = agenda.filter((record) => dueGroup(record.due, today) === group)
+                const groupId = `${headingId}-${group.replace(' ', '-')}`
+                return cards.length > 0 && (
+                  <section key={group} className="planner-surface planner-agenda-group" aria-labelledby={groupId} data-timing={group}>
+                    <h3 id={groupId}>{group}</h3>
+                    <ul className="planner-agenda-list">
                       {cards.map((record) => (
-                        <PlannerCard key={record.id} record={record} today={today} sourceTitle={sourceTitles.get(record.source)}
-                          busy={busy} moving={operation?.kind === 'move' && operation.id === record.id}
-                          error={boardError?.kind === 'move' && boardError.id === record.id ? boardError.text : undefined}
-                          onEdit={(trigger) => editCard(record, trigger)} onRemove={(trigger) => askRemove(record, trigger)}
-                          onOpenSource={onOpenSource} onMove={(next, trigger) => { void move(record, next, trigger) }}
-                          registerStatus={(element) => {
-                            if (element) statusFields.current.set(record.id, element)
-                            else statusFields.current.delete(record.id)
-                          }}
-                        />
+                        <li key={record.id}>
+                          <time dateTime={record.due}>{displayDate(record.due)}</time>
+                          <h4 className="planner-card-title">
+                            <Button variant="ghost" aria-label={`Edit ${record.title}`} disabled={busy} onClick={(event) => editCard(record, event.currentTarget)}>
+                              <span>{record.title}</span><Pencil aria-hidden="true" />
+                            </Button>
+                          </h4>
+                          <span className="planner-agenda-meta"><span className="planner-kind">{record.kind}</span>{record.status}</span>
+                        </li>
                       ))}
                     </ul>
-                  ) : <p className="planner-empty">No cards here.</p>}
-                  <Button variant="ghost" className="planner-lane-add" disabled={busy}
-                    aria-label={`Add card to ${status}`} onClick={(event) => createCard(event.currentTarget, status)}
-                  ><Plus aria-hidden="true" /> Add card</Button>
-                </section>
-              )
-            })}
-          </div>
+                  </section>
+                )
+              })}
+            </div>
+          ) : <p className="planner-empty">No open cards with a due date match this filter.</p>}
         </Tabs.Content>
       </Tabs.Root>
 

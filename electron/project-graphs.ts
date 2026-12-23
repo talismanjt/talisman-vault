@@ -1,0 +1,92 @@
+import { createHash } from 'node:crypto'
+import type { ProjectGraph } from '../shared/contracts.js'
+
+export const maxProjectGraphs = 32
+const maxGraphBytes = 512 * 1024
+const maxGraphNodes = 500
+const maxGraphEdges = 1500
+
+function record(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function text(value: unknown, limit: number): value is string {
+  return typeof value === 'string' && value.length <= limit && !!value.trim() &&
+    !/[\p{Cc}\p{Bidi_Control}]/u.test(value)
+}
+
+function location(value: unknown) {
+  return typeof value === 'string' && /^L[1-9]\d{0,7}(?:-L?[1-9]\d{0,7})?$/.test(value) ? value : undefined
+}
+
+export async function readProjectGraph(
+  project: string,
+  base: string,
+  readFile: (path: string, maxBytes: number) => Promise<Buffer>,
+  checkNote: (path: string) => Promise<unknown>,
+): Promise<ProjectGraph | null> {
+  const sourcePath = `${base}/graphify-out/graph.json`
+  const bytes = await readFile(sourcePath, maxGraphBytes)
+  const graph: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+  if (!record(graph) || typeof graph.directed !== 'boolean' || graph.multigraph !== false ||
+      !Array.isArray(graph.nodes) || graph.nodes.length > maxGraphNodes ||
+      !Array.isArray(graph.links) || graph.links.length > maxGraphEdges) {
+    throw new Error('Unsupported project graph')
+  }
+
+  // A source path is never a URL or a vault-relative path here. Resolve only
+  // literal, project-relative Markdown names and apply the vault note checks.
+  const checkedPaths = new Map<string, string | null>()
+  async function notePath(path: string) {
+    if (!text(path, 512) || !path.endsWith('.md') || /[\\:]/.test(path) ||
+        /^(?:00 Human|01 Machine)\//.test(path) ||
+        path.split('/').some(part => !part || part.startsWith('.'))) return null
+    if (!checkedPaths.has(path)) {
+      const fullPath = `${base}/${path}`
+      try {
+        await checkNote(fullPath)
+        checkedPaths.set(path, fullPath)
+      } catch {
+        checkedPaths.set(path, null)
+      }
+    }
+    return checkedPaths.get(path) ?? null
+  }
+
+  const ids = new Set<string>()
+  const retained = new Set<string>()
+  const nodes: ProjectGraph['nodes'] = []
+  const edges: ProjectGraph['edges'] = []
+  for (const value of graph.nodes as unknown[]) {
+    if (!record(value) || !text(value.id, 512) || ids.has(value.id) ||
+        !text(value.label, 512) || typeof value.source_file !== 'string') {
+      throw new Error('Invalid project graph node')
+    }
+    ids.add(value.id)
+    const path = await notePath(value.source_file)
+    if (!path) continue
+    nodes.push({ id: value.id, label: value.label, path, location: location(value.source_location) })
+    retained.add(value.id)
+  }
+
+  const pairs = new Set<string>()
+  for (const value of graph.links as unknown[]) {
+    if (!record(value) || typeof value.source !== 'string' || !ids.has(value.source) ||
+        typeof value.target !== 'string' || !ids.has(value.target) || !text(value.relation, 80) ||
+        typeof value.source_file !== 'string' ||
+        (value.confidence !== 'EXTRACTED' && value.confidence !== 'INFERRED' && value.confidence !== 'AMBIGUOUS')) {
+      throw new Error('Invalid project graph edge')
+    }
+    const { source: from, target: to } = value
+    const pair = JSON.stringify(graph.directed || from <= to ? [from, to] : [to, from])
+    if (pairs.has(pair)) throw new Error('Duplicate project graph edge')
+    pairs.add(pair)
+    if (from === to || !retained.has(from) || !retained.has(to)) continue
+    const path = await notePath(value.source_file)
+    if (!path) continue
+    edges.push({ from, to, relation: value.relation, confidence: value.confidence, path, location: location(value.source_location) })
+  }
+
+  if (!nodes.length) return null
+  return { project, sourcePath, sha256: createHash('sha256').update(bytes).digest('hex'), directed: graph.directed, nodes, edges }
+}

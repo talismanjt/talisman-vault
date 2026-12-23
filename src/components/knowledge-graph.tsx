@@ -48,11 +48,20 @@ function linkedTargets(body: string): string[] {
 
 function buildGraph(snapshot: VaultSnapshot, workspace: Workspace) {
   const root = workspaceRoot[workspace]
-  const records = workspace === 'Human' ? snapshot.humanNotes : snapshot.tasks
+  const projects = workspace === 'Machine' ? snapshot.projectGraphs ?? [] : []
+  const graphNotes = new Map<string, VaultNote>()
+  for (const project of projects) {
+    for (const node of project.nodes) {
+      if (!graphNotes.has(node.path)) graphNotes.set(node.path, {
+        path: node.path, title: node.path.split('/').at(-1)?.replace(/\.md$/, '') ?? node.label, body: '',
+      })
+    }
+  }
+  const records = workspace === 'Human' ? snapshot.humanNotes : [...graphNotes.values(), ...snapshot.tasks]
   const notes = new Map(records.filter(({ path }) => path.startsWith(`${root}/`)).map((note) => [note.path, note]))
   const ordered = [...notes.values()].sort((a, b) =>
     a.title.localeCompare(b.title) || a.path.localeCompare(b.path))
-  const knownPaths = new Set([...snapshot.humanNotes, ...snapshot.tasks, ...snapshot.workflows,
+  const knownPaths = new Set([...snapshot.humanNotes, ...snapshot.tasks, ...snapshot.workflows, ...graphNotes.values(),
     ...(snapshot.brief ? [snapshot.brief, ...snapshot.brief.reviews, ...snapshot.brief.connections] : []),
   ].map(({ path }) => path))
   const suffixes = new Map<string, string | null>()
@@ -88,20 +97,35 @@ function buildGraph(snapshot: VaultSnapshot, workspace: Workspace) {
 
   const outgoing = new Map<string, Set<string>>()
   const incoming = new Map<string, Set<string>>()
+  const graphLinks = new Set<string>()
+  function addLink(from: string, to: string) {
+    if (from === to || !notes.has(from) || !notes.has(to)) return
+    const links = outgoing.get(from) ?? new Set<string>()
+    links.add(to)
+    outgoing.set(from, links)
+    const backlinks = incoming.get(to) ?? new Set<string>()
+    backlinks.add(from)
+    incoming.set(to, backlinks)
+  }
+  for (const project of projects) {
+    const paths = new Map(project.nodes.map(node => [node.id, node.path]))
+    for (const edge of project.edges) {
+      const from = paths.get(edge.from)
+      const to = paths.get(edge.to)
+      if (!from || !to || from === to || edge.confidence !== 'EXTRACTED' || edge.relation !== 'references') continue
+      addLink(from, to)
+      graphLinks.add(JSON.stringify([from, to].sort()))
+      if (!project.directed) addLink(to, from)
+    }
+  }
   for (const note of ordered) {
     for (const target of linkedTargets(note.body)) {
       const path = resolve(note.path, target)
-      if (!path || path === note.path || !notes.has(path)) continue
-      const links = outgoing.get(note.path) ?? new Set<string>()
-      links.add(path)
-      outgoing.set(note.path, links)
-      const backlinks = incoming.get(path) ?? new Set<string>()
-      backlinks.add(note.path)
-      incoming.set(path, backlinks)
+      if (path) addLink(note.path, path)
     }
   }
 
-  return { notes, ordered, outgoing, incoming }
+  return { notes, ordered, outgoing, incoming, graphLinks, hasProjects: projects.length > 0 }
 }
 
 function LinkDiagram({ neighbors, selectedPath }: { neighbors: Neighbor[]; selectedPath: string }) {
@@ -179,13 +203,15 @@ function GraphWorkspace({ snapshot, workspace, onOpenSource }: KnowledgeGraphPro
     requestAnimationFrame(() => centerHeading.current?.focus())
   }
 
-  const sourceKind = workspace === 'Human' ? 'Human notes' : 'Machine task notes'
+  const sourceKind = workspace === 'Human' ? 'Human notes' : 'Machine notes'
   return (
     <div className="knowledge-graph">
       <p className="knowledge-coverage muted">
         {workspace === 'Human'
           ? 'Shows direct wikilinks between indexed Human notes.'
-          : 'Shows direct wikilinks between indexed Machine task notes. Project Graphify data is not connected to this view.'}
+          : graph.hasProjects
+            ? 'Shows extracted references from local Graphify snapshots and direct task wikilinks. Undirected references appear in both directions.'
+            : 'Shows direct wikilinks between indexed Machine task notes. No usable project Graphify snapshot was found.'}
         {' '}Links outside this workspace and links that can’t be uniquely matched are omitted.
       </p>
       {center && selection ? (
@@ -263,7 +289,8 @@ function GraphWorkspace({ snapshot, workspace, onOpenSource }: KnowledgeGraphPro
                     <button type="button" className="note-row knowledge-choice" aria-pressed={selection.path === note.path}
                       onClick={() => setSelectedPath(note.path)}>
                       <span className="knowledge-node-number mono" aria-hidden="true">{index + 1}</span>
-                      <span className="row-label"><strong>{note.title}</strong><small className="muted">{directionLabel[direction]}</small>
+                       <span className="row-label"><strong>{note.title}</strong><small className="muted">{directionLabel[direction]}
+                         {graph.graphLinks.has(JSON.stringify([center.path, note.path].sort())) && ' · Graphify reference'}</small>
                         <small className="mono muted">{note.path}</small></span>
                       {direction === 'incoming' ? <ArrowDownLeft size={16} className="row-arrow" aria-hidden="true" />
                         : direction === 'outgoing' ? <ArrowUpRight size={16} className="row-arrow" aria-hidden="true" /> : null}

@@ -2,9 +2,10 @@ import { constants } from 'node:fs'
 import { lstat, open, readdir, realpath } from 'node:fs/promises'
 import { basename, join, posix, resolve, sep } from 'node:path'
 import { parseDocument } from 'yaml'
-import { taskStatuses, type DailyBrief, type PlanningKind, type PlanningSource, type TaskStatus, type VaultNote, type VaultSnapshot, type VaultTask, type WorkflowSummary } from '../shared/contracts.js'
+import { taskStatuses, type DailyBrief, type PlanningKind, type PlanningSource, type ProjectGraph, type TaskStatus, type VaultNote, type VaultSnapshot, type VaultTask, type WorkflowSummary } from '../shared/contracts.js'
 import { scanInsights } from './insights.js'
 import { parsePlanningDraft, planningBody, planningId, planningRevision, planningRoot, planningWorkspaces } from './planning.js'
+import { maxProjectGraphs, readProjectGraph } from './project-graphs.js'
 
 const projects = '01 Machine/Projects'
 const intelligence = `${projects}/Machine Intelligence`
@@ -70,6 +71,29 @@ export async function knownNoteUri(root: string, path: string) {
   return `obsidian://open?path=${encodeURIComponent(absolute)}`
 }
 
+async function readBoundedFile(root: string, path: string, maxBytes: number) {
+  const absolute = join(root, path)
+  if (!absolute.startsWith(`${root}${sep}`) || await realpath(absolute) !== absolute) throw new Error('Untrusted file')
+  const file = await open(absolute, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+  try {
+    const stat = await file.stat()
+    const byPath = await lstat(absolute)
+    if (!stat.isFile() || stat.size > maxBytes || stat.dev !== byPath.dev || stat.ino !== byPath.ino ||
+        await realpath(absolute) !== absolute) throw new Error('Unsupported or moved file')
+    const bytes = Buffer.allocUnsafe(maxBytes + 1)
+    let offset = 0
+    while (offset < bytes.length) {
+      const { bytesRead } = await file.read(bytes, offset, bytes.length - offset, offset)
+      if (!bytesRead) break
+      offset += bytesRead
+    }
+    if (offset > maxBytes) throw new Error('File exceeds size limit')
+    return bytes.subarray(0, offset)
+  } finally {
+    await file.close()
+  }
+}
+
 export async function scanVault(chosenRoot: string) {
   const root = await validateVault(chosenRoot)
   let unavailable = 0
@@ -89,26 +113,7 @@ export async function scanVault(chosenRoot: string) {
     if (!path.endsWith('.md') || !/^(00 Human|01 Machine)\//.test(path) ||
         path.split('/').some(segment => !segment || ignored.test(segment))) return null
     try {
-      const absolute = join(root, path)
-      if (await realpath(absolute) !== absolute) throw new Error('Untrusted note')
-      const file = await open(absolute, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
-      try {
-        const stat = await file.stat()
-        const byPath = await lstat(absolute)
-        if (!stat.isFile() || stat.size > maxNoteBytes || stat.dev !== byPath.dev || stat.ino !== byPath.ino ||
-            await realpath(absolute) !== absolute) throw new Error('Unsupported or moved note')
-        const bytes = Buffer.allocUnsafe(maxNoteBytes + 1)
-        let offset = 0
-        while (offset < bytes.length) {
-          const { bytesRead } = await file.read(bytes, offset, bytes.length - offset, offset)
-          if (!bytesRead) break
-          offset += bytesRead
-        }
-        if (offset > maxNoteBytes) throw new Error('Note exceeds size limit')
-        return bytes.toString('utf8', 0, offset)
-      } finally {
-        await file.close()
-      }
+      return (await readBoundedFile(root, path, maxNoteBytes)).toString('utf8')
     } catch (error) {
       if (!optional || (error as NodeJS.ErrnoException).code !== 'ENOENT') unavailable++
       return null
@@ -153,10 +158,23 @@ export async function scanVault(chosenRoot: string) {
   }
 
   const tasks: VaultTask[] = []
+  const projectGraphs: ProjectGraph[] = []
+  let graphAttempts = 0
   for (const entry of await entries(projects, true)) {
     if (!entry.isDirectory() || ignored.test(entry.name)) continue
     const base = `${projects}/${entry.name}`
     if (!await note(`${base}/Context.md`, true)) continue
+    if (graphAttempts++ < maxProjectGraphs) {
+      try {
+        const graph = await readProjectGraph(entry.name, base,
+          (path, limit) => readBoundedFile(root, path, limit),
+          path => knownNoteUri(root, path))
+        if (graph) projectGraphs.push(graph)
+        else unavailable++
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') unavailable++
+      }
+    }
     const indexPath = `${base}/Tasks.md`
     const index = await read(indexPath, true)
     const paths = await markdownPaths(`${base}/Tasks`, true)
@@ -276,6 +294,7 @@ export async function scanVault(chosenRoot: string) {
     brief,
     planning,
     planningSources,
+    projectGraphs,
     ...insights,
   }
   const published = [...tasks, ...humanNotes, ...workflowRecords]
@@ -286,5 +305,9 @@ export async function scanVault(chosenRoot: string) {
   for (const item of insights.health) notes.add(item.path)
   for (const item of insights.videos) if (item.path) notes.add(item.path)
   for (const item of [...planning.Human, ...planning.Machine]) notes.add(item.path)
+  for (const graph of projectGraphs) {
+    for (const node of graph.nodes) notes.add(node.path)
+    for (const edge of graph.edges) notes.add(edge.path)
+  }
   return { root, snapshot, notes, readPlanning: (path: string) => read(path, true) }
 }

@@ -104,6 +104,16 @@ export interface VaultSnapshot {
   reviews: ReviewCard[]
   planning: Record<PlanningWorkspace, PlanningRecord[]>
   planningSources: PlanningSource[]
+  projectGraphs?: ProjectGraph[]
+}
+
+export interface ProjectGraph {
+  project: string
+  sourcePath: string
+  sha256: string
+  directed: boolean
+  nodes: { id: string; label: string; path: string; location?: string }[]
+  edges: { from: string; to: string; relation: string; confidence: 'EXTRACTED' | 'INFERRED' | 'AMBIGUOUS'; path: string; location?: string }[]
 }
 
 export interface VaultApi {
@@ -114,6 +124,53 @@ export interface VaultApi {
   openVideo(id: string): Promise<void>
   savePlanning(workspace: PlanningWorkspace, input: PlanningDraft, previous?: Pick<PlanningRecord, 'id' | 'revision'>): Promise<VaultSnapshot>
   removePlanning(workspace: PlanningWorkspace, record: Pick<PlanningRecord, 'id' | 'revision'>): Promise<VaultSnapshot>
+  utilities: UtilitiesApi
+}
+
+export interface AppearancePreferences {
+  layout: 'sidebar' | 'island'
+  surface: 'solid' | 'glass'
+  opacity: number
+  theme: 'system' | 'light' | 'dark'
+  motion: 'system' | 'full' | 'reduced'
+}
+
+export interface StorageReport {
+  groups: { name: string; bytes: number; files: number; markdown: number }[]
+  bytes: number
+  files: number
+  markdown: number
+  skipped: number
+  freeBytes: number | null
+  scannedAt: string
+}
+
+export interface BackupResult { path: string; bytes: number; createdAt: string }
+
+export interface RepositoryStatus {
+  path: string
+  branch: string
+  ahead: number
+  behind: number
+  dirty: boolean
+  head: string
+}
+
+export interface ReleaseInfo { version: string; url: string }
+
+export interface UtilitiesApi {
+  storage(): Promise<StorageReport>
+  memory(): Promise<{ name: string; bytes: number }[]>
+  backup(): Promise<BackupResult | null>
+  lastBackup(): Promise<BackupResult | null>
+  revealBackup(): Promise<void>
+  repository(): Promise<RepositoryStatus | null>
+  chooseRepository(): Promise<RepositoryStatus | null>
+  syncRepository(apply: boolean): Promise<RepositoryStatus | null>
+  release(): Promise<ReleaseInfo>
+  openReleases(): Promise<void>
+  version(): Promise<string>
+  notify(kind: 'test' | 'due' | 'health'): Promise<boolean>
 }
 
 declare global {

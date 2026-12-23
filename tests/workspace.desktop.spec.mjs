@@ -1,6 +1,6 @@
 import { _electron as electron, expect, test } from '@playwright/test'
 import { createRequire } from 'node:module'
-import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createVault, fixtureNotes, taskPath, taskTitle } from './fixture.mjs'
@@ -90,6 +90,20 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     await page.setViewportSize({ width: 760, height: 700 })
     const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
     expect(fits).toBe(true)
+    await page.keyboard.press('Meta+,')
+    await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
+    await page.getByRole('radio', { name: 'Floating island' }).check()
+    await page.getByRole('radio', { name: 'Frosted glass' }).check()
+    await page.getByRole('radio', { name: 'Reduce motion' }).check()
+    await page.getByRole('tab', { name: 'Storage & Memory' }).click()
+    await expect(page.getByRole('heading', { name: 'Obsidian storage' })).toBeVisible()
+    await expect(page.getByText(/files · \d+ Markdown/)).toBeVisible()
+    await desktop.evaluate(({ dialog }, destination) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [destination] })
+    }, profile)
+    await page.getByRole('button', { name: 'Backup now' }).click()
+    await expect(page.getByText('Archive created and checked.')).toBeVisible()
+    expect((await readdir(profile)).some(name => name.endsWith('.zip'))).toBe(true)
     expect(errors).toEqual([])
     for (const [path, content] of Object.entries(fixtureNotes)) {
       expect(await readFile(join(root, path), 'utf8')).toBe(content)

@@ -1,7 +1,7 @@
 import type { VaultSnapshot } from '../../shared/contracts.js'
 
 export type Workspace = 'Human' | 'Machine'
-export type Page = 'today' | 'kanban' | 'library' | 'operations' | 'youtube' | 'health' | 'graph' | 'projects' | 'planner'
+export type Page = 'today' | 'kanban' | 'library' | 'operations' | 'youtube' | 'health' | 'graph' | 'projects' | 'planner' | 'settings'
 export type View = { page: Page; workspace: Workspace }
 export type Selection = { kind: 'task' | 'note' | 'workflow' | 'brief'; path: string }
 
@@ -23,6 +23,7 @@ export const pageLabels: Record<Page, string> = {
   graph: 'Knowledge graph',
   projects: 'Projects',
   planner: 'Planner',
+  settings: 'Settings',
 }
 
 export function makeSearchIndex(snapshot: VaultSnapshot | null): SearchEntry[] {
