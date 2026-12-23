@@ -2,7 +2,7 @@ import { _electron as electron, expect, test } from '@playwright/test'
 import { createRequire } from 'node:module'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { createVault, isolatedDesktop, isolateServices } from './fixture.mjs'
 
 const require = createRequire(import.meta.url)
@@ -106,6 +106,8 @@ test('local video requests, revisit history and thumbnail privacy stay separate 
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [directory] })
     }, other)
     await button('Choose vault').click()
+    // Both fixtures have the same titles. Wait for the new vault before opening a clip.
+    await expect(page.locator('.vault-name')).toHaveText(basename(other))
     await button('Videos').click()
     await button('View video Unlogged').click()
     await expect(page.getByLabel('Your opinion')).toHaveValue('')
