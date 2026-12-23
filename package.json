@@ -1,7 +1,7 @@
 {
   "name": "talisman-vault",
   "productName": "Talisman Vault",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.main.json --noEmit",
     "lint": "eslint .",
     "test": "tsc -p tsconfig.main.json && node --test tests/*.test.mjs",
-    "test:desktop": "playwright test"
+    "test:desktop": "playwright test",
+    "check:release": "node scripts/check-release.mjs"
   },
   "dependencies": {
     "@fontsource-variable/commissioner": "5.3.1",

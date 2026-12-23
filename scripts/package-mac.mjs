@@ -65,6 +65,9 @@ try {
   await cp(join(repo, 'dist'), join(source, 'dist'), { recursive: true })
   // Vite bundles the renderer dependencies. Only YAML is loaded at runtime by main.
   await cp(await realpath(join(repo, 'node_modules', 'yaml')), join(source, 'node_modules', 'yaml'), { recursive: true })
+  // The packaged Copy records the source it was built from so Update can compare it.
+  const sourceCommit = execFileSync('/usr/bin/git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim()
+  const sourceDirty = execFileSync('/usr/bin/git', ['status', '--porcelain'], { cwd: repo, encoding: 'utf8' }).trim().length > 0
   await writeFile(join(source, 'package.json'), JSON.stringify({
     name: manifest.name,
     productName: manifest.productName,
@@ -73,6 +76,8 @@ try {
     license: manifest.license,
     type: manifest.type,
     main: manifest.main,
+    sourceCommit,
+    sourceDirty,
     dependencies: { yaml: manifest.dependencies.yaml },
   }))
 

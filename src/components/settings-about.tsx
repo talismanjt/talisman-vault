@@ -73,8 +73,8 @@ export function AboutGuide() {
       <p>In <strong>Storage &amp; Memory</strong>, choose <strong>Backup now</strong> and pick a folder outside the vault. The checked ZIP is unencrypted and excludes hidden, credential-like and generated files. It is not a full disk backup. Store it somewhere private and expand it into a separate folder before deciding what to restore.</p>
     </details>
     <details className="settings-disclosure">
-      <summary>Vault sync, source sync and app releases</summary>
-      <p><strong>Vault &amp; Sync</strong> refreshes the index of files available on this Mac. It does not manage iCloud. <strong>Updates</strong> can fetch or fast-forward a clean official Git checkout, but that does not update the installed app. A GitHub release check only reports a published release; it does not download or install it.</p>
+      <summary>Updating the app</summary>
+      <p><strong>Vault &amp; Sync</strong> refreshes the index of files available on this Mac; it does not manage iCloud. <strong>Update</strong> fetches the official source repository, fast-forwards only a clean checkout and, after confirmation, builds and installs a newer version on this Mac. The connected Obsidian vault is never changed. A published GitHub release is a label for a version; the app installs from your local source checkout.</p>
     </details>
     <details className="settings-disclosure">
       <summary>Privacy and internet use</summary>

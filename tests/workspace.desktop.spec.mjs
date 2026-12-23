@@ -203,6 +203,15 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
         expect(await readFile(join(recoveryDestination, folders[0], path), 'utf8')).toBe(content)
       }
     }
+    await page.getByRole('tab', { name: 'Update', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Update', exact: true })).toBeVisible()
+    await expect(page.getByText('Source repository', { exact: true })).toBeVisible()
+    await expect(page.getByText('Not connected', { exact: true })).toBeVisible()
+    await desktop.evaluate(({ dialog }) => {
+      dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] })
+    })
+    await page.getByRole('button', { name: 'Update', exact: true }).click()
+    await expect(page.getByText('Update cancelled.', { exact: true })).toBeVisible()
     await page.getByRole('tab', { name: 'About', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Talisman Vault', exact: true })).toBeVisible()
     await expect(page.getByText(await desktop.evaluate(({ app }) => app.getVersion()), { exact: true })).toBeVisible()

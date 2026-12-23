@@ -246,6 +246,14 @@ export interface AppInfo {
   platform: string
   arch: string
   packaged: boolean
+  sourceCommit?: string
+}
+
+export interface UpdateResult {
+  repository: RepositoryStatus
+  release: ReleaseInfo | null
+  synced: boolean
+  installed: { version: string; path: string; restarting: boolean } | null
 }
 
 export type AboutLink = 'repository' | 'latest-release' | 'dependencies' | 'electron' | 'chromium'
@@ -259,7 +267,7 @@ export interface UtilitiesApi {
   recoverBackup(): Promise<RecoveryResult | null>
   repository(): Promise<RepositoryStatus | null>
   chooseRepository(): Promise<RepositoryStatus | null>
-  syncRepository(apply: boolean): Promise<RepositoryStatus | null>
+  update(): Promise<UpdateResult | null>
   release(): Promise<ReleaseInfo>
   openReleases(): Promise<void>
   appInfo(): Promise<AppInfo>

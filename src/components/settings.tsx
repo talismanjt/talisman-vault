@@ -2,6 +2,7 @@ import { Archive, Bell, Database, FolderDown, GitBranch, Info, Monitor, RefreshC
 import { Tabs } from 'radix-ui'
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { AppInfo, BackupResult, RecoveryResult, ReleaseInfo, RepositoryStatus, StorageReport, VaultSnapshot } from '../../shared/contracts.js'
+import { newerVersion } from '../../shared/version.js'
 import type { Preferences } from '../hooks/use-preferences'
 import { AboutCredits, AboutGuide, AboutIdentity, AboutNotes } from './settings-about'
 import { Badge } from './ui/badge'
@@ -21,7 +22,7 @@ type ToggleKey = 'refreshOnFocus' | 'notifyDue' | 'notifyHealth'
 const tabs = [
   ['appearance', 'Appearance', Monitor], ['vault', 'Vault & Sync', Database],
   ['storage', 'Storage & Memory', Archive], ['notifications', 'Notifications', Bell],
-  ['updates', 'Updates', GitBranch], ['about', 'About', Info],
+  ['updates', 'Update', GitBranch], ['about', 'About', Info],
 ] as const
 // Keep Arrow keys aligned with the vertical rail or narrow, horizontal tab list.
 const narrowTabs = '(max-width: 900px)'
@@ -37,13 +38,6 @@ function size(bytes: number) {
   return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(bytes / 1024 ** i)} ${units[i]}`
 }
 const date = (value: string) => new Date(value).toLocaleString()
-
-function newerRelease(latest: string, installed: string) {
-  const [remote, remotePrerelease] = latest.replace(/^v/, '').split('+')[0].split('-', 2)
-  const [local, localPrerelease] = installed.split('+')[0].split('-', 2)
-  const difference = remote.localeCompare(local, undefined, { numeric: true })
-  return difference > 0 || difference === 0 && !remotePrerelease && Boolean(localPrerelease)
-}
 
 function Panel({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return <section className="settings-panel"><h2>{title}</h2>{description && <p className="muted">{description}</p>}{children}</section>
@@ -120,7 +114,7 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
   }
   const repoCounts = repo ? `${repo.ahead} ahead · ${repo.behind} behind` : ''
   const version = appInfo?.version
-  const releaseNewer = !!(version && release && newerRelease(release.version, version))
+  const releaseNewer = !!(version && release && newerVersion(release.version, version))
 
   function releasePanel(about = false) {
     return <Panel title={about ? 'Published releases' : 'Application updates'} description="Check private GitHub releases using the Mac’s existing GitHub CLI session.">
@@ -246,29 +240,39 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
         </Panel>
       </Tabs.Content>
       <Tabs.Content value="updates">
-        {releasePanel()}
-        <Panel title="Repository sync" description="Fetch the private source repository and fast-forward your clean local main branch if possible.">
-          {repo && <dl className="settings-values">
-            <div><dt>Branch</dt><dd>{repo.branch}</dd></div><div><dt>Source state</dt><dd>{repoCounts}{repo.dirty ? ' · Uncommitted changes' : ''}</dd></div>
-            <div><dt>Current commit</dt><dd className="mono">{repo.head.slice(0, 10)}</dd></div>
-          </dl>}
-          <div className="settings-actions"><Button disabled={!!busy} onClick={() => void run('Checking repository', async () => {
-            const result = await api.chooseRepository()
-            if (result) setRepo(result)
-          })}><Settings2 /> Choose repository</Button>
-            <Button disabled={!repo || !!busy} onClick={() => void run('Fetching', async () => {
-              const result = await api.syncRepository(false)
+        <Panel title="Update" description="One action fetches the source repository, fast-forwards a clean checkout and installs a newer build of this app from it.">
+          <dl className="settings-values">
+            <div><dt>Installed version</dt><dd>{version ?? (appInfo === null ? 'Unavailable' : 'Reading…')}
+              {appInfo?.sourceCommit ? ` · ${appInfo.sourceCommit.slice(0, 10)}` : ''}</dd></div>
+            <div><dt>Source repository</dt><dd className="mono">{repo?.path ?? 'Not connected'}</dd></div>
+            {repo && <div><dt>Source state</dt><dd>{repoCounts}{repo.dirty ? ' · Uncommitted changes' : ''} · {repo.head.slice(0, 10)}</dd></div>}
+            <div><dt>Latest published release</dt><dd>{release?.version ?? (releaseFailed ? 'Check unavailable' : 'Checked with Update')}</dd></div>
+          </dl>
+          {release && version && <Badge variant="outline">{releaseNewer ? 'Newer release available' : 'No newer release found'}</Badge>}
+          <div className="settings-actions">
+            <Button variant="primary" disabled={!!busy} onClick={() => void run('Updating', async () => {
+              const result = await api.update()
+              if (!result) return 'Update cancelled.'
+              setRepo(result.repository)
+              if (result.release) {
+                setRelease(result.release)
+                setReleaseFailed(false)
+              }
+              if (result.installed) return result.installed.restarting
+                ? `Installed v${result.installed.version}. Restarting…`
+                : `Installed v${result.installed.version} at ${result.installed.path}.`
+              if (!appInfo?.packaged) return 'Source updated. This session runs from the source checkout, so no app was installed.'
+              if (result.repository.dirty) return 'Local changes were kept; nothing was installed.'
+              if (result.repository.ahead > 0) return 'Local commits are ahead; nothing was installed.'
+              return result.synced ? 'Source updated. The installed version is already current.' : 'Already up to date.'
+            })}>Update</Button>
+            {repo && <Button disabled={!!busy} onClick={() => void run('Choosing repository', async () => {
+              const result = await api.chooseRepository()
               if (result) setRepo(result)
-              return 'Remote branches refreshed.'
-            })}>Fetch</Button>
-            <Button variant="primary" disabled={!repo || !!busy} onClick={() => void run('Syncing source', async () => {
-              const result = await api.syncRepository(true)
-              if (!result) return 'Source sync cancelled.'
-              setRepo(result)
-              if (result.dirty || result.behind > 0 || result.ahead > 0) return 'Local work was kept in place.'
-              return 'Local source is up to date.'
-            })}>Update &amp; sync source</Button>
+            })}><Settings2 /> Change repository</Button>}
+            <Button disabled={!!busy} onClick={() => void run('Opening releases', async () => { await api.openReleases() })}>Open GitHub releases</Button>
           </div>
+          <p className="muted">Update replaces the installed app only when the source has a newer version. The connected Obsidian vault is never changed.</p>
         </Panel>
       </Tabs.Content>
       <Tabs.Content value="about">

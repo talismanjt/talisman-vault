@@ -4,7 +4,7 @@
 
 **A local Mac workspace for your Obsidian vault.** See what to work on today, browse Human notes, and follow Machine tasks and workflows back to the records that explain them.
 
-[GitHub releases](https://github.com/talismanjt/talisman-vault/releases) · [v2.2.0 release notes](docs/releases/v2.2.0.md) · [Development](docs/Development.md) · [MIT license](LICENSE)
+[GitHub releases](https://github.com/talismanjt/talisman-vault/releases) · [v2.3.0 release notes](docs/releases/v2.3.0.md) · [Development](docs/Development.md) · [MIT license](LICENSE)
 
 ![Talisman Vault Today dashboard with a recommended task and the latest brief, using synthetic vault data](docs/screenshots/today.png)
 
@@ -19,7 +19,7 @@
 | **Human → Videos** | Browse Human video notes and Machine’s dated watch records. Filter by Obsidian tags, creator, date range or summary, bookmark a video, open the source, and preview removing selected watch records. |
 | **Operations** | Explore a workflow’s trigger, definition and reported run evidence on a node canvas. |
 | **Knowledge graph** | Explore links among indexed notes in each workspace. |
-| **Settings** | Configure appearance, notifications, backups, recovery and source sync. About shows the running build, offline help, release notes and licensing. Open with `⌘,`. |
+| **Settings** | Configure appearance, notifications, backups, recovery and updates. **Update** fetches the source repository and installs a newer build from it. About shows the running build, offline help, release notes and licensing. Open with `⌘,`. |
 
 Book covers and video thumbnails load from the internet when available and always fall back to local placeholders; no images are added to the vault. Obsidian Markdown remains the source of truth. Planner changes are restricted to `01 Machine/Planner`; remove archives a copy outside the active boards. `00 Human` stays read-only. The project Kanban and scheduler integration still use recorded evidence; they do not run scripts or modify schedules.
 

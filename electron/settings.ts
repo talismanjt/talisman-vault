@@ -1,9 +1,11 @@
 import { app, dialog, ipcMain, Notification, shell, type BrowserWindow } from 'electron'
 import { lstat, readFile, realpath, rename, writeFile } from 'node:fs/promises'
-import { basename, join, sep } from 'node:path'
+import { basename, dirname, join, sep } from 'node:path'
 import type { AppInfo, BackupResult } from '../shared/contracts.js'
+import { newerVersion } from '../shared/version.js'
 import { latestRelease, repositoryStatus, syncRepository } from './repository.js'
 import { createBackup, recoverBackup, storageReport } from './storage.js'
+import { buildPackage, cleanPreviousBundles, installBundle, installTarget, packagedApp, runningBundle } from './updates.js'
 
 interface LocalSettings {
   repository?: string
@@ -47,6 +49,17 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
     return root
   }
 
+  async function installedCommit() {
+    if (!app.isPackaged) return undefined
+    try {
+      const manifest: unknown = JSON.parse(await readFile(join(app.getAppPath(), 'package.json'), 'utf8'))
+      return manifest && typeof manifest === 'object' && 'sourceCommit' in manifest && typeof manifest.sourceCommit === 'string'
+        ? manifest.sourceCommit : undefined
+    } catch {
+      return undefined
+    }
+  }
+
   async function externalFolder(path: string, repository = false) {
     const resolved = await realpath(path)
     const root = vaultRoot()
@@ -57,12 +70,13 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
     return resolved
   }
 
-  handlers('app-info', (): AppInfo => ({
+  handlers('app-info', async (): Promise<AppInfo> => ({
     version: app.getVersion(),
     electron: process.versions.electron,
     platform: process.platform,
     arch: process.arch,
     packaged: app.isPackaged,
+    sourceCommit: await installedCommit(),
   }))
   handlers('open-about-link', async (_window, link) => {
     if (link === 'repository') return shell.openExternal(repositoryUrl)
@@ -141,21 +155,60 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
     await saveSettings({ ...await readSettings(), repository: path })
     return status
   }))
-  handlers('sync-repository', (window, apply) => exclusive(async () => {
-    if (typeof apply !== 'boolean') throw new Error('Choose Fetch or Sync.')
-    const repo = (await readSettings()).repository
-    if (!repo) throw new Error('Choose the local Talisman Vault repository first.')
-    const path = await externalFolder(repo, true)
-    if (apply) {
-      const current = await repositoryStatus(path)
-      const decision = await dialog.showMessageBox(window, {
-        type: 'question', message: 'Sync the local source repository?',
-        detail: `${current.path}\nBranch: ${current.branch}\n\nGit will fetch first. Only a clean checkout can be fast-forwarded.`,
-        buttons: ['Cancel', 'Sync source'], cancelId: 0, defaultId: 0,
+  handlers('update', window => exclusive(async () => {
+    let repo = (await readSettings()).repository
+    if (!repo) {
+      const choice = await dialog.showOpenDialog(window, {
+        title: 'Choose the Talisman Vault Git repository', properties: ['openDirectory'],
       })
-      if (decision.response !== 1) return null
+      if (choice.canceled || !choice.filePaths[0]) return null
+      repo = await externalFolder(choice.filePaths[0], true)
+      await saveSettings({ ...await readSettings(), repository: repo })
     }
-    return syncRepository(await externalFolder(path, true), apply)
+    const path = await externalFolder(repo, true)
+    const before = await repositoryStatus(path)
+    const decision = await dialog.showMessageBox(window, {
+      type: 'question',
+      message: 'Update Talisman Vault?',
+      detail: `${path}\nBranch ${before.branch} · ${before.head.slice(0, 10)}`
+        + `${before.behind ? ` · ${before.behind} commit(s) behind` : ''}${before.dirty ? ' · Uncommitted changes' : ''}`
+        + '\n\nGit fetches the official origin first. Only a clean checkout is fast-forwarded. A newer source version is then built and installed on this Mac after a second confirmation.',
+      buttons: ['Cancel', 'Update'], cancelId: 0, defaultId: 0,
+    })
+    if (decision.response !== 1) return null
+    const status = await syncRepository(path, true)
+    const release = await latestRelease().catch(() => null)
+    let installed: { version: string; path: string; restarting: boolean } | null = null
+    if (app.isPackaged && !status.dirty && status.ahead === 0 && status.behind === 0) {
+      const manifest: unknown = JSON.parse(await readFile(join(path, 'package.json'), 'utf8'))
+      const version = manifest && typeof manifest === 'object' && 'version' in manifest && typeof manifest.version === 'string'
+        ? manifest.version : ''
+      if (version && newerVersion(version, app.getVersion())) {
+        const target = installTarget(runningBundle(process.execPath))
+        const restarting = target === runningBundle(process.execPath)
+        const confirm = await dialog.showMessageBox(window, {
+          type: 'question',
+          message: `Install Talisman Vault ${version}?`,
+          detail: `The app is built from ${path} on this Mac and replaces:\n${target}\n\n`
+            + `${restarting ? 'The app restarts afterwards.' : `Open it from ${dirname(target)} afterwards.`} The connected Obsidian vault is not changed.`,
+          buttons: ['Cancel', 'Build & install'], cancelId: 0, defaultId: 0,
+        })
+        if (confirm.response === 1) {
+          let next = await packagedApp(path, version)
+          if (!next) {
+            await buildPackage(path)
+            next = await packagedApp(path, version)
+          }
+          if (!next) throw new Error('The build finished without a packaged app.')
+          const built = await repositoryStatus(path)
+          if (built.dirty || built.head !== status.head) throw new Error('The source changed during the build. Nothing was installed.')
+          await installBundle(next, target)
+          installed = { version, path: target, restarting }
+          if (restarting) setTimeout(() => { app.relaunch(); app.exit(0) }, 1500)
+        }
+      }
+    }
+    return { repository: status, release, synced: status.head !== before.head, installed }
   }))
   handlers('release', () => latestRelease())
   handlers('open-releases', () => shell.openExternal(`${repositoryUrl}/releases`))
@@ -172,4 +225,7 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
     new Notification({ title: 'Talisman Vault', body: messages[kind] }).show()
     return true
   })
+
+  // Bundles from an earlier update are only removed once the installed app exists.
+  if (app.isPackaged) void cleanPreviousBundles(installTarget(runningBundle(process.execPath)))
 }

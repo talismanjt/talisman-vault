@@ -31,4 +31,8 @@ Verify the packaged executable with `TALISMAN_TEST_EXECUTABLE="/path/to/Talisman
 
 The app graph belongs to this repository. The Machine project graph is refreshed separately with the vault's project graph workflow.
 
-Use **Settings → Storage & Memory** to verify a ZIP with a disposable vault. Extract into a new folder to inspect recovery. **Updates** checks the private repository through existing local GitHub authentication. A source sync does not rebuild or install the app; use the macOS packaging command for local builds.
+Use **Settings → Storage & Memory** to verify a ZIP with a disposable vault. Extract into a new folder to inspect recovery.
+
+**Settings → Update** is one action. It fetches the official origin through the existing Git credentials, fast-forwards only a clean checkout, and then offers to build and install a strictly newer source version. The build runs `pnpm install --frozen-lockfile` and `pnpm package:mac` through a login shell so the owner's Node and pnpm are found. Installation verifies the copied bundle's signature, swaps it into place and keeps the previous bundle until the next launch. The connected vault is never changed.
+
+Every update gets a version. Set it in `package.json`, add `docs/releases/v<version>.md`, and run `pnpm check:release` before packaging. The packaged app records its source commit so Update can compare builds.
