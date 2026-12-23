@@ -24,6 +24,8 @@ Learning pairs a two-fifths reading list with a three-fifths session history. Us
 
 ## Knowledge graph
 
+Closing the evidence drawer keeps the route visible. Place Show path and Clear path together at the upper left so the map can be explored at compact widths. Return keyboard focus to the selected List result after reading.
+
 Use the entire remaining workspace for a quiet timber or parchment map. Keep search and view controls in one strip, with the legend and Fit controls in opposite lower corners. Start with details closed. At workspace widths below 800 px, overlay the drawer and keep the covered stage out of keyboard navigation.
 
 Scale dots by connection count and leave unlinked dots hollow. Use the labeled color groups for projects and first tags. Olive marks the focused neighborhood, a ring identifies selection and saddle highlights a path. Show actual link direction in text and allow keyboard exploration in List. Avoid perpetual movement: settle positions once and reveal labels as space allows.

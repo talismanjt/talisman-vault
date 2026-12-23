@@ -69,7 +69,7 @@ Press `⌘K` to search, `⌘N` to capture a card and `⌘,` for Settings. In 2.7
 
 ## Build from source
 
-The [2.10.1 local build](docs/releases/v2.10.1.md) includes [2.10.0 reading features](docs/releases/v2.10.0.md), [2.9.0 knowledge maps](docs/releases/v2.9.0.md) and [2.8.0 shared controls](docs/releases/v2.8.0.md). The screenshots above show the published 2.7.0 release.
+The [2.10.2 local build](docs/releases/v2.10.2.md) keeps graph paths visible while you explore and restores your place in List after reading. It includes the [reading features](docs/releases/v2.10.0.md), [knowledge maps](docs/releases/v2.9.0.md) and [shared controls](docs/releases/v2.8.0.md). The screenshots above show the published 2.7.0 release.
 
 Start a screen in `src/modules/<feature>` and expose it through `index.ts`. Connect its route in `src/app`. The shell, shared controls and local shadcn/ui components live in `src/components`. See [Architecture](docs/Architecture.md) and [Development](docs/Development.md) for the boundaries and checks.
 

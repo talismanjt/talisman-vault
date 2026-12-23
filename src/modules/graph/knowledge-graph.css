@@ -66,6 +66,16 @@
 .graph-context > :not(h2) { flex: none; }
 .graph-body { position: relative; display: flex; flex: 1; min-height: 0; }
 .graph-stage { position: relative; min-width: 0; flex: 1; background: var(--inset); }
+.graph-route-tools {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  display: flex;
+  align-items: center;
+  background: var(--panel-solid);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
 .graph-stage .graph-legend {
   position: absolute;
   left: 14px;

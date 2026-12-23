@@ -53,6 +53,8 @@ Planner's `personal-planner.tsx` coordinates filters, writes and recovery. `plan
 
 ## Knowledge graph
 
+The active path depends on the endpoints and visible notes, independently of the drawer. On return from a List note, the selected path determines the current page and focus, even if the order changed during a refresh.
+
 `shared/graph.ts` resolves prose links against the inventory, recording direction, cross-workspace references and unresolved targets. It retrieves excerpts on demand with the same parser. `shared/graph-explore.ts` walks the allowed workspace paths breadth-first and ranks Human suggestions separately by shared neighbors and specific tags. The renderer joins Machine tasks by exact indexed path.
 
 `src/modules/graph` owns deterministic component placement, the Canvas viewport, List, link review and source panels. Layout uses bounded local repulsion and link forces. Dense maps can simplify background lines while inspection and traversal use the full index. The app holds a return session in memory scoped to the vault and workspace. Navigation uses the existing Library, Kanban, Planner and Obsidian actions.

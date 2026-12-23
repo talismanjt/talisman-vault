@@ -98,6 +98,7 @@ test('Human: explore, explain, read, return and review without editing sources',
     await canvas.press('Enter')
     await expect(page.getByRole('complementary')).toBeVisible()
     await page.keyboard.press('Escape')
+    await expect(canvas).toBeFocused()
     const search = page.getByRole('searchbox', { name: /Search Human notes/ })
     await search.fill('Fern hollow')
     await search.press('Enter')
@@ -182,6 +183,25 @@ test('Machine: project status, linked decision through work, Kanban, refresh', a
     await expect(page.getByText('2 links on the shortest path')).toBeVisible()
     await expect(page.getByText('Following a backlink')).toBeVisible()
     await capture('Machine trace')
+    await page.setViewportSize(compact)
+    await page.keyboard.press('Escape')
+    await expect(button('Show path · 2 links')).toBeVisible()
+    await canvas.press('=')
+    await expect(page.locator('.note-map-tools')).toContainText('140%')
+    await canvas.press('ArrowLeft')
+    await canvas.press('0')
+    await capture('Machine route')
+    await button('Show path · 2 links').press('Enter')
+    await expect(page.getByText('2 links on the shortest path')).toBeFocused()
+    await page.locator('.graph-evidence').first().getByRole('button', { name: 'Read source' }).press('Enter')
+    await expect(page.locator('.source-path')).toContainText('Proof inspection.md')
+    await button('Return to graph').press('Enter')
+    await expect(page.getByLabel('Skip project indexes')).toBeChecked()
+    await page.keyboard.press('Escape')
+    await button('Clear path').press('Enter')
+    await expect(canvas).toBeFocused()
+    await expect(button('Show path · 2 links')).toHaveCount(0)
+    await page.setViewportSize(wide)
     await button('Back in graph').click()
     await button('Open in Kanban').click()
     await expect(page.locator('h1')).toHaveText('Kanban')
@@ -200,6 +220,53 @@ test('Machine: project status, linked decision through work, Kanban, refresh', a
     await mkdir(join(vault, '01 Machine/Projects/Other'))
     await writeFile(join(vault, '01 Machine/Projects/Other/Bridge.md'), `[[${task}]] and [[${decisions}/Outside route]]`)
     await writeFile(join(vault, decisions, 'Outside route.md'), 'Only linked through another project.')
+  })
+})
+
+test('Keyboard List returns to the selected result on later pages in both workspaces', async () => {
+  test.setTimeout(60000)
+  await launch(async ({ page, button }) => {
+    async function tabTo(name) {
+      const target = button(name)
+      for (let i = 0; i < 6; i++) {
+        await page.keyboard.press('Tab')
+        if (await target.evaluate(element => element === document.activeElement)) break
+      }
+      await expect(target).toBeFocused()
+      await page.keyboard.press('Enter')
+    }
+    for (const workspace of ['Human', 'Machine']) {
+      if (workspace === 'Machine') {
+        await button('Machine').press('Enter')
+        await expect(page.locator('h1')).toBeFocused()
+      }
+      await button('Knowledge graph').press('Enter')
+      await expect(page.locator('h1')).toBeFocused()
+      await page.getByRole('radio', { name: 'List', exact: true }).press('Space')
+      const list = page.getByRole('list', { name: `${workspace} graph notes` })
+      await button('Next').press('Enter')
+      const result = list.getByRole('button').first()
+      await expect(result).toBeFocused()
+      const path = await result.locator('small').innerText()
+      for (const size of [wide, compact]) {
+        await page.setViewportSize(size)
+        await expect(result).toBeFocused()
+        await page.keyboard.press('Enter')
+        await expect(page.locator('#graph-heading')).toBeFocused()
+        await tabTo('Read in Library')
+        await expect(page.locator('#inspector-title')).toBeFocused()
+        await expect(page.locator('.source-path')).toContainText(path)
+        await tabTo('Return to graph')
+        await expect(result).toBeFocused()
+        await expect(result.locator('small')).toHaveText(path)
+        await expect(result).toBeInViewport()
+      }
+    }
+  }, async vault => {
+    for (const directory of [human, project]) {
+      await Promise.all(Array.from({ length: 25 }, (_, i) =>
+        writeFile(join(vault, directory, `Field sample ${i}.md`), 'A sample from the trail.')))
+    }
   })
 })
 
