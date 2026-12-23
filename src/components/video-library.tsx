@@ -395,8 +395,8 @@ export function VideoLibrary({ videos, initialId, initialDay, onOpenSource, onWa
           <p className="video-result-count mono" role="status">
             {groups.count} {filter === 'history' ? (groups.count === 1 ? 'watch record' : 'watch records') : (groups.count === 1 ? 'video' : 'videos')}
           </p>
-          {filter === 'history' && groups.count > 0 && <div className="video-selection-bar">
-            <Button variant="outline" onClick={selectMatching}>Select all {groups.count} matching</Button>
+          {filter === 'history' && (groups.count > 0 || checked.size > 0) && <div className="video-selection-bar">
+            {groups.count > 0 && <Button variant="outline" onClick={selectMatching}>Select all {groups.count} matching</Button>}
             {checked.size > 0 && <>
               <span className="mono" role="status">{checked.size} selected</span>
               <Button variant="ghost" onClick={() => setChecked(new Map())}>Clear selection</Button>

@@ -1,11 +1,14 @@
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { lstat, mkdir, readdir, rename, rm } from 'node:fs/promises'
+import { lstat, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
+import { promisify } from 'node:util'
 
 export const productName = 'Talisman Vault'
 const bundleName = `${productName}.app`
+const bundleIdentifier = 'com.talismantimpac.talisman-vault'
+type ExpectedBuild = { version: string; commit: string }
 
 export function applicationsFolder() {
   return join(homedir(), 'Applications')
@@ -59,7 +62,7 @@ export async function buildPackage(repo: string) {
 
 const versionPattern = /^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/
 
-/** Finds the freshly packaged app for an exact version, or null when it has not been built. */
+/** Locate a candidate only. Its directory name is not evidence of the packaged build. */
 export async function packagedApp(repo: string, version: string, arch = process.arch) {
   if (!versionPattern.test(version)) throw new Error('The source version is not valid.')
   const path = join(repo, 'release', `v${version}`, `${productName}-darwin-${arch}`, bundleName)
@@ -67,9 +70,51 @@ export async function packagedApp(repo: string, version: string, arch = process.
   return entry?.isDirectory() ? path : null
 }
 
-export async function verifyBundle(path: string) {
-  await run('/usr/bin/codesign', ['--verify', '--deep', '--strict', path], '/', 2 * 60_000,
-    'The copied update failed its code signature check.')
+const macBundle = {
+  copy: (next: string, staging: string) =>
+    run('/usr/bin/ditto', [next, staging], '/', 5 * 60_000, 'The update could not be copied into place.'),
+  verifySignature: (path: string) =>
+    run('/usr/bin/codesign', ['--verify', '--deep', '--strict', path], '/', 2 * 60_000,
+      'The copied update failed its code signature check.'),
+  async readPlist(path: string) {
+    const { stdout } = await promisify(execFile)('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '--', path], {
+      encoding: 'utf8', timeout: 10_000, maxBuffer: 256 * 1024,
+    })
+    return stdout
+  },
+  async readManifest(path: string) {
+    // Electron's filesystem API can read inside app.asar without executing its code.
+    const entry = await lstat(path)
+    if (!entry.isFile() || entry.size > 64 * 1024) throw new Error()
+    return readFile(path, 'utf8')
+  },
+}
+
+async function metadata(read: (path: string) => Promise<string>, path: string): Promise<Record<string, unknown>> {
+  try {
+    const value = JSON.parse(await read(path))
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value
+  } catch { /* Do not expose raw file or command errors. */ }
+  throw new Error('The copied update has missing or unreadable build metadata.')
+}
+
+export async function verifyBundle(path: string, expected: ExpectedBuild, io = macBundle) {
+  if (!versionPattern.test(expected.version) || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(expected.commit)) {
+    throw new Error('The expected update version or source commit is invalid.')
+  }
+  await io.verifySignature(path)
+  const info = await metadata(io.readPlist, join(path, 'Contents', 'Info.plist'))
+  const manifest = await metadata(io.readManifest, join(path, 'Contents', 'Resources', 'app.asar', 'package.json'))
+  if (info.CFBundleIdentifier !== bundleIdentifier || info.CFBundleName !== productName ||
+      manifest.name !== 'talisman-vault' || manifest.productName !== productName) {
+    throw new Error('The copied update does not identify itself as Talisman Vault.')
+  }
+  if (info.CFBundleShortVersionString !== expected.version || manifest.version !== expected.version) {
+    throw new Error('The copied update does not match the expected version.')
+  }
+  if (manifest.sourceDirty !== false || manifest.sourceCommit !== expected.commit) {
+    throw new Error('The copied update was not built from the expected clean source commit.')
+  }
 }
 
 /**
@@ -91,13 +136,13 @@ export async function swapBundle(staging: string, target: string) {
   return existing ? previous : undefined
 }
 
-export async function installBundle(next: string, target: string) {
+export async function installBundle(next: string, target: string, expected: ExpectedBuild, io = macBundle) {
   const folder = dirname(target)
   await mkdir(folder, { recursive: true })
   const staging = join(folder, `.${bundleName}.new-${randomUUID()}`)
   try {
-    await run('/usr/bin/ditto', [next, staging], '/', 5 * 60_000, 'The update could not be copied into place.')
-    await verifyBundle(staging)
+    await io.copy(next, staging)
+    await verifyBundle(staging, expected, io)
     return await swapBundle(staging, target)
   } finally {
     await rm(staging, { recursive: true, force: true }).catch(() => undefined)

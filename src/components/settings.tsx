@@ -90,8 +90,6 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
       if (event.kind === 'checked') {
         if (event.release) setRelease(event.release)
         setUpdateNotice(event.behind > 0 ? `${event.behind} source commit(s) available.` : 'Source is up to date.')
-      } else if (event.kind === 'installed') {
-        setUpdateNotice(`Installed ${event.version}. Restart to use it.`)
       } else {
         setUpdateNotice(event.message)
       }
@@ -120,6 +118,7 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
     } catch (reason) {
       setError(reason instanceof Error ? reason.message.replace(/^Error invoking remote method '[^']+': Error: /, '') : `${label} failed.`)
     } finally {
+      setSourceProgress(null)
       setBusy('')
       lock.current = false
     }
@@ -163,7 +162,7 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
   const releaseNewer = !!(version && release && newerVersion(release.version, version))
 
   function releasePanel(about = false) {
-    return <Panel title={about ? 'Published releases' : 'Application updates'} description="Check private GitHub releases using the Mac’s existing GitHub CLI session.">
+    return <Panel title={about ? 'Published releases' : 'Application updates'} description="Check published releases using the Mac’s existing GitHub CLI session.">
       <dl className="settings-values">
         {!about && <div><dt>Installed version</dt><dd>{version ?? (appInfo === null ? 'Unavailable' : 'Reading…')}</dd></div>}
         <div><dt>Latest published release</dt><dd>{release?.version ?? (releaseFailed ? 'Check unavailable' : 'Not checked')}</dd></div>
@@ -303,7 +302,7 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
           <fieldset className="settings-choice">
             <legend>Keep Talisman Vault up to date</legend>
             <div>
-              {([['off', 'Off'], ['check', 'Check automatically'], ['install', 'Install automatically']] as const).map(([value, label]) =>
+              {([['off', 'Off'], ['check', 'Check automatically']] as const).map(([value, label]) =>
                 <label key={value}>
                   <input type="radio" name="auto-update" checked={autoUpdate === value} onChange={() =>
                     void run('Saving update preference', async () => {
@@ -314,7 +313,7 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
                 </label>)}
             </div>
           </fieldset>
-          <p className="muted">Checks run on launch and every 24 hours while a source repository is connected. Installing automatically builds and replaces this app on this Mac when a newer version is found; you choose when to restart.</p>
+          <p className="muted">With a connected source, automatic checks run at launch when due and once a day. The previous Install automatically setting now checks and asks. Building and installing always require your confirmation.</p>
           <div className="settings-actions">
             <Button variant="primary" disabled={!!busy || !repo} onClick={() => void run('Updating', async () => {
               const result = await api.update()

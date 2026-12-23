@@ -7,7 +7,7 @@ import './projects.css'
 
 interface ProjectsProps {
   snapshot: VaultSnapshot
-  onShowBoard: (path?: string) => void
+  onShowBoard: (path?: string, project?: string) => void
   onOpenSource: (path: string) => void
 }
 
@@ -94,13 +94,13 @@ export function Projects({ snapshot, onShowBoard, onOpenSource }: ProjectsProps)
             </select>
           </label>
         )}
-        <Button variant="primary" onClick={() => onShowBoard()}>Open Kanban <ArrowRight /></Button>
+        <Button variant="primary" onClick={() => onShowBoard(undefined, active?.name)}>Open Kanban <ArrowRight /></Button>
       </div>
       <p className="mono muted" role="status">
         {count} indexed {count === 1 ? 'task' : 'tasks'} · {shown.length} {shown.length === 1 ? 'project' : 'projects'}
       </p>
       {shown.map((project) => (
-        <ProjectSection key={project.name} project={project} onShowBoard={onShowBoard} onOpenSource={onOpenSource} />
+        <ProjectSection key={project.name} project={project} onShowBoard={path => onShowBoard(path, active?.name)} onOpenSource={onOpenSource} />
       ))}
       {!projects.length && <div className="panel"><p className="empty-copy">No Machine project task notes were indexed in this vault.</p></div>}
       <p className="project-overview-coverage muted">This overview uses indexed task notes. Milestones, decisions and activity aren’t included in this snapshot.</p>

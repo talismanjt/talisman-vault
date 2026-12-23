@@ -8,6 +8,7 @@ Owning Machine project: `01 Machine/Projects/Talisman Vault/` in `~/Library/Mobi
 - Keep planner mutations scoped to app-managed Markdown under `01 Machine/Planner`. Test writes on disposable vaults, including conflicts and archive recovery.
 - Treat Human video notes, Machine watch logs and saved summaries as distinct sources. Preserve dates and provenance; an unlogged video note is not evidence of a watch. Preserve the project MIT license and bundled third-party notices in releases.
 - Keep settings backups outside the vault and source updates fast-forward-only. Update may rebuild and replace the installed app only after native confirmation; never install from a dirty checkout. Use fixture vaults and clean disposable clones for verification; never include private vault files in screenshots or source commits.
+- Scheduled checks may fetch metadata only. Verify the staged signature, application identity, version and clean source commit before replacing a bundle. Keep GitHub, the system browser and update targets isolated in desktop tests.
 - Every update gets a version: bump `package.json`, add `docs/releases/v<version>.md`, and run `pnpm check:release` before packaging. Do not reuse a version that was already packaged.
 - Use bounded agency design, implementation and verification assignments. Record actual tests and remaining gaps.
 - Keep app docs current. Commit verified slices and run `graphify update .` in this repository after scaffolding and milestones. Keep its graph separate from the Obsidian project graph. Do not push without approval.

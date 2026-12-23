@@ -337,5 +337,5 @@ function GraphWorkspace({ snapshot, workspace, onOpenSource }: KnowledgeGraphPro
 
 export function KnowledgeGraph(props: KnowledgeGraphProps) {
   // A workspace change resets the local graph and selection, rather than leaking state across sides.
-  return <GraphWorkspace key={`${props.workspace}:${props.snapshot.vaultName}`} {...props} />
+  return <GraphWorkspace key={`${props.workspace}:${props.snapshot.vaultId}`} {...props} />
 }

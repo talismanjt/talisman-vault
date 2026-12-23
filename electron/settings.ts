@@ -5,11 +5,11 @@ import {
   autoUpdatePreferences, type AppInfo, type AutoUpdatePreference, type BackupResult, type UpdateEvent,
 } from '../shared/contracts.js'
 import { newerVersion } from '../shared/version.js'
-import { shouldCheck, shouldInstall } from './auto-update.js'
+import { shouldCheck, updatePreference } from './auto-update.js'
 import { githubAccount, githubProfile, signIn } from './github.js'
 import { connectSource, latestRelease, repositoryStatus, syncRepository } from './repository.js'
 import { createBackup, recoverBackup, storageReport } from './storage.js'
-import { buildPackage, cleanPreviousBundles, installBundle, installTarget, packagedApp, runningBundle } from './updates.js'
+import { buildPackage, installBundle, installTarget, packagedApp, runningBundle } from './updates.js'
 
 interface LocalSettings {
   repository?: string
@@ -31,7 +31,8 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
 
   async function readSettings(): Promise<LocalSettings> {
     try {
-      return JSON.parse(await readFile(settingsPath, 'utf8')) as LocalSettings
+      const saved = JSON.parse(await readFile(settingsPath, 'utf8')) as LocalSettings
+      return { ...saved, autoUpdate: updatePreference(saved?.autoUpdate) }
     } catch {
       return {}
     }
@@ -209,10 +210,10 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
           if (!next) throw new Error('The build finished without a packaged app.')
           const built = await repositoryStatus(path)
           if (built.dirty || built.head !== status.head) throw new Error('The source changed during the build. Nothing was installed.')
-          await installBundle(next, target)
+          await installBundle(next, target, { version, commit: status.head })
           installed = { version, path: target, restarting }
           if (restarting) setTimeout(() => { app.relaunch(); app.exit(0) }, 1500)
-        }
+        } else return null
       }
     }
     return { repository: status, release, synced: status.head !== before.head, installed }
@@ -235,14 +236,14 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
     return status
   }))
   handlers('auto-update', async () => (await readSettings()).autoUpdate ?? 'check')
-  handlers('set-auto-update', async (_window, value) => {
+  handlers('set-auto-update', (_window, value) => exclusive(async () => {
     if (typeof value !== 'string' || !autoUpdatePreferences.includes(value as AutoUpdatePreference)) {
       throw new Error('Unknown update preference.')
     }
     const preference = value as AutoUpdatePreference
     await saveSettings({ ...await readSettings(), autoUpdate: preference })
     return preference
-  })
+  }))
   handlers('open-github-profile', async () => {
     const profile = await githubProfile()
     if (!profile) throw new Error('Sign in to GitHub first.')
@@ -270,46 +271,23 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
     }
   }
 
-  let autoRunning = false
   async function autoUpdateCheck() {
-    if (autoRunning) return
-    autoRunning = true
+    if (active) return
     try {
-      const settings = await readSettings()
-      const repository = settings.repository
-      if (!repository || !shouldCheck({
-        preference: settings.autoUpdate ?? 'check', hasRepository: true,
-        lastCheckedAt: settings.lastUpdateCheck ?? 0, now: Date.now(),
-      })) return
-      const path = await externalFolder(repository, true)
-      const status = await syncRepository(path, false)
-      const release = await latestRelease().catch(() => null)
-      await saveSettings({ ...await readSettings(), lastUpdateCheck: Date.now() })
-      broadcast({ kind: 'checked', behind: status.behind, release })
-      if (active || !shouldInstall({
-        preference: settings.autoUpdate ?? 'check', packaged: app.isPackaged,
-        release, version: app.getVersion(), status,
-      })) return
-      const updated = status.behind > 0 ? await syncRepository(path, true) : status
-      if (updated.dirty || updated.ahead > 0 || updated.behind > 0) return
-      const manifest: unknown = JSON.parse(await readFile(join(path, 'package.json'), 'utf8'))
-      const version = manifest && typeof manifest === 'object' && 'version' in manifest && typeof manifest.version === 'string'
-        ? manifest.version : ''
-      if (!version || !newerVersion(version, app.getVersion())) return
-      let next = await packagedApp(path, version)
-      if (!next) {
-        await buildPackage(path)
-        next = await packagedApp(path, version)
-      }
-      if (!next) throw new Error('The build finished without a packaged app.')
-      const target = installTarget(runningBundle(process.execPath))
-      const restarting = target === runningBundle(process.execPath)
-      await installBundle(next, target)
-      broadcast({ kind: 'installed', version, restarting })
+      await exclusive(async () => {
+        const settings = await readSettings()
+        if (!settings.repository || !shouldCheck({
+          preference: settings.autoUpdate ?? 'check', hasRepository: true,
+          lastCheckedAt: settings.lastUpdateCheck ?? 0, now: Date.now(),
+        })) return
+        const path = await externalFolder(settings.repository, true)
+        const status = await syncRepository(path, false)
+        const release = await latestRelease()
+        await saveSettings({ ...settings, lastUpdateCheck: Date.now() })
+        broadcast({ kind: 'checked', behind: status.behind, release })
+      })
     } catch (error) {
       broadcast({ kind: 'failed', message: error instanceof Error ? error.message : 'The automatic update failed.' })
-    } finally {
-      autoRunning = false
     }
   }
   // The interval wakes hourly; shouldCheck limits real checks to once a day.
@@ -319,6 +297,6 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
   firstCheck.unref()
   app.on('before-quit', () => { clearInterval(autoTimer); clearTimeout(firstCheck) })
 
-  // Bundles from an earlier update are only removed once the installed app exists.
-  if (app.isPackaged) void cleanPreviousBundles(installTarget(runningBundle(process.execPath)))
+  // A process starting is insufficient evidence that the new UI works.
+  // Keep the rollback bundle until the new version has a verified healthy launch.
 }

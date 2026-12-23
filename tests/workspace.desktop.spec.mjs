@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { createVault, fixtureNotes, taskPath, taskTitle } from './fixture.mjs'
+import { createVault, fixtureNotes, isolatedDesktop, isolateServices, taskPath, taskTitle } from './fixture.mjs'
 
 const require = createRequire(import.meta.url)
 
@@ -21,17 +21,15 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
   let desktop
   try {
     const packagedExecutable = process.env.TALISMAN_TEST_EXECUTABLE
+    await writeFile(join(profile, 'utility-settings.json'), JSON.stringify({ autoUpdate: 'install' }))
     desktop = await electron.launch({
       executablePath: packagedExecutable || require('electron'),
-      args: [...(packagedExecutable ? [] : ['.']), `--user-data-dir=${profile}`],
+      ...isolatedDesktop(profile, packagedExecutable),
     })
     const savedLocation = await desktop.evaluate(({ app }) => app.getPath('userData'))
     expect(await realpath(savedLocation)).toBe(await realpath(profile))
-    await desktop.evaluate(({ dialog, shell }, fixtureRoot) => {
-      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [fixtureRoot] })
-      shell.openExternal = async uri => { globalThis.openedNoteUri = uri }
-    }, root)
     const page = await desktop.firstWindow()
+    await isolateServices(desktop, root)
     const thumbnails = []
     await page.route('https://i.ytimg.com/**', route => { thumbnails.push(route.request().url()); return route.abort() })
     const coverRequests = []
@@ -86,6 +84,15 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     await expect(page.getByRole('heading', { name: 'Today', exact: true, level: 1 })).toBeVisible()
     await page.getByText('Pin topics', { exact: true }).click()
     await expect(page.getByRole('button', { name: 'Practice', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Meta+k')
+    await page.getByRole('searchbox', { name: 'Search tasks, notes and workflows' }).fill('Practice.md')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('h1')).toHaveText('Library')
+    await expect(page.getByRole('complementary')).toContainText('A read-only note.')
+    await page.getByRole('button', { name: 'Knowledge graph', exact: true }).click()
+    await page.getByRole('searchbox', { name: /Search Human notes/ }).fill('Practice.md')
+    await page.getByRole('button', { name: /Practice\.md/ }).first().click()
+    await expect(page.getByRole('complementary').getByRole('heading', { name: 'Practice', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Machine', exact: true }).click()
     for (const label of ['Machine workspace', 'Now recommendation', 'From the vault']) {
       await expect(page.getByText(label, { exact: true })).toHaveCount(0)
@@ -121,6 +128,17 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     await expect(page.getByRole('button', { name: /refresh vault/i })).toBeVisible()
     await page.getByRole('button', { name: 'Operations', exact: true }).click()
     await expect(page.getByRole('list', { name: 'Workflow stages' })).toBeVisible()
+    await page.getByRole('button', { name: 'Knowledge graph', exact: true }).click()
+    await page.getByRole('searchbox', { name: /Search Machine notes/ }).fill('Waiting for review')
+    await expect(page.getByText('1 match', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Health', exact: true }).click()
+    await expect(page.locator('h1')).toHaveText('Health')
+    await page.getByRole('button', { name: 'Planner', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'New card' })).toBeVisible()
+    await page.getByRole('button', { name: 'Projects', exact: true }).click()
+    await page.getByRole('combobox', { name: 'Project', exact: true }).selectOption('Notebook')
+    await page.getByRole('button', { name: 'Open Kanban' }).click()
+    await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Notebook')
     await expect(page.getByRole('button', { name: 'Videos', exact: true })).toHaveCount(0)
     await page.getByRole('button', { name: 'Human', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Today’s goals' })).toBeVisible()
@@ -141,6 +159,9 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     await expect(removal.getByRole('button', { name: 'Cancel' })).toBeFocused()
     await removal.getByRole('button', { name: 'Cancel' }).click()
     await expect(page.getByRole('button', { name: 'Preview removal' })).toBeFocused()
+    await page.getByRole('searchbox', { name: 'Search videos' }).fill('no matching video')
+    await page.getByRole('button', { name: 'Clear selection' }).click()
+    await expect(page.getByText('1 selected', { exact: true })).toHaveCount(0)
     await page.getByRole('button', { name: 'Today', exact: true }).click()
     await page.getByRole('button', { name: 'Videos', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Unlogged video' })).toBeVisible()
@@ -160,6 +181,9 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     await expect(page.getByText('Other task', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'New card' }).click()
     await page.getByRole('textbox', { name: /title/i }).fill('Practise the left hand')
+    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('Meta+k')
+    await expect(page.getByRole('textbox', { name: /title/i })).toHaveValue('Practise the left hand')
     await page.getByRole('button', { name: 'Create card' }).click()
     await page.getByRole('button', { name: 'Edit Practise the left hand' }).click()
     await page.getByRole('combobox', { name: 'Status', exact: true }).selectOption('Active')
@@ -206,30 +230,38 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
         expect(await readFile(join(recoveryDestination, folders[0], path), 'utf8')).toBe(content)
       }
     }
-    // Stub the GitHub bridge so this check never touches the network or the real gh session.
-    await desktop.evaluate(({ ipcMain }) => {
-      const stub = (channel, value) => { ipcMain.removeHandler(channel); ipcMain.handle(channel, async () => value) }
-      stub('settings:github-account', { state: 'signed-out' })
-      stub('settings:github-profile', null)
-      stub('settings:auto-update', 'check')
-      stub('settings:set-auto-update', 'check')
-    })
-    // Leave and re-enter Settings so the stubbed bridge is read on mount.
-    await page.getByRole('button', { name: 'Today', exact: true }).click()
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
     await page.getByRole('tab', { name: 'Profile', exact: true }).click()
     await expect(page.getByText('Not signed in', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Sign in with GitHub', exact: true })).toBeVisible()
+    await desktop.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('settings:github-sign-in')
+      ipcMain.handle('settings:github-sign-in', event => {
+        event.sender.send('settings:source-progress', { phase: 'verifying-sign-in' })
+        return { state: 'signed-out' }
+      })
+    })
+    await page.getByRole('button', { name: 'Sign in with GitHub' }).click()
+    await expect(page.getByText(/Sign-in did not complete/)).toBeVisible()
+    await expect(page.getByText('Checking your GitHub sign-in…')).toHaveCount(0)
     await page.getByRole('tab', { name: 'Update', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Update', exact: true })).toBeVisible()
+    await expect(page.getByRole('radio', { name: 'Check automatically' })).toBeChecked()
+    await expect(page.getByRole('radio', { name: 'Install automatically' })).toHaveCount(0)
+    await expect(page.evaluate(async () => {
+      try { await window.vault.utilities.setAutoUpdate('install'); return true } catch { return false }
+    })).resolves.toBe(false)
+    // The controlled radio changes only after main saves the preference.
+    await page.getByRole('radio', { name: 'Off', exact: true }).click()
+    await expect(page.getByRole('radio', { name: 'Off', exact: true })).toBeChecked()
+    expect(JSON.parse(await readFile(join(profile, 'utility-settings.json'), 'utf8')).autoUpdate).toBe('off')
     await expect(page.getByText('Source repository', { exact: true })).toBeVisible()
     await expect(page.getByText('Not connected', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeDisabled()
     await expect(page.getByText('Connect a source repository to update.', { exact: true })).toBeVisible()
     await desktop.evaluate(({ ipcMain }) => {
       const stub = (channel, value) => { ipcMain.removeHandler(channel); ipcMain.handle(channel, async () => value) }
-      stub('settings:github-account', { state: 'signed-in', login: 'talismanjt' })
-      stub('settings:github-profile', { login: 'talismanjt', name: 'Fixture Owner' })
+      stub('settings:github-account', { state: 'signed-in', login: 'fixture-reader' })
+      stub('settings:github-profile', { login: 'fixture-reader', name: 'Fixture Owner' })
       stub('settings:repository', {
         path: '/tmp/talisman-source', branch: 'main', ahead: 0, behind: 0, dirty: false, head: '0'.repeat(40),
       })
@@ -237,9 +269,10 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     await page.getByRole('button', { name: 'Today', exact: true }).click()
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     await page.getByRole('tab', { name: 'Profile', exact: true }).click()
-    await expect(page.getByText('@talismanjt', { exact: false }).first()).toBeVisible()
+    await expect(page.getByText('@fixture-reader', { exact: false }).first()).toBeVisible()
     await expect(page.getByText('Fixture Owner', { exact: true })).toBeVisible()
     await page.getByRole('tab', { name: 'Update', exact: true }).click()
+    await expect(page.getByRole('radio', { name: 'Off', exact: true })).toBeChecked()
     await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeEnabled()
     await page.getByRole('tab', { name: 'About', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Talisman Vault', exact: true })).toBeVisible()

@@ -74,7 +74,7 @@ export function AboutGuide() {
     </details>
     <details className="settings-disclosure">
       <summary>Updating the app</summary>
-      <p><strong>Vault &amp; Sync</strong> refreshes the index of files available on this Mac; it does not manage iCloud. <strong>Profile</strong> shows the GitHub CLI account, or a blank profile when signed out, and can connect the source repository. <strong>Update</strong> fetches the official source repository, fast-forwards only a clean checkout and, after confirmation, builds and installs a newer version on this Mac. The connected Obsidian vault is never changed. Automatic checks and optional automatic installs run from Settings → Update. A published GitHub release is a label for a version; the app installs from your local source checkout.</p>
+      <p><strong>Vault &amp; Sync</strong> refreshes the local index. <strong>Profile</strong> shows the GitHub CLI account and can connect the source repository. Automatic checks leave the installed app unchanged. Choose <strong>Update</strong> to fetch the official source and fast-forward a clean checkout. Building and installing a newer version requires a second confirmation. The connected Obsidian vault stays unchanged.</p>
     </details>
     <details className="settings-disclosure">
       <summary>Privacy and internet use</summary>

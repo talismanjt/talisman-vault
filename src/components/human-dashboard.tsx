@@ -315,7 +315,7 @@ export function HumanDashboard({ snapshot, onOpenSource, onShowLibrary, onShowGr
       </section>
       <HumanTodayMedia key={snapshot.vaultId} snapshot={snapshot} onOpenSource={onOpenSource} onShowVideos={onShowVideos} />
       <div className="human-overview">
-        <ReviewQueue key={`${snapshot.vaultName}:${snapshot.scannedAt}`} snapshot={snapshot} onOpenSource={onOpenSource} />
+        <ReviewQueue key={snapshot.vaultId} snapshot={snapshot} onOpenSource={onOpenSource} />
         <ReadingShelf books={snapshot.books} onOpenSource={onOpenSource} footer={<>
           <Button variant="outline" onClick={onShowLibrary}><FolderOpen aria-hidden="true" /> Browse library</Button>
           <Button variant="outline" onClick={onShowGraph}><Network aria-hidden="true" /> Open graph</Button>

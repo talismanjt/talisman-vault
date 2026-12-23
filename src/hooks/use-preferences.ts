@@ -44,7 +44,7 @@ export function usePreferences(snapshot: VaultSnapshot | null) {
     // Send at most one workspace notification per scan, preferring current health evidence.
     for (const kind of ['health', 'due'] as const) {
       if (kind === 'health' ? !preferences.notifyHealth || !health : !preferences.notifyDue || !due) continue
-      const delivered = `talisman-notify:${kind}:${snapshot.vaultName}`
+      const delivered = `talisman-notify:${kind}:${snapshot.vaultId}`
       if (localStorage.getItem(delivered) === day) continue
       localStorage.setItem(delivered, day)
       void window.vault.utilities.notify(kind).then(shown => {

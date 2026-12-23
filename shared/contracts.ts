@@ -290,12 +290,11 @@ export interface SourceProgress {
   code?: string
 }
 
-export const autoUpdatePreferences = ['off', 'check', 'install'] as const
+export const autoUpdatePreferences = ['off', 'check'] as const
 export type AutoUpdatePreference = (typeof autoUpdatePreferences)[number]
 
 export type UpdateEvent =
   | { kind: 'checked'; behind: number; release: ReleaseInfo | null }
-  | { kind: 'installed'; version: string; restarting: boolean }
   | { kind: 'failed'; message: string }
 
 export type AboutLink = 'repository' | 'latest-release' | 'github-cli' | 'dependencies' | 'electron' | 'chromium'

@@ -56,12 +56,16 @@ export function App() {
     setSearchOpen(true)
   }
 
+  function modalOpen() {
+    return !!document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')
+  }
+
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey
         && event.key.toLowerCase() === 'k' && !event.isComposing) {
         event.preventDefault()
-        if (!searchOpen && !event.repeat) openSearch()
+        if (!searchOpen && !event.repeat && !modalOpen()) openSearch()
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -72,6 +76,7 @@ export function App() {
     function onSettingsShortcut(event: KeyboardEvent) {
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key !== ',' || searchOpen) return
       event.preventDefault()
+      if (modalOpen()) return
       setView(current => ({ ...current, page: 'settings' }))
       setSelection(null)
       requestAnimationFrame(() => heading.current?.focus())
@@ -145,9 +150,9 @@ export function App() {
     if (!id) requestAnimationFrame(() => heading.current?.focus())
   }
 
-  function showBoard(path?: string) {
+  function showBoard(path?: string, filter = '') {
     setView({ workspace: 'Machine', page: 'kanban' })
-    setProject('')
+    setProject(filter)
     if (path) {
       inspectorReturn.current = null
       setSelection({ kind: 'task', path })
@@ -163,7 +168,7 @@ export function App() {
 
   async function chooseVault() {
     const next = await load('chooseVault')
-    if (next && (next.scannedAt !== snapshot?.scannedAt || next.vaultName !== snapshot?.vaultName)) {
+    if (next && (next.scannedAt !== snapshot?.scannedAt || next.vaultId !== snapshot?.vaultId)) {
       setSelection(null)
       setProject('')
       requestAnimationFrame(() => heading.current?.focus())
@@ -200,7 +205,7 @@ export function App() {
 
   const descriptions: Record<Page, string> = {
     today: view.workspace === 'Machine'
-      ? 'Pick up active work, check the latest system reports, and revisit what you watched.'
+      ? 'Pick up active work, check system reports and read the latest brief.'
       : 'Pick up your notes, practise what’s due, or follow a topic.',
     kanban: 'Follow project work as recorded in your Machine task notes.',
     library: 'Browse personal notes without changing anything in your vault.',

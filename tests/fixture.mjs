@@ -5,6 +5,36 @@ import { tmpdir } from 'node:os'
 export const taskPath = '01 Machine/Projects/Notebook/Tasks/Nested/Check café #1 50%.md'
 export const taskTitle = 'Check the notebook import'
 export const humanPath = '00 Human/6 - Main Notes/Practice.md'
+
+export function isolatedDesktop(profile, packagedExecutable) {
+  return {
+    args: [...(packagedExecutable ? [] : ['.']), `--user-data-dir=${profile}`,
+      '--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'],
+    env: { HOME: profile, TMPDIR: tmpdir(), PATH: '/usr/bin:/bin:/usr/sbin:/sbin', LANG: 'en_US.UTF-8' },
+  }
+}
+
+// Install before connecting the fixture or visiting Settings. Never hand off to
+// the system browser, gh or an install target during a renderer journey.
+export async function isolateServices(desktop, root) {
+  await desktop.evaluate(({ dialog, shell, ipcMain }, fixtureRoot) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [fixtureRoot] })
+    dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false })
+    shell.openExternal = async uri => { globalThis.openedNoteUri = uri }
+    shell.openPath = async () => 'Disabled in tests'
+    shell.showItemInFolder = () => {}
+    for (const [name, result] of Object.entries({
+      'github-account': { state: 'signed-out' }, 'github-profile': null, 'github-sign-in': { state: 'signed-out' },
+      'connect-source': null, 'choose-repository': null, 'open-github-profile': null, release: null,
+      update: null, notify: false,
+    })) {
+      const channel = `settings:${name}`
+      ipcMain.removeHandler(channel)
+      ipcMain.handle(channel, async () => result)
+    }
+  }, root)
+  await desktop.context().route(/^https?:/, route => route.abort())
+}
 export const fixtureNotes = {
   [taskPath]: `---\nproject: Notebook\nkind: task\nstatus: Now\n---\n# ${taskTitle}\n\nVerify the source and record the result.`,
   '01 Machine/Projects/Notebook/Context.md': '# Notebook',

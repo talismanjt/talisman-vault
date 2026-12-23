@@ -10,6 +10,8 @@ The original vector is `src/assets/vault-keeper.svg`. It is the rail and empty-s
 
 ## Workspace
 
+The [Stitch token reference](.stitch/DESIGN.md) records the implemented colors and typography. Use explicit confirmation language, clear progress when an operation ends, and keep the watch history selection count visible even when selected rows are filtered out.
+
 - Dark-first timber (`#15130C`) with parchment light mode (`#FFF9ED`). Use olive (`#BBCF7E` dark, `#52621E` light) for selected items and primary actions; saddle tones for project context. Pair status colors with words.
 - Red Hat Display for headings, Commissioner for interface copy, Red Hat Mono for paths and time. Ship the fonts locally.
 - Use the attached Stitch **Solid / No Glass** dashboard and **Sidebar Layout** together: a 202 px labeled sidebar collapses to a 58 px rail, with a 56 px command bar and a 24 px content inset. Use opaque warm surfaces and subtle borders. On narrow windows, stack content and keep control names available to assistive technology.
