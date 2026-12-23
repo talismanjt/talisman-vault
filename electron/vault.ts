@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { lstat, realpath } from 'node:fs/promises'
 import { basename, join, posix, resolve } from 'node:path'
 import type { DailyBrief, PlanningKind, PlanningSource, ProjectGraph, VaultNote, VaultSnapshot, WorkflowSummary } from '../shared/contracts.js'
-import { booksFolder, readBooks, type BookSource } from './books.js'
+import { booksFolder, readBooks, readReadingLogs, type BookSource } from './books.js'
 import { humanVideoFolder, scanInsights, type InsightNote } from './insights.js'
 import { buildInventory, readBoundedFile, readPlanningFile } from './inventory.js'
 import { parsePlanningDraft, planningBody, planningId, planningRevision, planningRoot, planningWorkspaces } from './planning.js'
@@ -128,7 +128,7 @@ export async function scanVault(chosenRoot: string) {
       continue
     }
     humanNotes.push(item.record)
-    if (!path.endsWith('.md')) continue
+    if (!/\.md$/i.test(path)) continue
     const { body, tags = [] } = item.record
     if (path.startsWith(`${booksFolder}/`)) bookSources.push({ ...item.record, properties: item.properties, tags })
     if (path.startsWith(`${humanVideoFolder}/`)) humanVideoNotes.push(item)
@@ -227,6 +227,7 @@ export async function scanVault(chosenRoot: string) {
   }
 
   const insights = await scanInsights({ entries, note }, workflowRecords, brief, humanVideoNotes)
+  const books = readBooks(bookSources)
   const snapshot: VaultSnapshot = {
     lastIntake: await lastIntake(root),
     vaultId: createHash('sha256').update(root).digest('hex'),
@@ -240,7 +241,8 @@ export async function scanVault(chosenRoot: string) {
     plannerProjects,
     workflows: workflowRecords,
     brief,
-    books: readBooks(bookSources),
+    books,
+    readingLogs: readReadingLogs(bookSources, books, [...humanNotes, ...machineNotes]),
     planning,
     planningSources,
     projectGraphs,

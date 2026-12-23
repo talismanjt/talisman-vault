@@ -11,6 +11,20 @@ async function put(root, path, content = '# Example') {
   await writeFile(join(root, path), content)
 }
 
+test('reading inventory retains uppercase Markdown and the original page locator', async t => {
+  const root = await createVault()
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const books = '00 Human/2 - Source Material/Books'
+  const book = `${books}/003 - Field guide.MD`
+  const path = `${books}/Reading Logs/Field guide/002 - Session.MD`
+  await put(root, book, '# Guide')
+  await put(root, path, '---\npages: 007\ndate: 2026-11-30\n---\n[[003 - Field guide|Guide]] · evening')
+  const { snapshot } = await scanVault(root)
+  assert.deepEqual(snapshot.readingLogs.find(log => log.path === path), {
+    path, bookPath: book, match: 'link', pages: '007', date: '2026-11-30',
+  })
+})
+
 test('one readable document inventory includes isolates, Bases and active cards but never credentials, archives or linked files', async t => {
   const root = await createVault()
   t.after(() => rm(root, { recursive: true, force: true }))

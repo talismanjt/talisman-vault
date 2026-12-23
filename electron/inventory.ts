@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto'
 import { constants, type BigIntStats, type Dirent } from 'node:fs'
 import { lstat, open, opendir, realpath } from 'node:fs/promises'
 import { join, posix, sep } from 'node:path'
-import { parseDocument } from 'yaml'
+import { isScalar, parseDocument } from 'yaml'
+import { readingLogsFolder } from './books.js'
 import type { VaultDiagnostic, VaultNote } from '../shared/contracts.js'
 import { markdownProse } from '../shared/markdown.js'
 import { noteTags } from './note-tags.js'
@@ -101,6 +102,11 @@ function parseNote(path: string, text: string): IndexedNote {
         const data: unknown = document.errors.length ? null : document.toJS({ maxAliasCount: 0 })
         if (data !== null && typeof data === 'object' && !Array.isArray(data)) {
           properties = data as Record<string, unknown>
+          if (path.startsWith(`${readingLogsFolder}/`) && typeof properties.pages === 'number') {
+            // A page label such as 007 is a locator. Keep its written form.
+            const pages = document.get('pages', true)
+            if (isScalar(pages) && pages.source) properties.pages = pages.source
+          }
           invalid = false
         } else if (document.contents === null && !document.errors.length) invalid = false
       } catch {

@@ -71,6 +71,14 @@ export interface BookRecord {
   topics: string[]
 }
 
+export interface ReadingLog {
+  path: string
+  date?: string
+  pages?: string
+  bookPath?: string
+  match: 'link' | 'folder' | 'ambiguous' | 'unresolved'
+}
+
 export interface HealthCheck {
   name: string
   status: 'passed' | 'warning' | 'failed' | 'unknown'
@@ -204,6 +212,7 @@ export interface VaultSnapshot {
   brief: DailyBrief | null
   videos: VideoRecord[]
   books: BookRecord[]
+  readingLogs: ReadingLog[]
   health: HealthCheck[]
   reviews: ReviewCard[]
   planning: Record<PlanningWorkspace, PlanningRecord[]>
