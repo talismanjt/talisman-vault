@@ -96,11 +96,15 @@ The project board and workflow controls are read-only. Use [Plan a follow-up](#p
 
 ## Manage videos and watch history
 
-In **Human → Videos**, use **Saved** to revisit bookmarks. When upgrading, open **Bookmarks from earlier versions → Copy matching bookmarks** to bring matching items into this vault. The older shared list stays intact. A revisit or summary request records your intent only.
+In **Human → Videos**, choose a subject or sort by **Type**. **All** includes clips with no matching subject. Use **Filters** to search the original tags or narrow by creator, watch dates, summary or personal status. Under **More video options** (⋯) you can manage thumbnails, revisit history and summary requests. A revisit or summary request records your intent only.
 
-1. Open **Watch history**, select records and choose **Preview removal**. Review the titles and Manila dates, including hidden selections. Each record represents a video on one day. The preview starts on **Cancel**. Escape returns to your selection.
+Choose **View video** or **Read summary** for a preview and any saved description. Use **My take** to mark **Watched** or **Not yet**, add your opinion and choose **Save**. Both fields are optional. Clear the status and erase the text, then save to remove your entry. Your take stays on this Mac for this vault, separate from imported watches and Obsidian notes.
+
+Open **Saved** to revisit bookmarks. When upgrading, choose **More video options → Bookmarks from earlier versions → Copy matching bookmarks** to bring matching items into this vault. The older shared list stays intact.
+
+1. Open **Watch history** and choose the trash icon for one watch. For several, choose **Select** and then **Preview removal**. Review the titles and Manila dates, including hidden selections. Each record represents a video on one day. The preview starts on **Cancel**. Escape returns to your selection.
 2. With a compatible importer, confirm removal to update Machine history and generated logs. Same-day re-import is suppressed. A watch on a later day can still appear.
-3. Choose **Removed watches → Undo removal** to restore records, even after restarting.
+3. Choose **Undo** immediately or **Removed watches → Undo removal** to restore records after restarting.
 
 Human notes, bookmarks, summaries and your YouTube account history stay intact. Keep the importer's hidden recovery folder and use one Mac for writes. If removal is unavailable, check importer compatibility or let an active import finish.
 

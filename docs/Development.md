@@ -16,6 +16,8 @@ The desktop check launches Electron against a synthetic vault and isolates its u
 
 The Appearance test scrolls a synthetic Watch history with Golden Coast and Layered Glass. It checks that the wallpaper remains active and that both the renderer background and native window are opaque.
 
+After building, run `pnpm test:desktop video-library video-preferences recovery isolation workspace appearance` with the source checkout and again with `TALISMAN_TEST_EXECUTABLE` set to the disposable packaged executable. Check subject grouping, hidden selections, dated Undo, storage errors, thumbnail consent and keyboard focus using the disposable fixtures.
+
 The compact Planner test opens an existing synthetic board at 1440 × 940 and 720 × 520. Check the initial card and Move button before interacting, then move the card by keyboard and check the destination lane and focus.
 
 The recovery suite also leaves a scrolled compact board, switches workspaces, opens a temporary Today filter and relaunches. Check the restored title focus and scroll offset. For native hide/show checks, disable Playwright’s forced focus with `Emulation.setFocusEmulationEnabled` before hiding the window.

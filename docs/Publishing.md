@@ -4,6 +4,8 @@ Use this checklist to prepare a macOS release. **Stop after local verification u
 
 ## 1. Choose a version
 
+When several sessions have worked on a release, start from the latest `main`. Check `git worktree list`, `git status --short --branch` in each checkout, `git stash list` and `git branch -a --no-merged HEAD`. Compare outstanding changes with the intended release scope. Merge the completed work and reconcile shared files before choosing the version. Check each included tip with `git merge-base --is-ancestor <tip> HEAD`, review the resulting files and run both full desktop suites. Record any excluded work explicitly. Recheck the tips before publishing.
+
 Read the running version in **Settings → About**, the candidate version in [package.json](../package.json) and the latest public version on [GitHub Releases](https://github.com/talismanjt/talisman-vault/releases/latest). They can differ.
 
 - **Patch** for a compatible fix, **minor** for compatible new features, **major** for a breaking change. Document migration and recovery before shipping a breaking change.

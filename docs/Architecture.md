@@ -39,6 +39,10 @@ The compact board derives lane counts from the same filtered cards as the wide b
 
 Video bookmarks use a vault-specific local storage key. The old profile-wide list has no vault identity. Only an explicit import copies IDs that match indexed videos; this preserves the original list and existing bookmarks.
 
+In `src/modules/videos`, subject filters use normalized indexed tags. Exact subjects precede explicit aliases; ties use the displayed subject order. A clip matches every applicable filter but has one primary heading when grouped. Unmatched clips appear under Other. Rows retain the Manila date separately from that heading. Single removal sends only the reviewed record through the existing recovery API.
+
+My take stores a validated status and up to 10,000 characters per vault and video ID in local storage. It never writes to a note, creates a watch or triggers playback. The reader reuses the thumbnail policy and shows saved text without fetching a description.
+
 ## Renderer controls
 
 `src/components/ui` owns the local shadcn/ui primitives. `src/components/shared` combines them into search fields and responsive view controls. Planner owns the selected view and pending card status. Both layouts use the same state. Library owns the query and facets; closing the disclosure only hides the choices. Native selects expose their original form values and focus targets.

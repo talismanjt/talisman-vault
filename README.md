@@ -65,6 +65,8 @@ Press `⌘K` to search, `⌘N` to capture a card and `⌘,` for Settings. In 2.7
 
 ## Build from source
 
+The [2.11.0 release candidate](docs/releases/v2.11.0.md) adds subject filters, previews, personal opinions and single-watch Undo to **Human → Videos**. It includes the maps, Library, Learning and shared controls from 2.10.2.
+
 Start a screen in `src/modules/<feature>` and expose it through `index.ts`. Connect its route in `src/app`. The shell, shared controls and local shadcn/ui components live in `src/components`. See [Architecture](docs/Architecture.md) and [Development](docs/Development.md) for the boundaries and checks.
 
 Use Node.js 22.24.0 and pnpm 12.30.1. This checkout uses Electron 45, React 19, TypeScript 6, Vite 8, Tailwind CSS 4 and Radix-based shadcn/ui components. See [package.json](package.json) for exact versions.
