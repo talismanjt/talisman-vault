@@ -28,7 +28,7 @@ From [2.4.1](releases/v2.4.1.md) onward, the old automatic installation preferen
 
 ## 3. Get approval and publish
 
-**Publication gate:** Confirm the maintainer controls the designated security mailbox and approves listing it publicly. Replace the contact request in [Security](../SECURITY.md), then repeat verification for the updated commit. Keep publication on hold while this is pending.
+**Publication gate:** Verify that GitHub private vulnerability reporting is enabled and the [security policy](../SECURITY.md) links to the [private report form](https://github.com/talismanjt/talisman-vault/security/advisories/new). With repository admin access, `gh api repos/talismanjt/talisman-vault/private-vulnerability-reporting --jq .enabled` must return `true`. Stop publication if the private channel is unavailable.
 
 Obtain explicit approval for each action below. Approval to build locally does not authorize a push, tag, upload, publication or installation.
 

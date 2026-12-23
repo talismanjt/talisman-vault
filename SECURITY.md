@@ -1,8 +1,8 @@
 # Reporting a security concern
 
-**Keep the details private.** A dedicated reporting address is pending. Until it is confirmed, [ask the maintainer for a private contact](https://github.com/talismanjt/talisman-vault/issues/new?title=Private%20contact%20request&body=Please%20provide%20a%20private%20reporting%20channel.). That request is public. Use only the supplied sentence. Wait for a verified private channel before sharing anything else.
+**[Report a vulnerability privately on GitHub](https://github.com/talismanjt/talisman-vault/security/advisories/new).** Sign in to GitHub and use the repository’s **Security → Report a vulnerability** form. Keep security details out of public issues, discussions and pull requests.
 
-Once connected privately, give the app version from **Settings → About**, your macOS version, the impact and minimal steps using invented notes. Keep personal paths, vault files, backups, account names, sign-in codes, tokens and raw logs out of the report.
+Include the app version from **Settings → About**, your macOS version, the impact and minimal steps using invented notes. Keep personal paths, vault files, backups, account names, sign-in codes, tokens and raw logs out of the report.
 
 ## Protecting your vault
 

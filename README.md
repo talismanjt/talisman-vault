@@ -16,15 +16,15 @@ Talisman Vault is a local Mac companion for Obsidian. Pick a focus, read the not
 
 ![Human Today shows a morning walk on Cedar Ridge, related field notes and a reading shelf against Emerald Peaks](docs/screenshots/today.png)
 
-**Preview · [2.7.0](docs/releases/v2.7.0.md)** — Screenshots use the fictional Field Guide vault. The [public download](https://github.com/talismanjt/talisman-vault/releases/latest) is currently 2.4.0. Newer features shown here are available in the local candidate. See [what changed since 2.4.0](docs/releases/v2.7.0.md#upgrading-from-the-public-240-release).
+**Preview · [2.7.0](docs/releases/v2.7.0.md)** — Screenshots use the fictional Field Guide vault. See [what changed since 2.4.0](docs/releases/v2.7.0.md#upgrading-from-the-public-240-release).
+
+> **Upgrading from 2.4.0?** If automatic installation is enabled, 2.4.0 can install the next release without asking. Choose **Settings → Update → Off** in 2.4.0 to decide when to upgrade. Version 2.7.0 changes automatic installation to checks only and keeps Off unchanged. [Upgrade guide](docs/Help.md#install-and-update)
 
 ## Quick start
 
 1. **Get the app.** On an Apple silicon Mac, download the macOS ZIP from GitHub Releases, unzip it and move **Talisman Vault.app** into Applications. The app bundles Electron. Builds are ad hoc signed and lack Apple notarization.
 2. **Choose a vault.** Talisman Vault expects two folders at the root: `00 Human` for your notes and `01 Machine` for project records and Planner data. Try a separate vault with one sample note before connecting your own.
 3. **Find your note.** Choose **Connect vault**, select the parent folder, then open **Human → Library**. In 2.7.0, choose **Plan a follow-up**, add a date and open **Planner → Week**.
-
-Already on **2.4.0**? If you enabled automatic installation, choose **Settings → Update → Off** before the next release to keep control of when you upgrade. The new build asks before installing. [Upgrade guide](docs/Help.md#install-and-update)
 
 ## Screenshots
 
