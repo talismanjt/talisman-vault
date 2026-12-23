@@ -15,6 +15,7 @@ import { parsePins, pinKey, starterTopics, subscribePins } from '../lib/tidbit-p
 import './human-dashboard.css'
 
 interface HumanDashboardProps {
+  onReadNote: (path: string) => void
   snapshot: VaultSnapshot
   onOpenSource: (path: string) => void
   onShowLibrary: () => void
@@ -291,12 +292,12 @@ function HumanOverview({ snapshot, goals }: { snapshot: VaultSnapshot; goals: nu
   )
 }
 
-export function HumanDashboard({ snapshot, onOpenSource, onShowLibrary, onShowGraph, onShowPlanner, onShowVideos }: HumanDashboardProps) {
-  const { topicCards, alternatives } = useMemo(() => organizeNotes(snapshot.humanNotes), [snapshot.humanNotes])
+export function HumanDashboard({ snapshot, onOpenSource, onShowLibrary, onShowGraph, onShowPlanner, onShowVideos, onReadNote }: HumanDashboardProps) {
+  const { topicCards, alternatives } = useMemo(() => organizeNotes(snapshot.humanNotes.filter(note => /\.md$/i.test(note.path))), [snapshot.humanNotes])
   const topicsId = useId()
   const planId = useId()
   const today = useCalendarDay()
-  const goals = snapshot.planning.Human.filter(record => record.goalDate === today)
+  const goals = snapshot.planning.Human.filter(record => record.goalDate === today || record.scheduledDay === today)
 
   return (
     <div className="human-dashboard">
@@ -310,13 +311,14 @@ export function HumanDashboard({ snapshot, onOpenSource, onShowLibrary, onShowGr
         {goals.length > 0 ? <ul className="check-list">{goals.map(record => (
           <li key={record.id}><div><strong>{record.title}</strong><p>{record.horizon ? `${record.horizon} · ` : ''}{record.status}</p></div>
             {record.due && <time dateTime={record.due}>Due {record.due}</time>}
+            {record.source && <Button onClick={() => onReadNote(record.source)}>Read source</Button>}
           </li>
         ))}</ul> : <p className="muted">No planner cards are marked as today’s goals.</p>}
       </section>
       <HumanTodayMedia key={snapshot.vaultId} snapshot={snapshot} onOpenSource={onOpenSource} onShowVideos={onShowVideos} />
       <div className="human-overview">
         <ReviewQueue key={snapshot.vaultId} snapshot={snapshot} onOpenSource={onOpenSource} />
-        <ReadingShelf books={snapshot.books} onOpenSource={onOpenSource} footer={<>
+        <ReadingShelf books={snapshot.books} onOpenSource={onOpenSource} onReadNote={onReadNote} footer={<>
           <Button variant="outline" onClick={onShowLibrary}><FolderOpen aria-hidden="true" /> Browse library</Button>
           <Button variant="outline" onClick={onShowGraph}><Network aria-hidden="true" /> Open graph</Button>
         </>} />

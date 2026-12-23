@@ -207,6 +207,11 @@ kbd {
 }
 .notice svg { flex: none; }
 .notice-error { color: var(--blocked); }
+.scan-issues { color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+.scan-issues summary { color: var(--saddle); cursor: pointer; padding-block: 5px; }
+.scan-issues ul { max-height: 28vh; overflow: auto; margin-block: 8px; }
+.scan-issues li { border-top: 1px solid var(--line); padding-block: 6px; }
+.scan-issues li span { display: block; }
 .work-area { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); align-items: start; }
 .work-content { min-width: 0; container: workspace / inline-size; }
 .page-footer {

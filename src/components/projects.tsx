@@ -13,8 +13,11 @@ interface ProjectsProps {
 
 type ProjectGroup = { name: string; tasks: Record<TaskStatus, VaultTask[]>; count: number }
 
-function groupProjects(tasks: VaultTask[]): ProjectGroup[] {
+function groupProjects({ tasks, plannerProjects }: VaultSnapshot): ProjectGroup[] {
   const projects = new Map<string, ProjectGroup>()
+  for (const { name } of plannerProjects ?? []) {
+    projects.set(name, { name, tasks: { Next: [], Now: [], Blocked: [], Done: [] }, count: 0 })
+  }
   for (const task of tasks) {
     const group = projects.get(task.project) ?? {
       name: task.project,
@@ -76,7 +79,7 @@ function ProjectSection({ project, onShowBoard, onOpenSource }: {
 }
 
 export function Projects({ snapshot, onShowBoard, onOpenSource }: ProjectsProps) {
-  const projects = useMemo(() => groupProjects(snapshot.tasks), [snapshot.tasks])
+  const projects = useMemo(() => groupProjects(snapshot), [snapshot])
   const [filter, setFilter] = useState('')
   const active = projects.find(({ name }) => name === filter)
   const shown = active ? [active] : projects
@@ -103,7 +106,7 @@ export function Projects({ snapshot, onShowBoard, onOpenSource }: ProjectsProps)
         <ProjectSection key={project.name} project={project} onShowBoard={path => onShowBoard(path, active?.name)} onOpenSource={onOpenSource} />
       ))}
       {!projects.length && <div className="panel"><p className="empty-copy">No Machine project task notes were indexed in this vault.</p></div>}
-      <p className="project-overview-coverage muted">This overview uses indexed task notes. Milestones, decisions and activity aren’t included in this snapshot.</p>
+      <p className="project-overview-coverage muted">Task notes set status. The project index sets order. Projects without tasks stay visible.</p>
     </div>
   )
 }

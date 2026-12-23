@@ -1,0 +1,140 @@
+import { _electron as electron, expect, test } from '@playwright/test'
+import { createRequire } from 'node:module'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createVault, fixtureNotes, humanPath, isolatedDesktop, isolateServices } from './fixture.mjs'
+
+const require = createRequire(import.meta.url)
+
+test('one conflicted journal leaves the vault readable and the other board usable', async () => {
+  const root = await createVault()
+  const profile = await mkdtemp(join(tmpdir(), 'talisman-conflict-'))
+  const path = process.env.TALISMAN_TEST_EXECUTABLE
+  const journal = join(root, '01 Machine/Planner/.recovery/Human')
+  const pending = join(journal, 'pending.json')
+  let desktop
+  try {
+    await mkdir(journal, { recursive: true })
+    await writeFile(pending, 'unresolved')
+    await writeFile(join(profile, 'utility-settings.json'), JSON.stringify({ autoUpdate: 'off' }))
+    desktop = await electron.launch({ executablePath: path || require('electron'), ...isolatedDesktop(profile, path) })
+    const page = await desktop.firstWindow()
+    await isolateServices(desktop, root)
+    await page.getByRole('button', { name: 'Connect vault' }).press('Enter')
+    await page.getByRole('button', { name: 'Planner', exact: true }).press('Enter')
+    await expect(page.locator('.personal-planner')).toContainText('Human Planner is read-only')
+    const result = await page.evaluate(async () => {
+      const api = window.vault
+      const { vaultId } = await api.snapshot()
+      const draft = { title: 'Test', kind: 'Task', status: 'Inbox', due: '', body: '', priority: '', source: '' }
+      const rejected = await api.savePlanning('Human', vaultId, draft).then(() => false, () => true)
+      const next = await api.savePlanning('Machine', vaultId, draft)
+      return [rejected, !!next.humanNotes.length, next.planning.Machine.length, !!next.planningBlocked.Human]
+    })
+    expect(result).toEqual([true, true, 1, true])
+    expect(await readFile(pending, 'utf8')).toBe('unresolved')
+    await rm(pending)
+    expect(await page.evaluate(async () => (await window.vault.refresh()).planningBlocked)).toEqual({})
+  } finally {
+    await desktop?.close()
+    await rm(root, { recursive: true, force: true })
+    await rm(profile, { recursive: true, force: true })
+  }
+})
+
+test('schedule from Library, finish, remove, relaunch and recover the exact linked card', async () => {
+  const root = await createVault()
+  const profile = await mkdtemp(join(tmpdir(), 'talisman-follow-up-'))
+  const path = process.env.TALISMAN_TEST_EXECUTABLE
+  let desktop
+  async function launch() {
+    desktop = await electron.launch({
+      executablePath: path || require('electron'), ...isolatedDesktop(profile, path),
+    })
+    const page = await desktop.firstWindow()
+    await isolateServices(desktop, root)
+    return page
+  }
+  try {
+    const note = `${fixtureNotes[humanPath]}\n\n## Rehearsal\n\nUse the left hand.\n\n## Coda\n\nStop.`
+    await writeFile(join(root, humanPath), note)
+    await writeFile(join(profile, 'utility-settings.json'), JSON.stringify({ autoUpdate: 'off' }))
+    const page = await launch()
+    await page.getByRole('button', { name: 'Connect vault' }).press('Enter')
+    await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+    await page.keyboard.press('Meta+k')
+    await page.getByRole('searchbox', { name: 'Search tasks, notes and workflows' }).fill('Practice.md')
+    await page.keyboard.press('Enter')
+    await page.getByRole('button', { name: 'Plan a follow-up' }).press('Enter')
+    const modal = page.getByRole('dialog')
+    await expect(modal.getByRole('textbox', { name: /title/i })).toBeFocused()
+    await modal.getByRole('textbox', { name: /title/i }).fill('Run through the score')
+    await modal.getByLabel('Scheduled day').fill('2027-01-15')
+    await modal.getByLabel(/Heading or/).fill('Rehearsal')
+    await modal.getByLabel('Link this card to a project').selectOption({ label: 'Notebook' })
+    await modal.getByLabel('Due date').fill('2027-01-19')
+    await modal.getByRole('button', { name: 'Create card' }).press('Enter')
+    const status = page.getByRole('combobox', { name: 'Status for Run through the score' })
+    await expect(status).toHaveValue('Inbox')
+    // Wait for Radix to finish restoring focus before sending the next key.
+    await expect(page.getByRole('button', { name: 'New card', exact: true })).toBeFocused()
+    await page.getByText(/^Filters ·/).press('Enter')
+    const filter = page.getByRole('combobox', { name: 'Filter by project', exact: true })
+    await expect(filter).toBeVisible()
+    await filter.selectOption('unlinked')
+    await expect(status).toHaveCount(0)
+    await filter.selectOption({ label: 'Notebook' })
+    await expect(status).toHaveValue('Inbox')
+    await page.getByRole('button', { name: 'Complete Run through the score' }).press('Enter')
+    await expect(status).toHaveValue('Done')
+    const original = await page.evaluate(async () => (await window.vault.snapshot()).planning.Human[0])
+    expect(original).toMatchObject({source: humanPath, sourceFragment: 'Rehearsal', status: 'Done', scheduledDay: '2027-01-15',
+      due: '2027-01-19', linkedProject: '01 Machine/Projects/Notebook'})
+    expect(await page.evaluate(async card => {
+      const api = window.vault
+      const { vaultId } = await api.snapshot()
+      const attempts = await Promise.allSettled([
+        api.openNote(card.source, 'different-vault'),
+        api.savePlanning('Human', 'different-vault', card),
+        api.removePlanning('Human', 'different-vault', card),
+        api.savePlanning('Human', vaultId, { ...card, linkedProject: '01 Machine/Projects/Unknown' }, card),
+      ])
+      return attempts.every(attempt => attempt.status === 'rejected')
+    }, original)).toBe(true)
+    await page.getByRole('button', { name: 'Remove Run through the score' }).press('Enter')
+    await page.getByRole('button', { name: 'Remove card' }).press('Enter')
+    await expect(page.getByRole('button', { name: 'Restore Run through the score' })).toBeVisible()
+    await desktop.close()
+    desktop = undefined
+    const next = await launch()
+    await expect(next.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+    await next.getByRole('button', { name: 'Planner', exact: true }).press('Enter')
+    const restore = next.getByRole('button', { name: 'Restore Run through the score' })
+    await expect(restore).toBeVisible()
+    expect(await next.evaluate(async () => {
+      const snap = await window.vault.snapshot()
+      const [record] = await window.vault.archivedPlanning('Human', snap.vaultId)
+      const reject = (workspace, vaultId, id) => window.vault.restorePlanning(workspace, vaultId, id).then(() => false, () => true)
+      return [snap.planning.Human.length, snap.machineNotes.some(note => note.path.includes('/Archive/')),
+        await reject('Human', 'different-vault', record.archiveId),
+        await reject('Human', snap.vaultId, '../invalid'), await reject('Machine', snap.vaultId, record.archiveId)]
+    })).toEqual([0, false, true, true, true])
+    await restore.press('Enter')
+    await expect(restore).toHaveCount(0)
+    expect(await next.evaluate(async () => (await window.vault.snapshot()).planning.Human)).toEqual([original])
+    await next.locator('.planner-linked').press('Enter')
+    await expect.poll(() => desktop.evaluate(() => globalThis.openedNoteUri)).toMatch(/Practice\.md/)
+    await next.getByRole('button', { name: 'Read source · Rehearsal' }).press('Enter')
+    const preview = next.getByRole('region', { name: 'Note preview' })
+    await expect(preview).toContainText('Use the left hand.')
+    await expect(preview).not.toContainText('Stop.')
+    expect(await readFile(join(root, humanPath), 'utf8')).toEqual(note)
+    const index = '01 Machine/Projects/Notebook/Tasks.md'
+    expect(await readFile(join(root, index), 'utf8')).toBe(fixtureNotes[index])
+  } finally {
+    await desktop?.close()
+    await rm(root, { recursive: true, force: true })
+    await rm(profile, { recursive: true, force: true })
+  }
+})

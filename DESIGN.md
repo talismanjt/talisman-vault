@@ -10,6 +10,10 @@ The original vector is `src/assets/vault-keeper.svg`. It is the rail and empty-s
 
 ## Workspace
 
+Keep project context and extra filters collapsible so the Planner opens on work. Use distinct labels for the scheduled day, deadline and goal target. In Library, give the document more width than the results at desktop sizes. Provide a direct keyboard return to the selected result. Keep unsupported views selectable so the reader can switch to a supported table. Graph lists expose the same indexed notes as the map, including isolates.
+
+The desktop glass treatment and illustrated backgrounds are under separate visual review. This build retains the solid timber and parchment surfaces.
+
 The [Stitch token reference](.stitch/DESIGN.md) records the implemented colors and typography. Use explicit confirmation language, clear progress when an operation ends, and keep the watch history selection count visible even when selected rows are filtered out.
 
 - Dark-first timber (`#15130C`) with parchment light mode (`#FFF9ED`). Use olive (`#BBCF7E` dark, `#52621E` light) for selected items and primary actions; saddle tones for project context. Pair status colors with words.

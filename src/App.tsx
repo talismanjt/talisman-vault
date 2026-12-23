@@ -1,9 +1,9 @@
 import { FolderOpen, LockKeyhole, TriangleAlert } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Board, SourceList } from './components/collections'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Board } from './components/collections'
+import { LibraryBrowser } from './components/library-browser'
 import { Details } from './components/details'
 import { HumanDashboard } from './components/human-dashboard'
-import { KnowledgeGraph } from './components/knowledge-graph'
 import { HealthDashboard, MachineDashboard } from './components/machine-dashboard'
 import { PersonalPlanner } from './components/personal-planner'
 import { Projects } from './components/projects'
@@ -15,6 +15,7 @@ import { VideoLibrary } from './components/video-library'
 import { WorkflowCanvas } from './components/workflow-canvas'
 import { useVault } from './hooks/use-vault'
 import { usePreferences } from './hooks/use-preferences'
+const KnowledgeGraph = lazy(() => import('./components/knowledge-graph').then(module => ({ default: module.KnowledgeGraph })))
 import keeper from './assets/vault-keeper.svg'
 import { makeSearchIndex, pageLabels, type Page, type SearchEntry, type Selection, type View, type Workspace } from './lib/workspace'
 
@@ -28,8 +29,12 @@ export function App() {
   const [videoDay, setVideoDay] = useState<string>()
   const [videoVisit, setVideoVisit] = useState(0)
   const [openTodayPlanner, setOpenTodayPlanner] = useState(false)
+  const [capturePath, setCapturePath] = useState('')
+  const [captureFragment, setCaptureFragment] = useState('')
+  const [trail, setTrail] = useState<{ path: string; fragment: string; scroll: number }[]>([])
+  const [fragment, setFragment] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
-  const { snapshot, operation, error, load, openNote, openVideo, savePlanning, removePlanning } = useVault()
+  const { snapshot, operation, error, load, openNote, openVideo, savePlanning, removePlanning, restorePlanning } = useVault()
   const [preferences, setPreferences] = usePreferences(snapshot)
   const heading = useRef<HTMLHeadingElement>(null)
   const detailsHeading = useRef<HTMLHeadingElement>(null)
@@ -38,12 +43,14 @@ export function App() {
   const inspectorReturn = useRef<HTMLElement | null>(null)
   const searchPicked = useRef(false)
   const entries = useMemo(() => makeSearchIndex(snapshot), [snapshot])
-  const projects = useMemo(() => [...new Set(snapshot?.tasks.map((task) => task.project) ?? [])]
+  const projects = useMemo(() => [...new Set([...(snapshot?.tasks.map((task) => task.project) ?? []),
+    ...(snapshot?.plannerProjects?.map(item => item.name) ?? [])])]
     .sort((a, b) => a.localeCompare(b)), [snapshot])
   const activeProject = projects.includes(project) ? project : ''
   const activeSelection = snapshot && selection && (
     (selection.kind === 'task' && snapshot.tasks.some((task) => task.path === selection.path))
-    || (selection.kind === 'note' && snapshot.humanNotes.some((note) => note.path === selection.path))
+    || (selection.kind === 'note' && (snapshot.humanNotes.some(note => note.path === selection.path)
+      || snapshot.machineNotes?.some(note => note.path === selection.path)))
     || (selection.kind === 'workflow' && snapshot.workflows.some((workflow) => workflow.path === selection.path))
     || (selection.kind === 'brief' && snapshot.brief?.path === selection.path)
   ) ? selection : null
@@ -93,6 +100,8 @@ export function App() {
   }, [preferences.refreshOnFocus, snapshot, load])
 
   function select(next: Selection) {
+    setTrail([])
+    setFragment('')
     const trigger = document.activeElement
     inspectorReturn.current = trigger instanceof HTMLElement && trigger !== document.body ? trigger : null
     if (next.kind !== 'brief' && activeSelection?.kind === next.kind && activeSelection.path === next.path) {
@@ -104,6 +113,8 @@ export function App() {
   }
 
   function closeDetails() {
+    setTrail([])
+    setFragment('')
     setSelection(null)
     requestAnimationFrame(() => {
       const previous = inspectorReturn.current
@@ -118,12 +129,38 @@ export function App() {
     })
   }
 
+  function readNote(path: string, anchor = '', scroll = 0, follow = false) {
+    if (!snapshot || ![...snapshot.humanNotes, ...snapshot.machineNotes ?? []].some(note => note.path === path)) return
+    if (follow && activeSelection?.kind === 'note') {
+      setTrail(current => [...current.slice(-39), { path: activeSelection.path, fragment, scroll }])
+    } else setTrail([])
+    setFragment(anchor)
+    setView({ workspace: path.startsWith('00 Human/') ? 'Human' : 'Machine', page: 'library' })
+    setCapturePath('')
+    setSelection({ kind: 'note', path })
+    requestAnimationFrame(() => detailsHeading.current?.focus())
+  }
+
+  function backNote() {
+    const previous = trail.at(-1)
+    if (!previous) return
+    readNote(previous.path, previous.fragment)
+    setTrail(trail.slice(0, -1))
+    requestAnimationFrame(() => {
+      const pane = document.querySelector('.note-reading')
+      if (pane) pane.scrollTop = previous.scroll
+    })
+  }
+
   function navigate(page: Page) {
+    setTrail([])
+    setFragment('')
     if (view.page === page) {
       heading.current?.focus()
       return
     }
     setView({ ...view, page })
+    setCapturePath('')
     setOpenTodayPlanner(false)
     setSelection(null)
     setVideoId(undefined)
@@ -133,7 +170,10 @@ export function App() {
 
   function switchWorkspace(workspace: Workspace) {
     if (workspace === view.workspace) return
+    setTrail([])
+    setFragment('')
     setView({ workspace, page: 'today' })
+    setCapturePath('')
     setOpenTodayPlanner(false)
     setSelection(null)
     setVideoId(undefined)
@@ -171,14 +211,20 @@ export function App() {
     if (next && (next.scannedAt !== snapshot?.scannedAt || next.vaultId !== snapshot?.vaultId)) {
       setSelection(null)
       setProject('')
+      setTrail([])
+      setFragment('')
+      setCapturePath('')
       requestAnimationFrame(() => heading.current?.focus())
     }
   }
 
   function pickSearch(entry: SearchEntry) {
+    setTrail([])
+    setFragment('')
     searchPicked.current = true
     inspectorReturn.current = null
     setView(entry.view)
+    setCapturePath('')
     setProject('')
     setVideoDay(undefined)
     if (entry.selection.kind === 'video') {
@@ -208,7 +254,7 @@ export function App() {
       ? 'Pick up active work, check system reports and read the latest brief.'
       : 'Pick up your notes, practise what’s due, or follow a topic.',
     kanban: 'Follow project work as recorded in your Machine task notes.',
-    library: 'Browse personal notes without changing anything in your vault.',
+    library: `Browse ${view.workspace} notes and open the originals in Obsidian.`,
     operations: 'Review documented workflows and schedules. Live scheduler status is unknown.',
     youtube: 'Revisit watched videos and read their summaries without leaving the vault.',
     health: 'Inspect dated system checks and tasks that need attention.',
@@ -248,7 +294,12 @@ export function App() {
             {operation === 'chooseVault' ? 'Choosing a vault…' : operation === 'refresh' ? 'Refreshing the vault…' : 'Reading the saved vault…'}
           </p>}
           {error && <p className="notice notice-error" role="alert"><TriangleAlert size={16} aria-hidden="true" />{error}</p>}
-          {!!snapshot?.unavailable && <p className="notice notice-error" role="status">
+          {snapshot?.diagnostics?.length ? <details className="scan-issues">
+            <summary>Vault scan · {snapshot.diagnostics.length} {snapshot.diagnostics.length === 1 ? 'issue' : 'issues'} to review</summary>
+            <ul>{snapshot.diagnostics.map(({ path, reason }, index) =>
+              <li key={`${path}:${index}`}>{reason} <span className="mono">{path}</span></li>)}</ul>
+            <Button disabled={!!operation} onClick={() => void load('refresh')}>Retry scan</Button>
+          </details> : !!snapshot?.unavailable && <p className="notice notice-error" role="status">
             <TriangleAlert size={16} aria-hidden="true" />
             {snapshot.unavailable} {snapshot.unavailable === 1 ? 'entry was' : 'entries were'} skipped or unavailable. Results may be incomplete.
           </p>}
@@ -267,18 +318,20 @@ export function App() {
         )}
         {view.page !== 'settings' && snapshot && (
           <>
-            <div className={`work-area${activeSelection && view.page !== 'operations' ? ' has-inspector' : ''}`}>
+            <div className={`work-area${activeSelection && view.page !== 'operations' ? ' has-inspector' : ''}${view.page === 'library' ? ' library-area' : ''}`}>
               <div className="work-content">
                 {view.page === 'today' && (view.workspace === 'Machine'
                   ? <MachineDashboard snapshot={snapshot} onShowBoard={showBoard}
                       onShowBrief={path => select({ kind: 'brief', path })}
                       onShowHealth={() => navigate('health')} />
-                  : <HumanDashboard snapshot={snapshot} onOpenSource={path => void openNote(path)}
+                  : <HumanDashboard snapshot={snapshot} onReadNote={readNote} onOpenSource={path => void openNote(path)}
                       onShowLibrary={() => navigate('library')} onShowGraph={() => navigate('graph')}
                       onShowPlanner={() => { navigate('planner'); setOpenTodayPlanner(true) }} onShowVideos={showVideos} />)}
                 {view.page === 'kanban' && <Board tasks={snapshot.tasks} project={activeProject}
                   selectedPath={activeSelection?.path} onSelect={select} />}
-                {view.page === 'library' && <SourceList notes={snapshot.humanNotes} kind="note"
+                {view.page === 'library' && <LibraryBrowser key={`${snapshot.vaultId}:${view.workspace}`}
+                  notes={view.workspace === 'Human' ? snapshot.humanNotes : snapshot.machineNotes ?? []}
+                  workspace={view.workspace} onRefresh={() => load('refresh')} onOpenVault={() => window.vault.openVault(snapshot.vaultId)}
                   selectedPath={activeSelection?.path} onSelect={select} />}
                 {view.page === 'operations' && <WorkflowCanvas snapshot={snapshot}
                   selectedPath={activeSelection?.path} onSelect={setSelection} onOpenSource={path => void openNote(path)} />}
@@ -286,11 +339,18 @@ export function App() {
                   onOpenSource={path => void openNote(path)} onWatch={id => void openVideo(id)} />}
                 {view.page === 'health' && <HealthDashboard snapshot={snapshot} onOpenSource={path => void openNote(path)}
                   onShowBoard={showBoard} onShowOperations={() => navigate('operations')} />}
-                {view.page === 'graph' && <KnowledgeGraph snapshot={snapshot} workspace={view.workspace}
-                  onOpenSource={path => void openNote(path)} />}
+                {view.page === 'graph' && <Suspense fallback={<p role="status">Opening graph…</p>}>
+                  <KnowledgeGraph snapshot={snapshot} workspace={view.workspace} onReadNote={readNote}
+                    onOpenSource={path => void openNote(path)} />
+                </Suspense>}
                 {view.page === 'projects' && <Projects snapshot={snapshot} onShowBoard={showBoard}
                   onOpenSource={path => void openNote(path)} />}
                 {view.page === 'planner' && <PersonalPlanner key={`${view.workspace}:${snapshot.vaultId}`}
+                  snapshot={snapshot}
+                  capturePath={capturePath}
+                  captureFragment={capturePath ? captureFragment : ''}
+                  onReadNote={readNote}
+                  onRestore={archiveId => restorePlanning(view.workspace, snapshot.vaultId, archiveId)}
                   records={snapshot.planning[view.workspace]} workspace={view.workspace}
                   initialPreset={view.workspace === 'Human' && openTodayPlanner ? 'Today' : undefined}
                   sourceItems={view.workspace === 'Human' ? snapshot.planningSources : []}
@@ -299,7 +359,10 @@ export function App() {
                   onSave={(draft, previous) => savePlanning(view.workspace, draft, previous)}
                   onRemove={record => removePlanning(view.workspace, record)} onOpenSource={path => void openNote(path)} />}
               </div>
-               {view.page !== 'operations' && <Details snapshot={snapshot} selection={activeSelection} headingRef={detailsHeading}
+                {view.page !== 'operations' && <Details snapshot={snapshot} selection={activeSelection} headingRef={detailsHeading}
+                 fragment={fragment} onFollow={(path, anchor, scroll) => readNote(path, anchor, scroll, true)}
+                 onBack={trail.length && activeSelection?.kind === 'note' ? backNote : undefined}
+                 onPlan={path => { navigate('planner'); setCapturePath(path); setCaptureFragment(fragment) }}
                  onClose={closeDetails} onOpenSource={(path) => void openNote(path)} />}
             </div>
             <footer className="page-footer mono">

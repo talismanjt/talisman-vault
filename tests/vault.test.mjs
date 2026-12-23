@@ -8,7 +8,7 @@ import { createVault, fixtureNotes, humanPath, taskPath, taskTitle } from './fix
 test('vault records use their own status and heading, with index order and deterministic fallback', async t => {
   const root = await createVault()
   t.after(() => rm(root, { recursive: true, force: true }))
-  const { snapshot, notes } = await scanVault(root)
+  const { snapshot, notes, plannerProjects } = await scanVault(root)
   assert.deepEqual(snapshot.tasks.map(task => [task.title, task.status]), [
     [taskTitle, 'Now'], ['Other task', 'Now'], ['Waiting for review', 'Blocked'],
   ])
@@ -17,7 +17,16 @@ test('vault records use their own status and heading, with index order and deter
   assert.equal(snapshot.brief.reviews[0].title, 'Review one thing')
   assert.ok(snapshot.humanNotes.some(note => note.path === humanPath))
   assert.ok(notes.has(taskPath))
-  assert.ok(!notes.has('01 Machine/Projects/Notebook/Context.md'))
+  assert.ok(notes.has('01 Machine/Projects/Notebook/Context.md'))
+  assert.deepEqual(plannerProjects, snapshot.plannerProjects)
+  const notebook = plannerProjects.find(project => project.name === 'Notebook')
+  assert.deepEqual(notebook.taskPaths, snapshot.tasks.map(task => task.path))
+  assert.deepEqual(notebook.tasks, { now: [taskTitle, 'Other task'], next: [], blocked: ['Waiting for review'], done: [] })
+  assert.equal(snapshot.tasks[0].indexStatus, 'Next')
+  assert.equal(snapshot.tasks[0].indexAlias, 'Stale index alias')
+  assert.equal(snapshot.tasks[2].unlisted, true)
+  assert.ok(notebook.issues.some(issue => issue.kind === 'conflict' && issue.reason.includes('Next')))
+  assert.ok(notebook.issues.some(issue => issue.kind === 'conflict' && issue.reason.includes('alias')))
   for (const [path, content] of Object.entries(fixtureNotes)) {
     assert.equal(await readFile(join(root, path), 'utf8'), content)
   }
@@ -33,7 +42,9 @@ test('refresh detects changed notes, rejects invalid tasks and ignores symlinks'
   const scan = await scanVault(root)
   assert.equal(scan.snapshot.unavailable, 1)
   assert.ok(!scan.notes.has(link))
-  assert.ok(!scan.notes.has(waiting))
+  assert.ok(scan.notes.has(waiting))
+  assert.equal(scan.snapshot.machineNotes.find(note => note.path === waiting).title, 'Unknown status')
+  assert.ok(scan.snapshot.diagnostics.some(issue => issue.path === waiting && issue.kind === 'invalid-metadata'))
   assert.equal(scan.snapshot.tasks.length, 2)
   await assert.rejects(knownNoteUri(await realpath(root), link))
 })
@@ -100,7 +111,7 @@ test('insights combine dated watch entries and video notes without inventing mis
   assert.ok(notes.has(summaryPath))
   assert.ok(notes.has(standalone))
   assert.ok(!notes.has(badLink))
-  assert.ok(!notes.has(`${recent}/Watch Log.md`))
+  assert.ok(notes.has(`${recent}/Watch Log.md`))
   const humanVideo = snapshot.videos.find(video => video.id === '0123456789A')
   assert.deepEqual(humanVideo.topics, ['Music', 'Practice'])
   assert.equal(humanVideo.summaryPath, humanVideo.path)
@@ -165,7 +176,7 @@ test('insights expose sourced health and the brief’s structured review cards',
   assert.ok(snapshot.health.filter(check => check.path === health).every(check => check.detail.length > 0))
   assert.ok(notes.has(health))
   assert.ok(notes.has(run))
-  assert.ok(!notes.has(`${intelligence}/Health/2026-12-23.md`))
+  assert.ok(notes.has(`${intelligence}/Health/2026-12-23.md`))
   assert.deepEqual(snapshot.reviews, [{
     path: review, question: 'Review one thing', answer: 'Recall the prior result.\n\nThen verify it.', evidence: [humanPath, taskPath],
   }])

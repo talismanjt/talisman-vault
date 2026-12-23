@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import childProcess, { execFileSync } from 'node:child_process'
-import fsPromises, { chmod, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
+import { chmod, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { connectSource, latestRelease, repositoryStatus, syncRepository } from '../dist/main/electron/repository.js'
+import { connectSource, latestRelease, releaseCommit, repositoryStatus, syncRepository, verifyReleaseSource, withReleaseBuild } from '../dist/main/electron/repository.js'
 
 const official = 'https://github.com/talismanjt/talisman-vault.git'
 const officialSsh = 'git@github.com:talismanjt/talisman-vault.git'
@@ -31,7 +31,7 @@ async function fixture(t) {
   git(upstream, 'init', '-b', 'main')
   git(upstream, 'config', 'user.name', 'Test User')
   git(upstream, 'config', 'user.email', 'test@example.com')
-  await writeFile(join(upstream, 'package.json'), '{"name":"talisman-vault"}\n')
+  await writeFile(join(upstream, 'package.json'), '{"name":"talisman-vault","version":"2.1.0"}\n')
   await writeFile(join(upstream, 'README.md'), 'original\n')
   await writeFile(join(upstream, '.gitignore'), 'ignored.txt\n')
   git(upstream, 'add', '.')
@@ -52,18 +52,25 @@ async function fixture(t) {
   return { local, upstream, initial, advance }
 }
 
-function offlineFetch(t, upstream, expectedUrl = official) {
+function assertAnonymous(args, options) {
+  assert.equal(options.env.GIT_ALLOW_PROTOCOL, 'https')
+  assert.equal(options.env.GIT_CONFIG_GLOBAL, '/dev/null')
+  assert.equal(options.env.GIT_CONFIG_NOSYSTEM, '1')
+  assert.equal(options.env.GIT_TERMINAL_PROMPT, '0')
+  assert.equal(options.env.HOME, '/dev/null')
+  for (const key of ['GH_TOKEN', 'GITHUB_TOKEN', 'GIT_ASKPASS', 'SSH_AUTH_SOCK']) assert.equal(options.env[key], undefined)
+  assert.deepEqual(args.filter(arg => arg.startsWith('credential.')), ['credential.helper=', 'credential.interactive=false'])
+}
+
+function offlineFetch(t, upstream) {
   const spawn = childProcess.spawn
   const calls = []
   childProcess.spawn = (file, args, options) => {
     if (file === '/usr/bin/git' && args.includes('fetch')) {
       calls.push(args)
-      assert.equal(args.at(-2), expectedUrl)
+      assert.equal(args.at(-2), official)
       assert.equal(args.at(-1), `refs/heads/main:${tracking}`)
-      assert.equal(options.env.GIT_ALLOW_PROTOCOL, 'https:ssh')
-      assert.equal(options.env.GIT_CONFIG_GLOBAL, '/dev/null')
-      assert.equal(options.env.GH_TOKEN, undefined)
-      assert.equal(options.env.GITHUB_TOKEN, undefined)
+      assertAnonymous(args, options)
       return spawn(file, [...args.slice(0, -2), upstream, args.at(-1)], {
         ...options, env: { ...options.env, GIT_ALLOW_PROTOCOL: 'file' },
       })
@@ -107,7 +114,7 @@ test('status is local-only and reports dirty, ahead, behind and the exact HEAD',
 test('explicit sync fast-forwards a clean official SSH clone without running hooks', async t => {
   const { local, upstream, advance } = await fixture(t)
   git(local, 'remote', 'set-url', 'origin', officialSsh)
-  const calls = offlineFetch(t, upstream, officialSsh)
+  const calls = offlineFetch(t, upstream)
   const hookDir = join(local, '.git', 'custom-hooks')
   await mkdir(hookDir)
   for (const name of ['post-merge', 'reference-transaction']) {
@@ -123,32 +130,24 @@ test('explicit sync fast-forwards a clean official SSH clone without running hoo
   assert.equal(await readFile(join(local, 'README.md'), 'utf8'), 'upstream change\n')
   await assert.rejects(readFile(join(local, 'hook-ran.txt'), 'utf8'), { code: 'ENOENT' })
   assert.equal(calls[0].some(arg => arg.startsWith('credential.https://')), false)
+  assert.equal(git(local, 'remote', 'get-url', 'origin'), officialSsh)
 })
 
-test('HTTPS fetch uses the fixed GitHub CLI credential helper with an optional macOS keychain fallback', async t => {
-  const { local, upstream } = await fixture(t)
-  const calls = offlineFetch(t, upstream)
-  const originalAccess = fsPromises.access
-  let ghAvailable = true
-  fsPromises.access = async path => {
-    assert.match(path, /^\/(?:opt\/homebrew\/bin|usr\/local\/bin|usr\/bin)\/gh$/)
-    if (!ghAvailable) throw new Error('No installed GitHub CLI')
+test('public clone distinguishes denied access from network failure without exposing raw errors', async t => {
+  const { local } = await fixture(t)
+  const spawn = childProcess.spawn
+  let stderr = 'fatal: could not read Username for https://private:secret@github.com: terminal prompts disabled'
+  childProcess.spawn = (file, args, options) => {
+    assert.equal(file, '/usr/bin/git')
+    assert.ok(args.includes('clone'))
+    assertAnonymous(args, options)
+    return spawn(process.execPath, ['-e', `console.error(${JSON.stringify(stderr)}); process.exitCode = 1`], options)
   }
   syncBuiltinESMExports()
-  t.after(() => {
-    fsPromises.access = originalAccess
-    syncBuiltinESMExports()
-  })
-
-  const helpers = args => args.filter(arg => arg.startsWith('credential.https://github.com.helper='))
-  const fallback = process.platform === 'darwin' ? ['credential.https://github.com.helper=osxkeychain'] : []
-  await syncRepository(local, false)
-  assert.deepEqual(helpers(calls[0]), [
-    'credential.https://github.com.helper=!/opt/homebrew/bin/gh auth git-credential', ...fallback,
-  ])
-  ghAvailable = false
-  await syncRepository(local, false)
-  assert.deepEqual(helpers(calls[1]), fallback)
+  t.after(() => { childProcess.spawn = spawn; syncBuiltinESMExports() })
+  await assert.rejects(connectSource(join(local, 'source')), error => /denied access/.test(error.message) && !error.message.includes('secret'))
+  stderr = 'fatal: Could not resolve host: github.com'
+  await assert.rejects(connectSource(join(local, 'source')), /Check your connection/)
 })
 
 test('preserves ignored files and treats assume-unchanged paths as unsafe', async t => {
@@ -214,28 +213,104 @@ test('rejects redirected local ref storage without running fetch', async t => {
   assert.equal(calls.length, 0)
 })
 
-test('GitHub release uses the explicit repository and only accepts its release URLs', async t => {
+const version = 'v2.1.0'
+const url = `https://github.com/talismanjt/talisman-vault/releases/tag/${version}`
+const stable = { tag_name: version, html_url: url, draft: false, prerelease: false }
+
+test('release checks are anonymous, bounded and accept only stable releases on the official repository', async t => {
+  const responses = []
+  t.mock.method(globalThis, 'fetch', async (endpoint, options) => {
+    assert.equal(endpoint, 'https://api.github.com/repos/talismanjt/talisman-vault/releases/latest')
+    assert.equal(options.credentials, 'omit')
+    assert.equal(options.redirect, 'error')
+    assert.equal(options.signal instanceof AbortSignal, true)
+    assert.deepEqual(Object.keys(options.headers).sort(), ['Accept', 'User-Agent'])
+    return responses.shift()
+  })
+  responses.push(Response.json(stable))
+  assert.deepEqual(await latestRelease(), { version, url })
+  for (const change of [{ html_url: url.replace('talismanjt', 'other') }, { draft: true }, { prerelease: true },
+    { draft: undefined }, { tag_name: 'v2.1.0-beta', html_url: `${url}-beta` }, { tag_name: 'v02.1.0', html_url: url.replace('v2', 'v02') }]) {
+    responses.push(Response.json({ ...stable, ...change }))
+    await assert.rejects(latestRelease(), /valid official stable release/)
+  }
+  responses.push(new Response('not json'), new Response(' '.repeat(1024 * 1024) + JSON.stringify(stable)))
+  for (let i = 0; i < 2; i++) await assert.rejects(latestRelease(), /valid official stable release/)
+})
+
+test('public release errors distinguish network, access, rate limit and no release', async t => {
+  let response
+  t.mock.method(globalThis, 'fetch', async () => {
+    if (!response) throw new Error('secret')
+    return response
+  })
+  await assert.rejects(latestRelease(), error => /Check your connection/.test(error.message) && !error.message.includes('secret'))
+  for (const [status, pattern] of [[401, /denied access/], [403, /denied access/], [429, /limit/],
+    [404, /No public stable release/], [503, /temporarily unavailable/]]) {
+    response = new Response('secret', { status })
+    await assert.rejects(latestRelease(), error => pattern.test(error.message) && !error.message.includes('secret'))
+  }
+  response = new Response('', { status: 403, headers: { 'x-ratelimit-remaining': '0' } })
+  await assert.rejects(latestRelease(), /limit/)
+})
+
+test('installation pins the official tag even when main and the local tag have advanced', async t => {
+  const { local, upstream, initial, advance } = await fixture(t)
+  git(upstream, 'tag', '-a', version, '-m', 'annotated stable release')
+  git(upstream, 'tag', 'v2.1.1')
   const spawn = childProcess.spawn
-  const access = fsPromises.access
-  const version = 'v2.1.0'
-  let url = `https://github.com/talismanjt/talisman-vault/releases/tag/${version}`
-  fsPromises.access = async () => {}
   childProcess.spawn = (file, args, options) => {
-    assert.equal(file, '/opt/homebrew/bin/gh')
-    assert.deepEqual(args, ['release', 'view', '--repo', 'github.com/talismanjt/talisman-vault', '--json', 'tagName,url'])
-    assert.equal(options.env.GH_TOKEN, undefined)
-    assert.equal(options.env.GITHUB_TOKEN, undefined)
-    return spawn(process.execPath, ['-e', `console.log(${JSON.stringify(JSON.stringify({ tagName: version, url }))})`], options)
+    if (args.includes('fetch') && args.includes('--depth=1')) {
+      assertAnonymous(args, options)
+      assert.equal(args.at(-2), official)
+      assert.equal(args.at(-1), `refs/tags/${version}`)
+      return spawn(file, [...args.slice(0, -2), upstream, args.at(-1)], {
+        ...options, env: { ...options.env, GIT_ALLOW_PROTOCOL: 'file' },
+      })
+    }
+    if (!args.includes('ls-remote')) return spawn(file, args, options)
+    assert.equal(file, '/usr/bin/git')
+    assertAnonymous(args, options)
+    assert.equal(args.at(-3), official)
+    assert.equal(options.cwd, '/')
+    return spawn(file, [...args.slice(0, -3), upstream, ...args.slice(-2)], {
+      ...options, env: { ...options.env, GIT_ALLOW_PROTOCOL: 'file' },
+    })
   }
   syncBuiltinESMExports()
-  t.after(() => {
-    childProcess.spawn = spawn
-    fsPromises.access = access
-    syncBuiltinESMExports()
-  })
-  assert.deepEqual(await latestRelease(), { version, url })
-  url = `https://github.com/other/talisman-vault/releases/tag/${version}`
-  await assert.rejects(latestRelease(), /Could not check the official release/)
+  t.after(() => { childProcess.spawn = spawn; syncBuiltinESMExports() })
+  const status = await repositoryStatus(local)
+  assert.deepEqual(await verifyReleaseSource(status, { version, url }), { commit: initial, version: '2.1.0' })
+  const wrongVersion = { version: 'v2.1.1', url: url.replace(version, 'v2.1.1') }
+  assert.equal(await releaseCommit(wrongVersion), initial)
+  await assert.rejects(verifyReleaseSource(status, wrongVersion), /source version/)
+  await assert.rejects(verifyReleaseSource({ ...status, dirty: true }, { version, url }), /checkout/)
+  await assert.rejects(releaseCommit({ version: 'v2.1.9', url: url.replace(version, 'v2.1.9') }), /could not be verified/)
+  await assert.rejects(releaseCommit({ version: '../main', url }), /valid official stable release/)
+  await advance()
+  git(local, 'fetch', upstream, 'main')
+  git(local, 'merge', '--ff-only', 'FETCH_HEAD')
+  git(local, 'update-ref', tracking, 'HEAD')
+  git(local, 'tag', version)
+  const release = { version, url }
+  assert.equal((await verifyReleaseSource(await repositoryStatus(local), release)).commit, initial)
+  let staged
+  let installed = 0
+  await withReleaseBuild(release, initial, async root => {
+    staged = root
+    assert.notEqual(root, local)
+    assert.equal(git(root, 'rev-parse', 'HEAD'), initial)
+    assert.equal(await readFile(join(root, 'README.md'), 'utf8'), 'original\n')
+    await writeFile(join(root, 'ignored.txt'), 'build output')
+  }, async root => { assert.equal(root, staged); installed++ })
+  await assert.rejects(lstat(staged), { code: 'ENOENT' })
+  await assert.rejects(withReleaseBuild(release, initial, async root => {
+    staged = root
+    await writeFile(join(root, 'README.md'), 'changed during build')
+  }, async () => { installed++ }), /staged source/)
+  await assert.rejects(lstat(staged), { code: 'ENOENT' })
+  await assert.rejects(withReleaseBuild(release, 'a'.repeat(40), async () => assert.fail(), async () => assert.fail()), /staged source/)
+  assert.equal(installed, 1)
 })
 
 test('connecting an existing verified clone reports its status without cloning', async t => {
@@ -285,6 +360,8 @@ test('connecting clones the official source, validates it and only then keeps it
   const spawn = childProcess.spawn
   childProcess.spawn = (file, args, options) => {
     if (file === '/usr/bin/git' && args.includes('clone')) {
+      assert.equal(args.at(-2), official)
+      assertAnonymous(args, options)
       const target = args.at(-1)
       const script = `
         const { execFileSync } = require('node:child_process')

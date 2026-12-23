@@ -33,8 +33,10 @@ The app graph belongs to this repository. The Machine project graph is refreshed
 
 Use **Settings → Storage & Memory** to verify a ZIP with a disposable vault. Extract into a new folder to inspect recovery.
 
-**Settings → Profile** shows the GitHub account from the GitHub CLI session, or a blank profile when signed out. Signing in runs gh’s browser authorization; the app never reads or stores the token. **Connect source repository** clones the official public origin into the app’s user-data folder and validates it before saving.
+**Settings → Profile** shows the verified GitHub CLI identity when signed in. Device authorization opens the fixed GitHub device page externally. Keep the real CLI session intact during testing. Use the fixture handlers for cancel, retry and expiry. Public source setup and release checks work independently.
 
-**Settings → Update** fetches the official origin after confirmation, fast-forwards only a clean checkout, and offers to build and install a strictly newer source version. The build runs `pnpm install --frozen-lockfile` and `pnpm package:mac` through a login shell. Installation verifies the copied bundle's signature, identity, version and clean source revision. Previous bundles are retained. Automatic checks run when due on launch and daily while a source is connected. The scheduler never builds or installs. Desktop tests seed the legacy preference in an isolated profile, check its migration and exercise Off across a Settings remount.
+**Settings → Update** fast-forwards a clean checkout after confirmation. A second confirmation builds a newer stable tag in a fresh temporary folder using the locked dependencies and `pnpm package:mac`. The installer verifies the copied bundle and keeps the previous one. Automatic checks fetch public metadata when due at launch and daily while running. Off persists across Settings visits.
+
+After packaging a clean commit, run `ELECTRON_RUN_AS_NODE=1 node_modules/.bin/electron scripts/check-bundle.mjs 2.4.1` with a locally packaged baseline, or omit the baseline to skip rollback. This checks real ASAR rejection, cleanup, staged installation and optional rollback in a disposable folder. Live restart and failed-launch recovery require separate testing.
 
 Every update gets a version. Set it in `package.json`, add `docs/releases/v<version>.md`, and run `pnpm check:release` before packaging. The packaged app records its source commit so Update can compare builds.

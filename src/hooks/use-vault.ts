@@ -55,7 +55,7 @@ export function useVault() {
   async function openNote(path: string) {
     setError(null)
     try {
-      await window.vault.openNote(path)
+      await window.vault.openNote(path, snapshot?.vaultId ?? '')
     } catch {
       setError('Could not open the source note. Check that Obsidian and this vault are available.')
     }
@@ -71,12 +71,16 @@ export function useVault() {
   }
 
   async function savePlanning(workspace: PlanningWorkspace, input: PlanningDraft, previous?: PlanningRecord) {
-    setSnapshot(await window.vault.savePlanning(workspace, input, previous && { id: previous.id, revision: previous.revision }))
+    setSnapshot(await window.vault.savePlanning(workspace, snapshot?.vaultId ?? '', input, previous && { id: previous.id, revision: previous.revision }))
   }
 
   async function removePlanning(workspace: PlanningWorkspace, record: PlanningRecord) {
-    setSnapshot(await window.vault.removePlanning(workspace, { id: record.id, revision: record.revision }))
+    setSnapshot(await window.vault.removePlanning(workspace, snapshot?.vaultId ?? '', { id: record.id, revision: record.revision }))
   }
 
-  return { snapshot, operation, error, load, openNote, openVideo, savePlanning, removePlanning }
+  async function restorePlanning(workspace: PlanningWorkspace, vaultId: string, archiveId: string) {
+    setSnapshot(await window.vault.restorePlanning(workspace, vaultId, archiveId))
+  }
+
+  return { snapshot, operation, error, load, openNote, openVideo, savePlanning, removePlanning, restorePlanning }
 }

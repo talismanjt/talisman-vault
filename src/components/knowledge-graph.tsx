@@ -1,341 +1,463 @@
-import { ArrowDownLeft, ArrowUpRight, ExternalLink, FileText, MoveUpRight, Network, Search } from 'lucide-react'
-import { useId, useMemo, useRef, useState } from 'react'
+import { ExternalLink, Minus, Network, Plus, Search } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { VaultNote, VaultSnapshot } from '../../shared/contracts.js'
+import { buildGraph, connectionsFor, direction, sharedNeighbors, type NoteGraph } from '../../shared/graph.js'
 import type { Workspace } from '../lib/workspace'
 import { Button } from './ui/button'
 import './knowledge-graph.css'
 
 interface KnowledgeGraphProps {
+  onReadNote: (path: string) => void
   snapshot: VaultSnapshot
   workspace: Workspace
   onOpenSource: (path: string) => void
 }
 
-type Direction = 'incoming' | 'outgoing' | 'both'
-type Neighbor = { note: VaultNote; direction: Direction }
-
-const directionLabel: Record<Direction, string> = {
-  incoming: 'Links to the center note',
-  outgoing: 'Linked from the center note',
-  both: 'Links in both directions',
-}
+const directionLabel = { incoming: 'Backlink', outgoing: 'Outgoing link', both: 'Links both ways' }
 const pageSize = 8
-const workspaceRoot = { Human: '00 Human', Machine: '01 Machine' }
+const initialView = { x: 0, y: 0, zoom: 1 }
 
-function linkedTargets(body: string): string[] {
-  // This is a deliberately limited prose scanner, not a Markdown renderer.
-  // Don't interpret code, comments or escaped opening brackets as wikilinks.
-  let fence: { character: string; length: number } | undefined
-  const prose = body.split(/\r?\n/).map((line) => {
-    const unquoted = line.replace(/^(?:[ \t]*>[ \t]?)+/, '')
-    const marker = /^\s*(?:[-+*]\s+|\d+[.)]\s+)?(`{3,}|~{3,})(.*)$/.exec(unquoted)
-    if (fence) {
-      if (marker?.[1][0] === fence.character && marker[1].length >= fence.length && !marker[2].trim()) {
-        fence = undefined
-      }
-      return ''
-    }
-    if (marker) {
-      fence = { character: marker[1][0], length: marker[1].length }
-      return ''
-    }
-    return /^(?: {4}|\t)/.test(unquoted) ? '' : unquoted
-  }).join('\n')
-
-  const tokens = /<!--[\s\S]*?(?:-->|$)|%%[\s\S]*?(?:%%|$)|(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|`+[^\n]*|\\.|(?<!\[)\[\[([^\n#[\]|]+)(?:#[^\n[\]|]*)?(?:\|[^\n[\]]*)?\]\](?!\])/g
-  return [...prose.matchAll(tokens)].flatMap((match) => match[2]?.trim() ? [match[2].trim()] : [])
+function group(note: VaultNote) {
+  const parts = note.path.split('/')
+  if (parts[0] === '00 Human' && note.tags?.length) return `#${note.tags[0]}`
+  if (parts.length > 3 && parts[1] === 'Projects') return parts[2]
+  return parts.length > 2 ? parts[1] : parts[0]
 }
 
-function buildGraph(snapshot: VaultSnapshot, workspace: Workspace) {
-  const root = workspaceRoot[workspace]
-  const projects = workspace === 'Machine' ? snapshot.projectGraphs ?? [] : []
-  const graphNotes = new Map<string, VaultNote>()
-  for (const project of projects) {
-    for (const node of project.nodes) {
-      if (!graphNotes.has(node.path)) graphNotes.set(node.path, {
-        path: node.path, title: node.path.split('/').at(-1)?.replace(/\.md$/, '') ?? node.label, body: '',
-      })
+// Keep neighboring projects/topics together on concentric rings. Focus reserves the origin.
+function layout(notes: VaultNote[], center: string) {
+  const ordered = center ? notes : notes.map(note => ({ note, group: group(note) }))
+    .sort((a, b) => a.group.localeCompare(b.group)).map(item => item.note)
+  const points = new Map<string, { x: number; y: number }>()
+  const rings = Math.ceil((Math.sqrt(1 + 4 * (ordered.length - 1) / 3) - 1) / 2)
+  let i = 0
+  for (let ring = 0; ring <= rings; ring++) {
+    const count = Math.min(ring * 6 || 1, ordered.length - i)
+    for (let j = 0; j < count; j++) {
+      const angle = j * 2 * Math.PI / count - Math.PI / 2 + ring * .21
+      const radius = ring / (rings || 1)
+      points.set(ordered[i++].path, { x: radius * Math.cos(angle), y: radius * Math.sin(angle) })
     }
   }
-  const records = workspace === 'Human' ? snapshot.humanNotes : [...graphNotes.values(), ...snapshot.tasks]
-  const notes = new Map(records.filter(({ path }) => path.startsWith(`${root}/`)).map((note) => [note.path, note]))
-  const ordered = [...notes.values()].sort((a, b) =>
-    a.title.localeCompare(b.title) || a.path.localeCompare(b.path))
-  const knownPaths = new Set([...snapshot.humanNotes, ...snapshot.tasks, ...snapshot.workflows, ...graphNotes.values(),
-    ...(snapshot.brief ? [snapshot.brief, ...snapshot.brief.reviews, ...snapshot.brief.connections] : []),
-  ].map(({ path }) => path))
-  const suffixes = new Map<string, string | null>()
-  for (const path of knownPaths) {
-    const segments = path.split('/')
-    // A shorthand is usable only when it names exactly one indexed path.
-    for (let start = 1; start < segments.length; start++) {
-      const suffix = segments.slice(start).join('/')
-      suffixes.set(suffix, suffixes.has(suffix) ? null : path)
-    }
-  }
-
-  function resolve(source: string, target: string) {
-    if (/^\/|[\\:]/u.test(target) || Array.from(target).some(character => character.charCodeAt(0) < 32)) return undefined
-    const file = target.endsWith('.md') ? target : `${target}.md`
-    const segments = file.split('/')
-    if (segments.some((part) => !part)) return undefined
-    if (/^\.\.?\//.test(target)) {
-      const relative = source.split('/').slice(0, -1)
-      for (const part of segments) {
-        if (part === '.') continue
-        if (part === '..') {
-          if (relative.length <= 1) return undefined
-          relative.pop()
-        } else relative.push(part)
-      }
-      return relative.join('/')
-    }
-    if (segments.includes('.') || segments.includes('..')) return undefined
-    if (segments.length > 1 && Object.values(workspaceRoot).includes(segments[0])) return file
-    return suffixes.get(file) ?? undefined
-  }
-
-  const outgoing = new Map<string, Set<string>>()
-  const incoming = new Map<string, Set<string>>()
-  const graphLinks = new Set<string>()
-  function addLink(from: string, to: string) {
-    if (from === to || !notes.has(from) || !notes.has(to)) return
-    const links = outgoing.get(from) ?? new Set<string>()
-    links.add(to)
-    outgoing.set(from, links)
-    const backlinks = incoming.get(to) ?? new Set<string>()
-    backlinks.add(from)
-    incoming.set(to, backlinks)
-  }
-  for (const project of projects) {
-    const paths = new Map(project.nodes.map(node => [node.id, node.path]))
-    for (const edge of project.edges) {
-      const from = paths.get(edge.from)
-      const to = paths.get(edge.to)
-      if (!from || !to || from === to || edge.confidence !== 'EXTRACTED' || edge.relation !== 'references') continue
-      addLink(from, to)
-      graphLinks.add(JSON.stringify([from, to].sort()))
-      if (!project.directed) addLink(to, from)
-    }
-  }
-  for (const note of ordered) {
-    for (const target of linkedTargets(note.body)) {
-      const path = resolve(note.path, target)
-      if (path) addLink(note.path, path)
-    }
-  }
-
-  return { notes, ordered, outgoing, incoming, graphLinks, hasProjects: projects.length > 0 }
+  return points
 }
 
-function LinkDiagram({ neighbors, selectedPath }: { neighbors: Neighbor[]; selectedPath: string }) {
-  const nodes = neighbors.map(({ note }, index) => {
-    const angle = -Math.PI / 2 + index * 2 * Math.PI / neighbors.length
-    return { path: note.path, x: 160 + 122 * Math.cos(angle), y: 101 + 74 * Math.sin(angle) }
-  })
+interface MapProps {
+  graph: NoteGraph
+  notes: VaultNote[]
+  center: string
+  selected: string
+  strong: Set<string>
+  onSelect: (path: string) => void
+}
+
+function NoteMap({ graph, notes, center, selected, strong, onSelect }: MapProps) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const hits = useRef<{ path: string; x: number; y: number }[]>([])
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null)
+  const [view, setView] = useState(initialView)
+  const [labels, setLabels] = useState(true)
+  const [visible, setVisible] = useState<number | null>(null)
+  const points = useMemo(() => layout(notes, center), [notes, center])
+  const anchor = center || selected
+  const instructions = useId()
+
+  function zoom(factor: number) {
+    setView(previous => {
+      const scale = Math.min(32, Math.max(.5, previous.zoom * factor))
+      return { x: previous.x * scale / previous.zoom, y: previous.y * scale / previous.zoom, zoom: scale }
+    })
+  }
+
+  useEffect(() => {
+    const element = canvas.current!
+    const context = element.getContext('2d')!
+    let frame = 0
+    function draw() {
+      cancelAnimationFrame(frame)
+      const { clientWidth: width, clientHeight: height } = element
+      const ratio = window.devicePixelRatio
+      element.width = width * ratio
+      element.height = height * ratio
+      context.scale(ratio, ratio)
+      const style = getComputedStyle(element)
+      const colors = { primary: style.color, line: style.borderTopColor, text: style.caretColor, inset: style.backgroundColor }
+      const sx = (width / 2 - 20) * view.zoom
+      const sy = (height / 2 - 20) * view.zoom
+      const x = (value: number) => width / 2 + view.x + value * sx
+      const y = (value: number) => height / 2 + view.y + value * sy
+      const radius = Math.min(7, Math.max(1, Math.min(sx, sy) / (2 * Math.sqrt(points.size))))
+      hits.current = []
+      setVisible(null)
+
+      // Draw in batches rather than mounting one DOM element per link and note.
+      function* paint() {
+        for (const [path, point] of points) {
+          for (const to of graph.adjacent.get(path) ?? []) {
+            yield
+            const end = points.get(to)
+            if (!end || path >= to) continue
+            const neighbor = path === anchor ? to : to === anchor ? path : ''
+            context.strokeStyle = neighbor ? colors.primary : colors.line
+            context.lineWidth = strong.has(neighbor) ? 2.5 : neighbor ? 1.4 : .65
+            context.beginPath()
+            context.moveTo(x(point.x), y(point.y))
+            context.lineTo(x(end.x), y(end.y))
+            context.stroke()
+          }
+        }
+        const captions: { path: string; x: number; y: number }[] = []
+        for (const [path, point] of points) {
+          yield
+          const px = x(point.x)
+          const py = y(point.y)
+          if (px < 0 || px > width || py < 0 || py > height) continue
+          const hit = { path, x: px, y: py }
+          hits.current.push(hit)
+          const active = path === selected || path === center
+          const size = active ? 8 : radius + Math.min(radius / 2, Math.log2(graph.adjacent.get(path)?.size ?? 1))
+          context.beginPath()
+          context.arc(px, py, size, 0, 2 * Math.PI)
+          context.fillStyle = graph.adjacent.has(path) ? colors.primary : colors.inset
+          context.fill()
+          context.strokeStyle = active ? colors.text : colors.primary
+          context.lineWidth = active ? 3 : 1
+          context.stroke()
+          if (active) captions.unshift(hit)
+          else if (captions.length < 250) captions.push(hit)
+        }
+        setVisible(hits.current.length)
+        if (!labels) return
+        context.font = `600 12px ${style.fontFamily}`
+        const used: { x: number; y: number; width: number }[] = []
+        for (const hit of captions) {
+          const name = graph.notes.get(hit.path)!.title
+          const label = name.length > 24 ? `${name.slice(0, 23)}…` : name
+          const w = Math.min(width, context.measureText(label).width + 8)
+          const left = Math.max(0, Math.min(width - w, hit.x - w / 2))
+          const top = hit.y > 31 ? hit.y - 30 : hit.y + 11
+          if (used.some(box => Math.abs(top - box.y) < 20 && left < box.x + box.width && left + w > box.x)) continue
+          used.push({ x: left, y: top, width: w })
+          context.fillStyle = colors.inset
+          context.fillRect(left, top, w, 18)
+          context.fillStyle = colors.text
+          context.fillText(label, left + 4, top + 13, w - 8)
+        }
+      }
+      const painter = paint()
+      function batch() {
+        for (let i = 0; i < 4000; i++) if (painter.next().done) return
+        frame = requestAnimationFrame(batch)
+      }
+      frame = requestAnimationFrame(batch)
+    }
+    const resize = new ResizeObserver(draw)
+    resize.observe(element)
+    const theme = new MutationObserver(draw)
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    const scheme = window.matchMedia('(prefers-color-scheme: dark)')
+    scheme.addEventListener('change', draw)
+    function wheel(event: WheelEvent) {
+      if (!event.ctrlKey && !event.metaKey) return
+      event.preventDefault()
+      zoom(event.deltaY < 0 ? 1.2 : 1 / 1.2)
+    }
+    element.addEventListener('wheel', wheel, { passive: false })
+    return () => {
+      resize.disconnect()
+      theme.disconnect()
+      scheme.removeEventListener('change', draw)
+      element.removeEventListener('wheel', wheel)
+      cancelAnimationFrame(frame)
+    }
+  }, [anchor, center, graph, labels, points, selected, strong, view])
 
   return (
-    <figure className="knowledge-diagram" aria-hidden="true">
-      <svg viewBox="0 0 320 202" focusable="false">
-        <ellipse className="knowledge-diagram-orbit" cx="160" cy="101" rx="122" ry="74" />
-        {nodes.map(({ path, x, y }) => (
-          <line key={path} x1="160" y1="101" x2={x} y2={y} data-selected={path === selectedPath} />
-        ))}
-        <circle className="knowledge-diagram-center" cx="160" cy="101" r="21" />
-        <circle className="knowledge-diagram-center-ring" cx="160" cy="101" r="27" />
-        <text className="knowledge-diagram-center-label" x="160" y="101" dy=".35em">0</text>
-        {nodes.map(({ path, x, y }, index) => (
-          <g key={path} data-selected={path === selectedPath}>
-            <circle cx={x} cy={y} r="15" />
-            <text x={x} y={y} dy=".35em">{index + 1}</text>
-          </g>
-        ))}
-      </svg>
-      <figcaption><span>0</span> Center note <span>1–{neighbors.length}</span> Direct connections</figcaption>
+    <figure className="knowledge-diagram">
+      <div className="knowledge-toolbar">
+        <span>{visible === null ? 'Drawing map…' : `${visible} visible`}</span>
+        <label><input type="checkbox" checked={labels} onChange={event => setLabels(event.target.checked)} /> Labels</label>
+        <div className="knowledge-source-actions">
+          <Button size="icon" aria-label="Zoom out" disabled={view.zoom <= .5} onClick={() => zoom(.5)}><Minus /></Button>
+          <Button onClick={() => setView(initialView)}>Reset · {Math.round(view.zoom * 100)}%</Button>
+          <Button size="icon" aria-label="Zoom in" disabled={view.zoom >= 32} onClick={() => zoom(2)}><Plus /></Button>
+        </div>
+      </div>
+      <canvas ref={canvas} tabIndex={0} aria-label="Note map" aria-describedby={instructions}
+        onKeyDown={event => {
+          const delta = { ArrowLeft: [40, 0], ArrowRight: [-40, 0], ArrowUp: [0, 40], ArrowDown: [0, -40] }[event.key]
+          if (!delta) return
+          event.preventDefault()
+          setView({ ...view, x: view.x + delta[0], y: view.y + delta[1] })
+        }}
+        onPointerDown={event => {
+          if (event.button !== 0) return
+          event.currentTarget.setPointerCapture(event.pointerId)
+          drag.current = { x: event.clientX, y: event.clientY, moved: false }
+        }}
+        onPointerMove={event => {
+          const start = drag.current
+          if (!start) return
+          const dx = event.clientX - start.x
+          const dy = event.clientY - start.y
+          if (!start.moved && Math.hypot(dx, dy) < 4) return
+          drag.current = { x: event.clientX, y: event.clientY, moved: true }
+          setView(value => ({ ...value, x: value.x + dx, y: value.y + dy }))
+        }}
+        onPointerCancel={() => { drag.current = null }}
+        onPointerUp={event => {
+          const start = drag.current
+          drag.current = null
+          if (!start || start.moved) return
+          const bounds = event.currentTarget.getBoundingClientRect()
+          let nearest = 14
+          let path = ''
+          for (const hit of hits.current) {
+            const distance = Math.hypot(event.clientX - bounds.left - hit.x, event.clientY - bounds.top - hit.y)
+            if (distance < nearest) { nearest = distance; path = hit.path }
+          }
+          if (path) onSelect(path)
+        }} />
+      <figcaption id={instructions}>Drag or use arrow keys to pan. Pinch or use zoom buttons. Hollow dots have no links in this workspace.
+        Thick lines mark reciprocal or shared connections. Use the list below to select any note.</figcaption>
     </figure>
   )
 }
 
-function GraphWorkspace({ snapshot, workspace, onOpenSource }: KnowledgeGraphProps) {
+function Pages({ page, count, onChange, label }: {
+  page: number; count: number; onChange: (page: number) => void; label: string
+}) {
+  const pages = Math.ceil(count / pageSize)
+  if (pages < 2) return null
+  return (
+    <div className="knowledge-pagination">
+      <Button disabled={!page} onClick={() => onChange(page - 1)}>Previous {label}</Button>
+      <span role="status">Page {page + 1} of {pages}</span>
+      <Button disabled={page >= pages - 1} onClick={() => onChange(page + 1)}>Next {label}</Button>
+    </div>
+  )
+}
+
+function NoteRow({ note, detail, onClick, selected }: {
+  note: VaultNote; detail: string; onClick: () => void; selected?: boolean
+}) {
+  return (
+    <li>
+      <button type="button" className="note-row" aria-pressed={selected} onClick={onClick}>
+        <span className="row-label"><strong>{note.title}</strong><small>{detail}</small>
+          <small className="mono muted">{note.path}</small></span>
+      </button>
+    </li>
+  )
+}
+
+function GraphWorkspace({ snapshot, workspace, onOpenSource, onReadNote }: KnowledgeGraphProps) {
   const graph = useMemo(() => buildGraph(snapshot, workspace), [snapshot, workspace])
   const id = useId()
-  const centerHeading = useRef<HTMLHeadingElement>(null)
-  const [centerPath, setCenterPath] = useState('')
-  const [previousCenters, setPreviousCenters] = useState<string[]>([])
+  const preview = useRef<HTMLHeadingElement>(null)
+  const [centers, setCenters] = useState<string[]>([])
   const [selectedPath, setSelectedPath] = useState('')
   const [query, setQuery] = useState('')
-  const [searchPage, setSearchPage] = useState(0)
-  const [filter, setFilter] = useState<'all' | 'incoming' | 'outgoing'>('all')
-  const [neighborPage, setNeighborPage] = useState(0)
-  const center = graph.notes.get(centerPath) ?? graph.ordered.find(({ path }) =>
-    graph.incoming.has(path) || graph.outgoing.has(path)) ?? graph.ordered[0]
-  const outgoing = center ? graph.outgoing.get(center.path) : undefined
-  const incoming = center ? graph.incoming.get(center.path) : undefined
-  const adjacent = new Set([...(incoming ?? []), ...(outgoing ?? [])])
-  const neighbors: Neighbor[] = [...adjacent].map((path) => ({
-    note: graph.notes.get(path)!,
-    direction: outgoing?.has(path) ? incoming?.has(path) ? 'both' : 'outgoing' : 'incoming',
-  }))
-  neighbors.sort((a, b) => a.note.title.localeCompare(b.note.title) || a.note.path.localeCompare(b.note.path))
-  const shown = neighbors.filter(({ direction }) => filter === 'all' || direction === 'both' || direction === filter)
-  const lastPage = Math.max(0, Math.ceil(shown.length / pageSize) - 1)
-  const page = Math.min(neighborPage, lastPage)
-  const displayedNeighbors = shown.slice(page * pageSize, (page + 1) * pageSize)
-  const selectedNeighbor = shown.find(({ note }) => note.path === selectedPath)
-  const selection = selectedNeighbor?.note ?? center
-  const term = query.trim().toLocaleLowerCase()
-  const matches = term ? graph.ordered.filter(({ path, title }) =>
-    `${title} ${path}`.toLocaleLowerCase().includes(term)) : []
-  const matchLastPage = Math.max(0, Math.ceil(matches.length / pageSize) - 1)
-  const matchPage = Math.min(searchPage, matchLastPage)
-  const displayedMatches = matches.slice(matchPage * pageSize, (matchPage + 1) * pageSize)
-  const priorCenter = previousCenters.find((path) => graph.notes.has(path) && path !== center?.path)
+  const [filter, setFilter] = useState('all')
+  const [listOnly, setListOnly] = useState(false)
+  const [listPage, setListPage] = useState(0)
+  const [linkPage, setLinkPage] = useState(0)
+  const center = graph.notes.get(centers[0])
+  const term = query.trim().toLowerCase()
+  const matches = useMemo(() => {
+    if (center) return [center, ...graph.ordered.filter(note => graph.adjacent.get(center.path)?.has(note.path) &&
+      (filter === 'all' || (filter === 'incoming' ? graph.incoming : graph.outgoing).get(center.path)?.has(note.path)))]
+    return graph.ordered.filter(note => {
+      if (filter === 'isolates' && graph.adjacent.has(note.path)) return false
+      if (filter === 'connected' && !graph.adjacent.has(note.path)) return false
+      if (filter === 'unresolved' && !graph.issues.has(note.path)) return false
+      return !term || [note.title, note.path, ...note.tags ?? [], ...note.aliases ?? []]
+        .some(value => value.toLowerCase().includes(term))
+    })
+  }, [graph, center, filter, term])
+  const selected = matches.find(note => note.path === selectedPath) ?? matches[0]
+  const anchor = center ?? selected
+  const connections = useMemo(() => anchor ? connectionsFor(graph, anchor.path) : [], [graph, anchor])
+  const strong = useMemo(() => new Set(connections.filter(link => link.shared || link.direction === 'both')
+    .map(link => link.note.path)), [connections])
+  const pair = center && selected.path !== center.path ? direction(graph, center.path, selected.path) : undefined
+  const shared = center && pair ? sharedNeighbors(graph, center.path, selected.path) : []
+  const tags = center && pair ? center.tags?.filter(tag => selected.tags?.includes(tag)) ?? [] : []
+  const page = Math.min(listPage, Math.max(0, Math.ceil(matches.length / pageSize) - 1))
+  const neighborsPage = Math.min(linkPage, Math.max(0, Math.ceil(connections.length / pageSize) - 1))
+  const other = workspace === 'Machine' ? 'Human' : 'Machine'
+  const stale = workspace === 'Machine' ? snapshot.health.filter(check => check.name.endsWith(' project graph') && check.status === 'failed') : []
 
-  function changeCenter(path: string, goBack = false) {
-    if (goBack) setPreviousCenters(previousCenters.slice(previousCenters.indexOf(path) + 1))
-    else if (center && center.path !== path) setPreviousCenters([center.path, ...previousCenters].slice(0, 20))
-    setCenterPath(path)
-    setSelectedPath('')
-    setNeighborPage(0)
-    setFilter('all')
-    setQuery('')
-    setSearchPage(0)
-    requestAnimationFrame(() => centerHeading.current?.focus())
+  function select(path: string) {
+    setSelectedPath(path)
+    setLinkPage(0)
+    requestAnimationFrame(() => preview.current?.focus())
   }
 
-  const sourceKind = workspace === 'Human' ? 'Human notes' : 'Machine notes'
+  function explore(history: string[], path: string) {
+    setCenters(history.slice(0, 20))
+    setListPage(0)
+    setFilter('all')
+    setQuery('')
+    select(path)
+  }
+
   return (
     <div className="knowledge-graph">
-      <p className="knowledge-coverage muted">
-        {workspace === 'Human'
-          ? 'Shows direct wikilinks between indexed Human notes.'
-          : graph.hasProjects
-            ? 'Shows extracted references from local Graphify snapshots and direct task wikilinks. Undirected references appear in both directions.'
-            : 'Shows direct wikilinks between indexed Machine task notes. No usable project Graphify snapshot was found.'}
-        {' '}Links outside this workspace and links that can’t be uniquely matched are omitted.
-      </p>
-      {center && selection ? (
-        <>
-          <section className="panel knowledge-find" aria-labelledby={`${id}-find`}>
-            <div className="panel-header"><h2 id={`${id}-find`}><Search aria-hidden="true" size={16} /> Find a starting note</h2></div>
-            <label className="knowledge-query">
-              <span>Search {sourceKind} by title or path</span>
-              <input type="search" value={query} onChange={(event) => {
-                setQuery(event.target.value)
-                setSearchPage(0)
-              }} />
-            </label>
-            {term && (
-              <>
-                <p className="muted knowledge-results" role="status">{matches.length} {matches.length === 1 ? 'match' : 'matches'}
-                  {matchLastPage > 0 && ` · Page ${matchPage + 1} of ${matchLastPage + 1}`}
-                </p>
-                <ul className="note-list">
-                  {displayedMatches.map((note) => (
-                    <li key={note.path}>
-                      <button type="button" className="note-row" onClick={() => changeCenter(note.path)}>
-                        <FileText size={16} className="row-icon" aria-hidden="true" />
-                        <span className="row-label"><strong>{note.title}</strong><small className="mono muted">{note.path}</small></span>
-                        <MoveUpRight size={16} className="row-arrow" aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                {matchLastPage > 0 && (
-                  <div className="knowledge-pagination">
-                    <Button aria-disabled={matchPage === 0} onClick={() => setSearchPage(Math.max(0, matchPage - 1))}>Previous results</Button>
-                    <Button aria-disabled={matchPage === matchLastPage} onClick={() => setSearchPage(Math.min(matchLastPage, matchPage + 1))}>Next results</Button>
-                  </div>
-                )}
-              </>
-            )}
-          </section>
-          <div className="knowledge-columns">
-            <section className="panel knowledge-neighborhood" aria-labelledby={`${id}-center`}>
-              <header className="panel-header">
-                <h2 id={`${id}-center`} tabIndex={-1} ref={centerHeading}><Network aria-hidden="true" size={16} /> {center.title}</h2>
-                {priorCenter && <Button onClick={() => changeCenter(priorCenter, true)}>Back to previous center</Button>}
-              </header>
-              <div className="knowledge-toolbar">
-                <label className="project-filter">
-                  <span>Direction</span>
-                  <select value={filter} onChange={(event) => {
-                    const value = event.target.value
-                    setFilter(value === 'incoming' || value === 'outgoing' ? value : 'all')
-                    setNeighborPage(0)
-                    setSelectedPath('')
-                  }}>
-                    <option value="all">All directions</option>
-                    <option value="incoming">Incoming links</option>
-                    <option value="outgoing">Outgoing links</option>
-                  </select>
-                </label>
-                <p className="muted" role="status">
-                  {shown.length} direct {shown.length === 1 ? 'connection' : 'connections'}
-                  {lastPage > 0 && ` · Page ${page + 1} of ${lastPage + 1}`}
-                </p>
-              </div>
-              {displayedNeighbors.length > 0 && <LinkDiagram neighbors={displayedNeighbors} selectedPath={selection.path} />}
-              <ul className="note-list" aria-label="Center note and direct connections">
-                <li>
-                  <button type="button" className="note-row knowledge-choice" aria-pressed={selection.path === center.path}
-                    onClick={() => setSelectedPath('')}>
-                    <span className="knowledge-node-number mono" aria-hidden="true">0</span>
-                    <span className="row-label"><strong>{center.title}</strong><small className="muted">Center note</small><small className="mono muted">{center.path}</small></span>
-                  </button>
-                </li>
-                {displayedNeighbors.map(({ note, direction }, index) => (
-                  <li key={note.path}>
-                    <button type="button" className="note-row knowledge-choice" aria-pressed={selection.path === note.path}
-                      onClick={() => setSelectedPath(note.path)}>
-                      <span className="knowledge-node-number mono" aria-hidden="true">{index + 1}</span>
-                       <span className="row-label"><strong>{note.title}</strong><small className="muted">{directionLabel[direction]}
-                         {graph.graphLinks.has(JSON.stringify([center.path, note.path].sort())) && ' · Graphify reference'}</small>
-                        <small className="mono muted">{note.path}</small></span>
-                      {direction === 'incoming' ? <ArrowDownLeft size={16} className="row-arrow" aria-hidden="true" />
-                        : direction === 'outgoing' ? <ArrowUpRight size={16} className="row-arrow" aria-hidden="true" /> : null}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {shown.length === 0 && <p className="empty-copy">{neighbors.length
-                ? 'No direct connections match this direction.' : 'No direct wikilinks resolve to another indexed note from or to this note.'}</p>}
-              {lastPage > 0 && (
-                <div className="knowledge-pagination">
-                  <Button aria-disabled={page === 0} onClick={() => {
-                    if (page === 0) return
-                    setNeighborPage(page - 1)
-                    setSelectedPath('')
-                  }}>Previous connections</Button>
-                  <Button aria-disabled={page === lastPage} onClick={() => {
-                    if (page === lastPage) return
-                    setNeighborPage(page + 1)
-                    setSelectedPath('')
-                  }}>Next connections</Button>
-                </div>
-              )}
-            </section>
-            <aside className="inspector knowledge-inspector" aria-labelledby={`${id}-selected`}>
-              <div className="inspector-content">
-                <h2 id={`${id}-selected`}>{selection.title}</h2>
-                <p className="source-path mono">{selection.path}</p>
-                <div className="knowledge-source-actions">
-                  <Button variant="primary" onClick={() => onOpenSource(selection.path)}><ExternalLink /> Open in Obsidian</Button>
-                  {selectedNeighbor && (
-                    <Button onClick={() => changeCenter(selection.path)}><Network /> Explore this note’s links</Button>
-                  )}
-                </div>
-                {selectedNeighbor && <p className="knowledge-evidence muted">{directionLabel[selectedNeighbor.direction]}.</p>}
-              </div>
-            </aside>
+      <section className="panel knowledge-find" aria-labelledby={`${id}-find`}>
+        <header className="panel-header">
+          <h2 id={`${id}-find`}><Network aria-hidden="true" size={16} /> {center ? `Focus: ${center.title}` : `${workspace} map`}</h2>
+          <span role="status">{graph.notes.size} indexed · {matches.length} after filters · {graph.notes.size - graph.adjacent.size} isolates</span>
+        </header>
+        <div className="knowledge-toolbar">
+          <label className="knowledge-query">
+            <span><Search aria-hidden="true" size={14} /> Search {workspace} notes by title or path</span>
+            <input type="search" value={query} placeholder="Title, path, tag or alias" onChange={event => {
+              if (center) { setCenters([]); setFilter('all') }
+              setQuery(event.target.value)
+              setListPage(0)
+              setLinkPage(0)
+            }} />
+          </label>
+          <label className="project-filter">
+            <span>{center ? 'Direction' : 'Filter'}</span>
+            <select value={filter} onChange={event => {
+              setFilter(event.target.value)
+              setListPage(0)
+              setLinkPage(0)
+            }}>
+              {center ? <>
+                <option value="all">All directions</option>
+                <option value="incoming">Incoming links</option>
+                <option value="outgoing">Outgoing links</option>
+              </> : <>
+                <option value="all">All notes</option>
+                <option value="connected">Connected</option>
+                <option value="isolates">Isolates</option>
+                <option value="unresolved">Unresolved links</option>
+              </>}
+            </select>
+          </label>
+          <div className="knowledge-source-actions">
+            <Button aria-pressed={!center && !listOnly} onClick={() => {
+              setListOnly(false)
+              explore([], selected?.path ?? '')
+            }}>All nodes</Button>
+            <Button aria-pressed={!!center} disabled={!selected} onClick={() => {
+              setListOnly(false)
+              explore([selected.path, ...centers.filter(path => path !== selected.path)], selected.path)
+            }}>Focus here</Button>
+            <Button aria-pressed={listOnly} onClick={() => setListOnly(!listOnly)}>List only</Button>
+            {center && centers.length > 1 && <Button onClick={() => explore(centers.slice(1), centers[1])}>Back to previous center</Button>}
           </div>
-        </>
-      ) : <div className="panel"><p className="empty-copy">No {sourceKind} were found in this vault.</p></div>}
+        </div>
+        {term && <p role="status">{matches.length} {matches.length === 1 ? 'match' : 'matches'}</p>}
+        <p className="muted knowledge-coverage">
+          {graph.unresolved} unresolved targets ({graph.ambiguous} ambiguous). Cross-workspace links are separate.
+          {workspace === 'Machine' && (graph.snapshots
+            ? ` ${graph.snapshots} Graphify snapshots · freshness unverified.`
+            : ' No Graphify snapshot available. Notes are independent of Graphify.')}
+        </p>
+        {graph.mismatched.size > 0 && <p>Graphify references differ from indexed links; snapshots may be stale: {[...graph.mismatched].join(', ')}.</p>}
+        {stale.map(check => <p key={check.name}>{check.date} · {check.detail}</p>)}
+      </section>
+      {selected ? (
+        <div className="knowledge-columns">
+          <section className="panel knowledge-neighborhood" aria-label={`${workspace} notes`}>
+            {!listOnly && <NoteMap key={`${center?.path}:${filter}:${term}`} notes={matches} graph={graph}
+              center={center?.path ?? ''} selected={selected.path} strong={strong} onSelect={select} />}
+            <header className="panel-header">
+              <h2>{center ? `${matches.length - 1} direct connections and center` : 'Note list'}</h2>
+              <span className="muted">{Math.min(pageSize, matches.length - page * pageSize)} visible in list</span>
+            </header>
+            <ul className="note-list" aria-label={center ? 'Center note and direct connections' : `${workspace} graph notes`}>
+              {matches.slice(page * pageSize, (page + 1) * pageSize).map(note => {
+                const relation = center && direction(graph, center.path, note.path)
+                return <NoteRow key={note.path} note={note} selected={note.path === selected.path}
+                  detail={center ? relation ? directionLabel[relation] : 'Center note'
+                    : `${group(note)} · ${graph.adjacent.get(note.path)?.size ?? 0} connections`}
+                  onClick={() => select(note.path)} />
+              })}
+            </ul>
+            <Pages page={page} count={matches.length} onChange={setListPage} label="results" />
+          </section>
+          <aside className="inspector knowledge-inspector" aria-labelledby={`${id}-selected`}>
+            <div className="inspector-content">
+              <h2 ref={preview} tabIndex={-1} id={`${id}-selected`}>{selected.title}</h2>
+              <p className="source-path mono">{selected.path}</p>
+              <div className="knowledge-source-actions">
+                <Button variant="outline" onClick={() => onReadNote(selected.path)}>Read in Library</Button>
+                <Button variant="primary" onClick={() => onOpenSource(selected.path)}><ExternalLink /> Open in Obsidian</Button>
+                {center?.path !== selected.path && <Button onClick={() => explore([selected.path, ...centers], selected.path)}>
+                  <Network /> Explore this note’s links
+                </Button>}
+                {pair && center && <Button onClick={() => select(center.path)}>Return to center</Button>}
+              </div>
+              <div key={selected.path} className="markdown-preview" tabIndex={0} role="region" aria-label="Note preview">
+                {selected.body.trim().slice(0, 600) || 'No text to preview.'}{selected.body.length > 600 && '…'}
+              </div>
+              {center && pair ? (
+                <section className="knowledge-evidence">
+                  <h3>{directionLabel[pair]} · {shared.length} shared neighbors</h3>
+                  <p>Compared with {center.title}.</p>
+                  {!!tags.length && <p>Shared tags: {tags.join(', ')}</p>}
+                  {graph.graphify.get(center.path)?.has(selected.path) && <p>Graphify also cites this pair.</p>}
+                  <ul className="note-list" aria-label="Shared neighbors">
+                    {shared.map(note => <NoteRow key={note.path} note={note} detail="Open shared note in Obsidian"
+                      onClick={() => onOpenSource(note.path)} />)}
+                  </ul>
+                </section>
+              ) : (
+                <section className="knowledge-evidence">
+                  <h3>Connections · {connections.length}</h3>
+                  <p className="muted">{connections.length ? 'Ranked by distinct shared neighbors, then reciprocal links.'
+                    : `No direct connections in ${workspace}.`}</p>
+                  <ul className="note-list" aria-label="Ranked connections">
+                    {connections.slice(neighborsPage * pageSize, (neighborsPage + 1) * pageSize).map(link => (
+                      <NoteRow key={link.note.path} note={link.note}
+                        detail={`${directionLabel[link.direction]} · ${link.shared} shared neighbors`}
+                        onClick={() => explore([selected.path, ...centers.filter(path => path !== selected.path)], link.note.path)} />
+                    ))}
+                  </ul>
+                  <Pages page={neighborsPage} count={connections.length} onChange={setLinkPage} label="connections" />
+                </section>
+              )}
+              {graph.cross.has(selected.path) && (
+                <section className="knowledge-evidence">
+                  <h3>Across to {other}</h3>
+                  <ul className="note-list">
+                    {[...graph.cross.get(selected.path)!].map(path => <NoteRow key={path} note={graph.indexed.get(path)!}
+                      detail={`${directionLabel[direction(graph, selected.path, path)!]} · Open ${other} note in Obsidian`}
+                      onClick={() => onOpenSource(path)} />)}
+                  </ul>
+                </section>
+              )}
+              {graph.graphify.has(selected.path) && (
+                <details className="knowledge-evidence">
+                  <summary>Graphify references · {graph.graphify.get(selected.path)!.size}</summary>
+                  <ul className="note-list">
+                    {[...graph.graphify.get(selected.path)!].map(path => <NoteRow key={path} note={graph.notes.get(path)!}
+                      detail="Graphify evidence · Open in Obsidian" onClick={() => onOpenSource(path)} />)}
+                  </ul>
+                </details>
+              )}
+              {graph.issues.has(selected.path) && (
+                <section className="knowledge-evidence">
+                  <h3>Unresolved targets</h3>
+                  {graph.issues.get(selected.path)!.map(issue => <p key={issue.target}>
+                    {issue.status === 'unsafe' ? 'Unsafe target ignored' : `${issue.status}: ${issue.target}`}
+                  </p>)}
+                </section>
+              )}
+            </div>
+          </aside>
+        </div>
+      ) : <div className="panel"><p className="empty-copy">{graph.notes.size ? 'No notes match these filters.'
+        : `No ${workspace} notes are indexed.`}</p></div>}
     </div>
   )
 }
 
 export function KnowledgeGraph(props: KnowledgeGraphProps) {
-  // A workspace change resets the local graph and selection, rather than leaking state across sides.
   return <GraphWorkspace key={`${props.workspace}:${props.snapshot.vaultId}`} {...props} />
 }

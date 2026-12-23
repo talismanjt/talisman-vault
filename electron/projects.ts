@@ -1,14 +1,11 @@
-import { readFile, readdir } from 'node:fs/promises'
-import { join } from 'node:path'
-import type { PlannerProject, PlannerProjectTasks } from '../shared/contracts.js'
+import { realpath } from 'node:fs/promises'
+import { posix } from 'node:path'
+import { taskStatuses, type PlannerProject, type PlannerProjectTasks, type TaskStatus, type VaultDiagnostic, type VaultTask, type WorkflowSummary } from '../shared/contracts.js'
+import { markdownProse } from '../shared/markdown.js'
+import { buildInventory, type IndexedNote } from './inventory.js'
 
-const fileLimit = 256 * 1024
-const taskLimit = 50
 const labelLimit = 160
-
-function clipped(value: string) {
-  return value.slice(0, fileLimit)
-}
+const projectRoot = '01 Machine/Projects'
 
 /** The first real paragraph after frontmatter and headings. */
 export function projectPurpose(content: string) {
@@ -43,27 +40,129 @@ export function projectTasks(content: string): PlannerProjectTasks {
     const item = line.replace(/^[-*]\s+/, '')
     const link = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/.exec(item)
     const label = (link?.[2] ?? link?.[1] ?? item).split('/').at(-1)?.trim() ?? ''
-    if (label && tasks[current].length < taskLimit) tasks[current].push(label.slice(0, labelLimit))
+    if (label) tasks[current].push(label)
   }
   return tasks
 }
 
-/** Lists Machine projects that have a Context.md, with read-only task context. */
-export async function scanProjects(root: string): Promise<PlannerProject[]> {
-  const base = join(root, '01 Machine', 'Projects')
-  const entries = await readdir(base, { withFileTypes: true }).catch(() => [])
-  const projects: PlannerProject[] = []
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue
-    const folder = join(base, entry.name)
-    const context = await readFile(join(folder, 'Context.md'), 'utf8').catch(() => null)
-    if (context === null) continue
-    const taskFile = await readFile(join(folder, 'Tasks.md'), 'utf8').catch(() => '')
-    projects.push({
-      name: entry.name,
-      purpose: projectPurpose(clipped(context)),
-      tasks: projectTasks(clipped(taskFile)),
-    })
+const groupFor = { Now: 'now', Next: 'next', Blocked: 'blocked', Done: 'done' } as const
+type IndexEntry = { status?: TaskStatus; alias?: string }
+
+function taskOrder(base: string, body: string, candidates: Map<string, IndexedNote>, issues: VaultDiagnostic[]) {
+  const ordered = new Map<string, IndexEntry>()
+  const names = new Map<string, string | null>()
+  for (const path of candidates.keys()) {
+    const file = posix.basename(path)
+    names.set(file, names.has(file) ? null : path)
   }
-  return projects.sort((a, b) => a.name.localeCompare(b.name))
+  function resolve(target: string) {
+    const file = target.endsWith('.md') ? target : `${target}.md`
+    if (!file.includes('/')) return names.get(file)
+    const path = file.startsWith(`${base}/`) ? file : `${base}/${file.replace(/^\.\//, '')}`
+    return candidates.has(path) ? path : undefined
+  }
+  let status: TaskStatus | undefined
+  let unresolved = 0
+  let duplicates = 0
+  const path = `${base}/Tasks.md`
+  for (const raw of markdownProse(body).split(/\r?\n/)) {
+    const line = raw.trim().replace(/`[^`]*`/g, '')
+    if (/^##\s/.test(line)) {
+      const group = sections.find(([, pattern]) => pattern.test(line))?.[0]
+      status = taskStatuses.find(value => groupFor[value] === group)
+      continue
+    }
+    for (const link of line.matchAll(/(?<!\\)\[\[([^[\]|]+)(?:\|([^[\]]*))?\]\]/g)) {
+      const target = link[1].trim()
+      if (!target || target.startsWith('#')) continue
+      if (!target.includes('Tasks/') && /^(?:Context|Activity|Decisions|Tasks)(?:\.md)?(?:#.*)?$/i.test(posix.basename(target))) continue
+      const fragment = target.lastIndexOf('#')
+      const taskPath = resolve(target) ?? (fragment > 0 ? resolve(target.slice(0, fragment).trim()) : undefined)
+      if (!taskPath) {
+        if (status || target.includes('Tasks/')) unresolved++
+      } else if (ordered.has(taskPath)) {
+        duplicates++
+      } else ordered.set(taskPath, { status, alias: link[2]?.trim() })
+    }
+  }
+  if (unresolved) issues.push({ path, kind: 'unresolved', reason: `Missing, ambiguous or out-of-project task links: ${unresolved}.` })
+  if (duplicates) issues.push({ path, kind: 'conflict', reason: `Duplicate task links: ${duplicates}. Using the first position.` })
+  return ordered
+}
+
+/** Resolve once so Planner, Kanban and the project list share order and authority. */
+export async function resolveProjects(inventory: Awaited<ReturnType<typeof buildInventory>>, workflows: WorkflowSummary[]) {
+  const { documents, diagnostics } = inventory
+  const byProject = new Map<string, Map<string, IndexedNote>>()
+  for (const [path, item] of documents) {
+    const name = /^01 Machine\/Projects\/([^/]+)\/Tasks\/.+\.md$/.exec(path)?.[1]
+    if (!name) continue
+    const candidates = byProject.get(name) ?? new Map<string, IndexedNote>()
+    candidates.set(path, item)
+    byProject.set(name, candidates)
+  }
+  const plannerProjects: PlannerProject[] = []
+  const tasks: VaultTask[] = []
+  for (const entry of await inventory.entries(projectRoot)) {
+    if (!entry.isDirectory()) continue
+    const name = entry.name
+    const base = `${projectRoot}/${name}`
+    const paths: NonNullable<PlannerProject['paths']> = {}
+    for (const key of ['Context', 'Activity', 'Decisions', 'Tasks'] as const) {
+      const path = `${base}/${key}.md`
+      if (documents.has(path)) paths[key] = path
+    }
+    const candidates = byProject.get(name) ?? new Map<string, IndexedNote>()
+    const issues: VaultDiagnostic[] = []
+    if (!paths.Context) issues.push({ path: `${base}/Context.md`, kind: 'missing-context', reason: `${name} has no readable Context.md.` })
+    if (!Object.keys(paths).length && !candidates.size) {
+      diagnostics.push(...issues)
+      continue
+    }
+    const index = documents.get(`${base}/Tasks.md`)?.record.body ?? ''
+    const ordered = taskOrder(base, index, candidates, issues)
+    const grouped: PlannerProjectTasks = { now: [], next: [], blocked: [], done: [] }
+    const taskPaths: string[] = []
+    const matching = workflows.filter(item => item.project === name)
+    const workflow = matching.length === 1 ? matching[0].path : undefined
+    for (const path of new Set([...ordered.keys(), ...candidates.keys()])) {
+      const { record, properties, invalid } = candidates.get(path)!
+      const status = properties.status === 'Blocked / needs owner' ? 'Blocked' : taskStatuses.find(value => value === properties.status)
+      if (invalid || properties.kind !== 'task' || properties.project !== name || !status) {
+        if (!invalid) issues.push({ path, kind: 'invalid-metadata', reason: 'Expected kind: task, a matching project and a supported task status. Open as a note to review.' })
+        continue
+      }
+      const source = ordered.get(path)
+      if (source?.status && source.status !== status) {
+        issues.push({ path, kind: 'conflict', reason: `Tasks.md lists ${source.status}. Using ${status} from the task note.` })
+      }
+      if (source?.alias && source.alias !== record.title) {
+        issues.push({ path, kind: 'conflict', reason: 'The Tasks.md alias differs from the task heading. Using the task heading.' })
+      }
+      grouped[groupFor[status]].push(record.title)
+      taskPaths.push(path)
+      tasks.push({ ...record, project: name, status, workflow,
+        ...(source?.status ? { indexStatus: source.status } : {}),
+        ...(source?.alias ? { indexAlias: source.alias } : {}),
+        ...(!source ? { unlisted: true } : {}),
+      })
+    }
+    diagnostics.push(...issues)
+    const purpose = projectPurpose(documents.get(`${base}/Context.md`)?.record.body ?? '')
+    plannerProjects.push({ name, purpose, tasks: grouped, paths, taskPaths, issues })
+  }
+  const expected = ['Dakila', 'Harayan Boetheo']
+  const knownWorkspace = plannerProjects.some(project => project.name === 'Talisman Vault' || expected.includes(project.name))
+  for (const name of knownWorkspace ? expected : []) {
+    if (!plannerProjects.some(project => project.name === name && project.paths?.Context)) {
+      diagnostics.push({ kind: 'missing-project', path: projectRoot, reason: `${name}: authoritative project context not found.` })
+    }
+  }
+  return { plannerProjects, tasks }
+}
+
+/** Standalone compatibility entry point; the desktop app uses the current scan instead. */
+export async function scanProjects(root: string): Promise<PlannerProject[]> {
+  const inventory = await buildInventory(await realpath(root), true)
+  return (await resolveProjects(inventory, [])).plannerProjects
 }

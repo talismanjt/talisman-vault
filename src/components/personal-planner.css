@@ -1,10 +1,12 @@
 .personal-planner {
   display: grid;
   min-width: 0;
-  gap: 18px;
+  gap: 10px;
   overflow-wrap: anywhere;
 }
 
+.planner-context summary { padding-block: 5px; cursor: pointer; color: var(--primary); }
+.project-task-link { text-align: left; text-decoration: underline; text-underline-offset: 3px; padding-block: 4px; cursor: pointer; }
 .planner-projects {
   display: grid;
   gap: 10px;
@@ -324,7 +326,10 @@
 }
 
 .planner-card[data-dragging="true"] { border-style: dashed; }
-.planner-card-head .planner-delete { margin-inline-start: auto; }
+.planner-card-head .planner-complete { margin-inline-start: auto; color: var(--done); }
+.planner-heading input[type="search"] { flex: 1 1 120px; width: 120px; min-width: 0; }
+.planner-context .planner-saved-views { margin-top: 8px; }
+.planner-filters .button[aria-pressed="true"] { background: var(--selection); color: var(--primary); }
 
 .planner-drag-handle {
   display: inline-grid;

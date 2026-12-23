@@ -54,6 +54,10 @@ export function makeSearchIndex(snapshot: VaultSnapshot | null): SearchEntry[] {
   if (snapshot.brief) {
     add('Machine', 'today', 'brief', snapshot.brief, `Brief · ${snapshot.brief.date}`)
   }
+  const specialized = new Set(entries.map(entry => entry.selection.path))
+  for (const note of snapshot.machineNotes ?? []) {
+    if (!specialized.has(note.path)) add('Machine', 'library', 'note', note, 'Machine notes')
+  }
   for (const video of snapshot.videos) {
     entries.push({
       view: { workspace: 'Human', page: 'youtube' },

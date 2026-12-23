@@ -18,13 +18,15 @@ export function isolatedDesktop(profile, packagedExecutable) {
 // the system browser, gh or an install target during a renderer journey.
 export async function isolateServices(desktop, root) {
   await desktop.evaluate(({ dialog, shell, ipcMain }, fixtureRoot) => {
+    globalThis.fetch = async () => { throw new Error('Network disabled in desktop tests') }
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [fixtureRoot] })
     dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false })
     shell.openExternal = async uri => { globalThis.openedNoteUri = uri }
     shell.openPath = async () => 'Disabled in tests'
     shell.showItemInFolder = () => {}
     for (const [name, result] of Object.entries({
-      'github-account': { state: 'signed-out' }, 'github-profile': null, 'github-sign-in': { state: 'signed-out' },
+      'github-account': { state: 'signed-out' }, 'github-sign-in': { state: 'signed-out' },
+      'github-device': null, 'github-cancel': null,
       'connect-source': null, 'choose-repository': null, 'open-github-profile': null, release: null,
       update: null, notify: false,
     })) {

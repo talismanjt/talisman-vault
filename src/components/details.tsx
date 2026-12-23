@@ -1,25 +1,31 @@
 import { ExternalLink, PanelRightClose } from 'lucide-react'
-import type { Ref } from 'react'
+import { lazy, Suspense, type Ref } from 'react'
 import type { VaultSnapshot } from '../../shared/contracts.js'
 import type { Selection } from '../lib/workspace'
 import { Button } from './ui/button'
+const NoteReader = lazy(() => import('./note-reader'))
 
 interface DetailsProps {
+  fragment: string
+  onFollow: (path: string, fragment: string, scroll: number) => void
+  onBack?: () => void
   snapshot: VaultSnapshot
   selection: Selection | null
   headingRef: Ref<HTMLHeadingElement>
   onClose: () => void
   onOpenSource: (path: string) => void
+  onPlan: (path: string) => void
 }
 
-export function Details({ snapshot, selection, headingRef, onClose, onOpenSource }: DetailsProps) {
+export function Details({ snapshot, selection, headingRef, onClose, onOpenSource, onPlan, fragment, onFollow, onBack }: DetailsProps) {
   const task = selection?.kind === 'task' ? snapshot.tasks.find((task) => task.path === selection.path) : undefined
   const workflow = selection?.kind === 'workflow'
     ? snapshot.workflows.find((workflow) => workflow.path === selection.path) : undefined
   const projectWorkflow = task?.workflow
     ? snapshot.workflows.find((workflow) => workflow.path === task.workflow) : undefined
   const note = selection?.kind === 'brief' && snapshot.brief?.path === selection.path ? snapshot.brief
-    : selection?.kind === 'note' ? snapshot.humanNotes.find((note) => note.path === selection.path)
+    : selection?.kind === 'note' ? snapshot.humanNotes.find(note => note.path === selection.path)
+      ?? snapshot.machineNotes?.find(note => note.path === selection.path)
     : undefined
   const source = task ?? workflow ?? note
   if (!source) return null
@@ -28,7 +34,7 @@ export function Details({ snapshot, selection, headingRef, onClose, onOpenSource
     : workflow ? [['Project', workflow.project], ['Documented status', workflow.status ?? 'Not recorded'],
         ['Documented schedule', workflow.schedule ?? 'Not recorded'], ['Run in workflow notes', workflow.lastRun ?? 'Not recorded']]
     : []
-  const body = task?.body ?? note?.body
+  const document = note ?? task
 
   return (
     <aside className="inspector" aria-labelledby="inspector-title">
@@ -40,9 +46,14 @@ export function Details({ snapshot, selection, headingRef, onClose, onOpenSource
           </Button>
         </div>
         <p className="source-path mono">{source.path}</p>
-        <Button variant="primary" onClick={() => onOpenSource(source.path)}>
-          <ExternalLink /> Open in Obsidian
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {onBack && <Button variant="outline" onClick={onBack}>Back</Button>}
+          <Button variant="primary" onClick={() => onOpenSource(source.path)}>
+            <ExternalLink /> {source.path.startsWith('00 Human/') && source.path.endsWith('.md') ? 'Edit in Obsidian' : 'Open in Obsidian'}
+          </Button>
+          {source.path.startsWith('00 Human/') && source.path.endsWith('.md') &&
+            <Button variant="outline" onClick={() => onPlan(source.path)}>Plan a follow-up</Button>}
+        </div>
         {fields.some(([, value]) => value) && (
           <dl className="detail-fields">
             {fields.map(([label, value]) => value && <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
@@ -63,15 +74,10 @@ export function Details({ snapshot, selection, headingRef, onClose, onOpenSource
             </Button>
           </section>
         )}
-        {body !== undefined && (
-          <section className="preview-section" aria-labelledby="preview-heading">
-            <h3 id="preview-heading">Markdown preview</h3>
-            {body.trim() ? (
-              <div key={source.path} className="markdown-preview" tabIndex={0}
-                role="region" aria-labelledby="preview-heading">{body}</div>
-            ) : <p className="muted">No text to preview.</p>}
-          </section>
-        )}
+        {document && <Suspense fallback={<p role="status">Opening note…</p>}>
+          <NoteReader key={`${snapshot.vaultId}:${source.path}:${fragment}`} note={document} snapshot={snapshot}
+            fragment={fragment} onFollow={onFollow} />
+        </Suspense>}
       </div>
     </aside>
   )

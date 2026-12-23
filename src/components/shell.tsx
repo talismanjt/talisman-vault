@@ -44,7 +44,7 @@ export function Shell({
   const previousWorkspace = useRef(view.workspace)
   const { layout, surface, opacity, theme, motion } = appearance
   const pages: Page[] = view.workspace === 'Machine'
-    ? ['today', 'kanban', 'planner', 'projects', 'health', 'operations', 'graph', 'settings']
+    ? ['today', 'kanban', 'planner', 'projects', 'library', 'health', 'operations', 'graph', 'settings']
     : ['today', 'planner', 'youtube', 'library', 'graph', 'settings']
 
   useLayoutEffect(() => {

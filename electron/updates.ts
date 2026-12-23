@@ -1,9 +1,10 @@
 import { execFile, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { lstat, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises'
+import { lstat, mkdir, readdir, readFile, rename } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
+import { removeStaging } from './remove-staging.js'
 
 export const productName = 'Talisman Vault'
 const bundleName = `${productName}.app`
@@ -145,7 +146,7 @@ export async function installBundle(next: string, target: string, expected: Expe
     await verifyBundle(staging, expected, io)
     return await swapBundle(staging, target)
   } finally {
-    await rm(staging, { recursive: true, force: true }).catch(() => undefined)
+    await removeStaging(staging)
   }
 }
 
@@ -157,6 +158,6 @@ export async function cleanPreviousBundles(target: string) {
   const installed = await lstat(target).then(() => true, () => false)
   if (!installed) return
   for (const entry of await readdir(folder).catch(() => [] as string[])) {
-    if (previousBundle.test(entry)) await rm(join(folder, entry), { recursive: true, force: true }).catch(() => undefined)
+    if (previousBundle.test(entry)) await removeStaging(join(folder, entry))
   }
 }

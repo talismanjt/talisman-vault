@@ -1,61 +1,71 @@
-import { useEffect, useState } from 'react'
-import type { PlannerProjectTasks } from '../../shared/contracts'
-import { usePlannerProjects } from '../hooks/use-planner-projects'
+import { useState } from 'react'
+import type { PlanningWorkspace, VaultSnapshot } from '../../shared/contracts'
 import { Button } from './ui/button'
 
-const groups: [keyof PlannerProjectTasks, string][] = [
-  ['now', 'Now'], ['next', 'Next'], ['blocked', 'Blocked'], ['done', 'Done'],
-]
+interface ProjectPlannerSelectorProps {
+  readonly snapshot: VaultSnapshot
+  readonly workspace: PlanningWorkspace
+}
 
-/** Read-only project context above the planner board. */
-export function ProjectPlannerSelector() {
-  const { projects, error, reload } = usePlannerProjects()
-  const [selected, setSelected] = useState('')
+const groups = ['Now', 'Next', 'Blocked', 'Done'] as const
+const links = ['Context', 'Activity', 'Decisions', 'Tasks'] as const
+
+/** The selector changes reference material only. Planner cards have their own filters. */
+export function ProjectPlannerSelector({ snapshot, workspace }: ProjectPlannerSelectorProps) {
+  const projects = snapshot.plannerProjects ?? []
+  const key = `talisman-project:${snapshot.vaultId}:${workspace}`
+  const [selected, setSelected] = useState(() => {
+    try { return localStorage.getItem(key) } catch { return null }
+  })
   const [notice, setNotice] = useState('')
+  const project = projects.find(item => item.name === selected) ?? projects[0]
+  const tasks = snapshot.tasks.filter(task => task.project === project?.name)
 
-  useEffect(() => {
-    if (!projects) return
-    if (!projects.some(project => project.name === selected)) setSelected(projects[0]?.name ?? '')
-  }, [projects, selected])
-
-  const project = projects?.find(item => item.name === selected)
-  const open = (path: string) => {
+  function open(path: string) {
     setNotice('')
-    void window.vault.openNote(path).catch(() =>
-      setNotice('That note is not in the vault index yet. Refresh the vault and try again.'))
+    void window.vault.openNote(path, snapshot.vaultId).catch(() => setNotice('Could not open that note. Refresh the vault and try again.'))
   }
 
-  return (
+  return <details className="planner-context">
+    <summary>Project context · {project?.name ?? 'No projects found'} · {tasks.length} tasks</summary>
     <div className="planner-projects">
       <div className="planner-project-heading">
         <label htmlFor="planner-project">Project</label>
-        <select id="planner-project" value={selected} disabled={!projects?.length}
-          onChange={event => setSelected(event.target.value)}>
-          {projects?.length
-            ? projects.map(item => <option key={item.name} value={item.name}>{item.name}</option>)
-            : <option value="">{projects ? 'No projects found' : 'Reading projects…'}</option>}
+        <select id="planner-project" value={project?.name ?? ''} disabled={!projects.length}
+          onChange={event => {
+            setNotice('')
+            setSelected(event.target.value)
+            try { localStorage.setItem(key, event.target.value) } catch { /* Optional local preference. */ }
+          }}>
+          {projects.map(item => <option key={item.name}>{item.name}</option>)}
         </select>
-        <Button variant="ghost" onClick={reload}>Refresh</Button>
+        <span className="muted">Read-only · Your cards are unchanged</span>
       </div>
-      {error && <p role="alert" className="planner-project-error">{error}</p>}
-      {project && <>
+      {project ? <>
         <p className="planner-project-purpose">{project.purpose || 'No purpose is written in Context.md yet.'}</p>
         <div className="planner-project-links">
-          {(['Activity', 'Decisions', 'Tasks'] as const).map(name =>
-            <Button key={name} variant="outline" onClick={() => open(`01 Machine/Projects/${project.name}/${name}.md`)}>
-              {name}
-            </Button>)}
+          {links.map(name => {
+            const path = project.paths?.[name]
+            return <Button key={name} variant="outline" disabled={!path} onClick={() => path && open(path)}>
+              {name}{!path && ' unavailable'}
+            </Button>
+          })}
         </div>
         <dl className="planner-project-tasks">
-          {groups.map(([key, label]) => <div key={key} data-group={key}>
-            <dt>{label} <small>{project.tasks[key].length}</small></dt>
-            <dd>{project.tasks[key].length
-              ? <ul>{project.tasks[key].map(task => <li key={task}>{task}</li>)}</ul>
-              : 'None'}</dd>
-          </div>)}
+          {groups.map(status => {
+            const items = tasks.filter(task => task.status === status)
+            return <div key={status} data-group={status.toLowerCase()}>
+              <dt>{status} <small>{items.length}</small></dt>
+              <dd>{items.length ? <ul>{items.map(task => <li key={task.path}>
+                <button className="project-task-link" title={task.path} onClick={() => open(task.path)}>{task.title}</button>
+                {task.unlisted && <small> · Outside index</small>}
+                {task.indexStatus && task.indexStatus !== status && <small> · Index says {task.indexStatus}</small>}
+              </li>)}</ul> : 'None'}</dd>
+            </div>
+          })}
         </dl>
-      </>}
+      </> : <p>Check the Machine project folders and refresh the vault.</p>}
       {notice && <p role="status" className="planner-project-error">{notice}</p>}
     </div>
-  )
+  </details>
 }

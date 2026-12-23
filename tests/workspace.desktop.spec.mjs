@@ -21,7 +21,7 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
   let desktop
   try {
     const packagedExecutable = process.env.TALISMAN_TEST_EXECUTABLE
-    await writeFile(join(profile, 'utility-settings.json'), JSON.stringify({ autoUpdate: 'install' }))
+    await writeFile(join(profile, 'utility-settings.json'), JSON.stringify({ autoUpdate: 'install', lastUpdateCheck: Date.now() }))
     desktop = await electron.launch({
       executablePath: packagedExecutable || require('electron'),
       ...isolatedDesktop(profile, packagedExecutable),
@@ -104,9 +104,12 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     await expect(page.getByText('Source details', { exact: true })).toHaveCount(0)
     await expect(page.getByText('01 Machine/Workflows/Notebook/README.md', { exact: true })).toBeVisible()
     await expect(page.getByText('Manually verified', { exact: true })).toBeVisible()
+    await page.evaluate(async () => window.vault.openNote('01 Machine/Projects/Notebook/Context.md', (await window.vault.snapshot()).vaultId))
+    const openedContext = await desktop.evaluate(() => globalThis.openedNoteUri)
+    expect(new URL(openedContext).searchParams.get('path')).toBe(join(await realpath(root), '01 Machine/Projects/Notebook/Context.md'))
     const blocked = await page.evaluate(async () => {
       try {
-        await window.vault.openNote('01 Machine/Projects/Notebook/Context.md')
+        await window.vault.openNote('01 Machine/Projects/Notebook/Not indexed.md', (await window.vault.snapshot()).vaultId)
         return false
       } catch {
         return true
@@ -176,9 +179,12 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     await page.getByRole('button', { name: 'Today', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Today’s goals' })).toBeVisible()
     await page.getByRole('button', { name: 'Open planner' }).click()
+    await page.getByText(/^Project context · Notebook/).click()
     await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Notebook')
-    await expect(page.getByText('Stale index alias', { exact: true })).toBeVisible()
-    await expect(page.getByText('Other task', { exact: true })).toBeVisible()
+    await expect(page.locator('.planner-project-tasks')).not.toContainText('Stale index alias')
+    await expect(page.locator('[data-group=now] .project-task-link')).toHaveText([taskTitle, 'Other task'])
+    await expect(page.locator('[data-group=blocked] .project-task-link')).toHaveText(['Waiting for review'])
+    await page.getByText(/^Project context · Notebook/).click()
     await page.getByRole('button', { name: 'New card' }).click()
     await page.getByRole('textbox', { name: /title/i }).fill('Practise the left hand')
     await page.keyboard.press('Meta+,')
@@ -192,7 +198,7 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     await page.getByRole('button', { name: 'Remove Practise the left hand' }).click()
     await page.getByRole('button', { name: 'Remove card' }).click()
     await page.getByRole('button', { name: 'Restore Practise the left hand' }).press('Enter')
-    await expect(page.getByRole('button', { name: 'New card' })).toBeFocused()
+    await expect(page.getByRole('combobox', { name: 'Status for Practise the left hand' })).toBeFocused()
     await page.emulateMedia({ colorScheme: 'light' })
     await page.setViewportSize({ width: 760, height: 700 })
     const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
@@ -243,6 +249,22 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     await page.getByRole('button', { name: 'Sign in with GitHub' }).click()
     await expect(page.getByText(/Sign-in did not complete/)).toBeVisible()
     await expect(page.getByText('Checking your GitHub sign-in…')).toHaveCount(0)
+    await desktop.evaluate(({ ipcMain }) => {
+      let end
+      ipcMain.removeHandler('settings:github-sign-in')
+      ipcMain.removeHandler('settings:github-cancel')
+      ipcMain.handle('settings:github-sign-in', event => new Promise(resolve => {
+        end = resolve
+        event.sender.send('settings:source-progress', { phase: 'awaiting-browser', code: 'DEMO-TEST' })
+      }))
+      ipcMain.handle('settings:github-cancel', () => end({ state: 'signed-out', reason: 'cancelled' }))
+    })
+    await page.getByRole('button', { name: 'Retry', exact: true }).click()
+    await expect(page.getByText('DEMO-TEST')).toBeVisible()
+    await page.getByRole('button', { name: 'Open GitHub device page' }).click()
+    await page.getByRole('button', { name: 'Cancel', exact: true }).press('Enter')
+    await expect(page.getByText('Sign-in cancelled')).toBeVisible()
+    await expect(page.getByText('DEMO-TEST')).toHaveCount(0)
     await page.getByRole('tab', { name: 'Update', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Update', exact: true })).toBeVisible()
     await expect(page.getByRole('radio', { name: 'Check automatically' })).toBeChecked()
@@ -256,12 +278,14 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     expect(JSON.parse(await readFile(join(profile, 'utility-settings.json'), 'utf8')).autoUpdate).toBe('off')
     await expect(page.getByText('Source repository', { exact: true })).toBeVisible()
     await expect(page.getByText('Not connected', { exact: true })).toBeVisible()
+    for (const name of ['Check for updates', 'Connect source repository', 'Choose repository']) {
+      await expect(page.getByRole('button', { name, exact: true })).toBeEnabled()
+    }
     await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeDisabled()
     await expect(page.getByText('Connect a source repository to update.', { exact: true })).toBeVisible()
     await desktop.evaluate(({ ipcMain }) => {
       const stub = (channel, value) => { ipcMain.removeHandler(channel); ipcMain.handle(channel, async () => value) }
-      stub('settings:github-account', { state: 'signed-in', login: 'fixture-reader' })
-      stub('settings:github-profile', { login: 'fixture-reader', name: 'Fixture Owner' })
+      stub('settings:github-account', { state: 'signed-in', login: 'fixture-reader', name: 'Fixture Owner' })
       stub('settings:repository', {
         path: '/tmp/talisman-source', branch: 'main', ahead: 0, behind: 0, dirty: false, head: '0'.repeat(40),
       })

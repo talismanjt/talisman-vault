@@ -4,7 +4,7 @@
 
 **A local Mac workspace for your Obsidian vault.** See what to work on today, browse Human notes, and follow Machine tasks and workflows back to the records that explain them.
 
-[GitHub releases](https://github.com/talismanjt/talisman-vault/releases) · [v2.4.1 release notes](docs/releases/v2.4.1.md) · [Development](docs/Development.md) · [MIT license](LICENSE)
+[GitHub releases](https://github.com/talismanjt/talisman-vault/releases) · [v2.5.0 release notes](docs/releases/v2.5.0.md) · [Development](docs/Development.md) · [MIT license](LICENSE)
 
 ![Talisman Vault Today dashboard with a recommended task and the latest brief, using synthetic vault data](docs/screenshots/today.png)
 
@@ -14,11 +14,11 @@
 | --- | --- |
 | **Today & Health** | Start with an overview of Human’s daily goals, refreshable tidbits from tagged notes, today’s recorded watches and a suggested reading shelf with online book covers; switch to Machine for current project work and dated health evidence. |
 | **Kanban** | Filter **Next**, **Now**, **Blocked**, and **Done** by project. Inspect a task, see its project workflow, and open the original note in Obsidian. |
-| **Human Library** | Browse read-only personal Markdown notes and use `⌘K` to find sources. |
-| **Planner** | Create, edit, move and archive tasks, goals, projects, needs, wants and things. Link Human notes or create separate cards from source checkboxes. A project selector shows each Machine project's purpose and Now/Next/Blocked/Done groups, read-only. |
+| **Library** | Filter Human or Machine notes, follow links and backlinks, and read supported Markdown and Base tables. Use **New Library entry** to locate a note you create yourself in Obsidian. |
+| **Planner** | Plan a follow-up from a Human note, optionally name a heading or block, and set a work day separately from its deadline. Search, complete, reopen or archive a card. **Recently removed** can restore the original card after restart. Project context remains read-only. |
 | **Human → Videos** | Browse Human video notes and Machine’s dated watch records. Filter by Obsidian tags, creator, date range or summary, bookmark a video, open the source, and preview removing selected watch records. |
 | **Operations** | Explore a workflow’s trigger, definition and reported run evidence on a node canvas. |
-| **Knowledge graph** | Explore links among indexed notes in each workspace. |
+| **Knowledge graph** | Explore each workspace’s indexed notes, including isolates. Focus on a note to inspect direct links, shared neighbors and separate Graphify evidence. |
 | **Settings** | Configure appearance, notifications, backups, recovery and updates. **Profile** shows the GitHub CLI account or a blank profile when signed out. **Update** supports automatic checks. Syncing the source and installing a new build require confirmation. About shows the running build, offline help, release notes and licensing. Open with `⌘,`. |
 
 Book covers and video thumbnails load from the internet when available and always fall back to local placeholders; no images are added to the vault. Obsidian Markdown remains the source of truth. Planner changes are restricted to `01 Machine/Planner`; remove archives a copy outside the active boards. `00 Human` stays read-only. The project Kanban and scheduler integration still use recorded evidence; they do not run scripts or modify schedules.

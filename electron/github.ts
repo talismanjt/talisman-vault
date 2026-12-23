@@ -1,127 +1,141 @@
 import { spawn } from 'node:child_process'
-import type { GitHubAccount, GitHubProfile, SourceProgress } from '../shared/contracts.js'
+import type { GitHubAccount, SourceProgress } from '../shared/contracts.js'
 import { githubCli } from './repository.js'
 
-const apiTimeout = 20_000
-const signInTimeout = 10 * 60_000
-const outputLimit = 64 * 1024
-const loginShape = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/
-const codePattern = /one-time code:\s*([A-Z0-9]{4}-[A-Z0-9]{4})/i
-
-function environment(): NodeJS.ProcessEnv {
-  // No inherited tokens or prompts: gh reads its own keychain session.
-  return {
-    PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
-    HOME: process.env.HOME,
-    LC_ALL: 'C',
-    NO_COLOR: '1',
-    GH_NO_UPDATE_NOTIFIER: '1',
-  }
-}
-
-interface GhResult { code: number; output: string }
-
-function runGh(file: string, args: string[], timeout: number, input?: string, onOutput?: (output: string) => void): Promise<GhResult> {
-  return new Promise((resolvePromise, reject) => {
-    const child = spawn(file, args, {
-      env: environment(),
-      stdio: ['pipe', 'pipe', 'pipe'],
-      detached: true,
-    })
-    let output = ''
-    let settled = false
-    const append = (chunk: Buffer) => {
-      const text = chunk.toString('utf8')
-      if (output.length < outputLimit) output += text.slice(0, outputLimit - output.length)
-      onOutput?.(text)
-    }
-    const timer = setTimeout(() => fail('GitHub CLI did not finish in time.'), timeout)
-    const finish = (code: number) => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      resolvePromise({ code, output })
-    }
-    const fail = (message: string) => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      try { if (child.pid !== undefined) process.kill(-child.pid, 'SIGKILL') } catch { /* already gone */ }
-      reject(new Error(message))
-    }
-    child.stdout.on('data', append)
-    child.stderr.on('data', append)
-    child.once('error', () => fail('GitHub CLI could not start.'))
-    child.once('close', code => finish(code ?? 1))
-    child.stdin.end(input ?? '')
-  })
-}
+export const devicePage = 'https://github.com/login/device'
+const loginShape = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/
+const cancelled = { state: 'signed-out', reason: 'cancelled' } as const
+const expired = { state: 'signed-out', reason: 'expired' } as const
+const offline = { state: 'unavailable', reason: 'offline' } as const
+const unavailable = { state: 'unavailable', reason: 'error' } as const
+const missing = { state: 'unavailable', reason: 'gh-missing' } as const
+const failed = { state: 'signed-out', reason: 'failed' } as const
 
 export function parseOneTimeCode(output: string) {
-  return codePattern.exec(output)?.[1] ?? null
+  return /one-time code:\s*([A-Z0-9]{4}-[A-Z0-9]{4})(?=\s|$)/i.exec(output)?.[1]?.toUpperCase() ?? null
 }
 
 export function cleanProfileName(value: string) {
-  return value.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').trim().replace(/\s+/g, ' ').slice(0, 80)
+  return value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').trim().replace(/\s+/g, ' ').slice(0, 80)
 }
 
-/** Account state from the gh session. Only the exit code and a validated login leave this module. */
-export async function githubAccount(): Promise<GitHubAccount> {
-  const gh = await githubCli()
-  if (!gh) return { state: 'unavailable', reason: 'gh-missing' }
+function identity(output: string): GitHubAccount {
   try {
-    const status = await runGh(gh, ['auth', 'status', '--hostname', 'github.com', '--active'], apiTimeout)
-    if (status.code !== 0) return { state: 'signed-out' }
-    const user = await runGh(gh, ['api', 'user', '--jq', '.login'], apiTimeout)
-    const login = user.code === 0 ? user.output.trim() : ''
-    return { state: 'signed-in', login: loginShape.test(login) ? login : null }
-  } catch {
-    return { state: 'unavailable', reason: 'error' }
-  }
+    const value: unknown = JSON.parse(output)
+    if (value && typeof value === 'object' && 'login' in value && typeof value.login === 'string'
+      && loginShape.test(value.login)) {
+      const name = 'name' in value && typeof value.name === 'string' ? cleanProfileName(value.name) : ''
+      return { state: 'signed-in', login: value.login, name }
+    }
+  } catch { /* Never forward gh diagnostics or malformed profile data. */ }
+  return unavailable
 }
 
-/** Profile fields for the Profile tab. Returns null when no account can be read. */
-export async function githubProfile(): Promise<GitHubProfile | null> {
-  const gh = await githubCli()
-  if (!gh) return null
-  try {
-    const result = await runGh(gh, ['api', 'user', '--jq', '{login: .login, name: .name}'], apiTimeout)
-    if (result.code !== 0) return null
-    const value: unknown = JSON.parse(result.output)
-    if (!value || typeof value !== 'object' || !('login' in value) || typeof value.login !== 'string'
-      || !loginShape.test(value.login)) return null
-    const name = 'name' in value && typeof value.name === 'string' ? cleanProfileName(value.name) : ''
-    return { login: value.login, name }
-  } catch {
-    return null
-  }
+function failure(text: string): GitHubAccount | undefined {
+  if (/network is unreachable|no such host|dial tcp|connection (?:refused|reset)|timed? ?out|error connecting|offline|could not resolve/i.test(text)) return offline
+  if (/expired[_ ]token|expired|HTTP 401|bad credentials/i.test(text)) return expired
+  if (/not logged (?:in|into)|gh auth login|requires authentication|to get started with GitHub CLI/i.test(text)) return { state: 'signed-out' }
 }
 
-/**
- * Starts GitHub's browser authorization through gh and reports only the
- * one-time code and phase. The app never receives the resulting token.
- */
-export async function signIn(onProgress: (progress: SourceProgress) => void): Promise<GitHubAccount> {
-  const gh = await githubCli()
-  if (!gh) return { state: 'unavailable', reason: 'gh-missing' }
-  onProgress({ phase: 'awaiting-browser' })
-  let code: string | null = null
-  let seen = ''
-  try {
-    await runGh(gh, [
-      'auth', 'login', '--web', '--hostname', 'github.com', '--git-protocol', 'https',
-      '--clipboard', '--skip-ssh-key',
-    ], signInTimeout, '\n', (output) => {
-      seen = `${seen}${output}`.slice(-200)
-      const next = parseOneTimeCode(seen)
-      if (next && next !== code) {
-        code = next
-        onProgress({ phase: 'awaiting-browser', code: next })
-      }
+// Only the projected /user response is assembled. Login output is scanned in a
+// short rolling window per stream; no URLs, tokens or diagnostics go over IPC.
+function runGh(file: string, signal?: AbortSignal, onCode?: (code: string) => void): Promise<GitHubAccount | null> {
+  const args = onCode
+    ? ['auth', 'login', '--web', '--hostname', 'github.com', '--git-protocol', 'https', '--skip-ssh-key']
+    : ['api', '--hostname', 'github.com', 'user', '--jq', '{login: .login, name: .name}']
+  return new Promise(resolve => {
+    if (signal?.aborted) return resolve(cancelled)
+    const child = spawn(file, args, {
+      env: {
+        PATH: '/usr/bin:/bin:/usr/sbin:/sbin', HOME: process.env.HOME, LC_ALL: 'C',
+        NO_COLOR: '1', GH_NO_UPDATE_NOTIFIER: '1', GH_PROMPT_DISABLED: '1',
+        // gh owns the credential, Electron owns the browser. Do not let gh
+        // open a second (server-supplied) URL or put the code on the clipboard.
+        GH_BROWSER: '/usr/bin/true', BROWSER: '/usr/bin/true',
+      },
+      detached: true, stdio: ['ignore', 'pipe', 'pipe'],
     })
+    let done = false
+    let reported = false
+    let profile = ''
+    let reason: GitHubAccount | undefined
+    let length = 0
+    const tails = new Map<NodeJS.ReadableStream, string>()
+    const timer = setTimeout(() => finish(onCode ? expired : offline, true), onCode ? 10 * 60_000 : 20_000)
+    const abort = () => finish(cancelled, true)
+    function finish(result: GitHubAccount | null, kill = false) {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', abort)
+      if (kill && child.pid !== undefined) {
+        try { process.kill(-child.pid, 'SIGKILL') } catch { /* already exited */ }
+      }
+      profile = ''
+      tails.clear()
+      resolve(result)
+    }
+    signal?.addEventListener('abort', abort, { once: true })
+    for (const stream of [child.stdout, child.stderr]) {
+      stream.setEncoding('utf8')
+      stream.on('data', (chunk: string) => {
+        if (done) return
+        length += chunk.length
+        if (length > 64 * 1024) return finish(unavailable, true)
+        if (!onCode && stream === child.stdout) {
+          profile += chunk
+          return
+        }
+        const text = (tails.get(stream) ?? '') + chunk
+        reason = failure(text) ?? reason
+        const code = !reported && onCode && parseOneTimeCode(text)
+        tails.set(stream, code ? '' : text.slice(-160))
+        if (code) {
+          reported = true
+          try { onCode(code) } catch { finish(unavailable, true) }
+        }
+      })
+      stream.once('error', () => finish(unavailable, true))
+    }
+    child.once('error', () => finish(unavailable, true))
+    child.once('close', code => {
+      if (code !== 0) return finish(reason ?? (onCode ? failed : unavailable))
+      finish(onCode ? null : identity(profile))
+    })
+  })
+}
+
+/** One authenticated request verifies the active account and supplies both fields. */
+export async function githubAccount(signal?: AbortSignal): Promise<GitHubAccount> {
+  try {
+    const gh = await githubCli()
+    return gh ? await runGh(gh, signal) ?? unavailable : missing
   } catch {
-    // The account check below reports whether the browser flow actually completed.
+    return unavailable
   }
-  onProgress({ phase: 'verifying-sign-in' })
-  return githubAccount()
+}
+
+export async function signIn(
+  onProgress: (progress: SourceProgress) => void,
+  openExternal: (url: string) => Promise<void>,
+  signal: AbortSignal,
+): Promise<GitHubAccount> {
+  try {
+    const gh = await githubCli()
+    if (signal.aborted) return cancelled
+    if (!gh) return missing
+    onProgress({ phase: 'awaiting-browser' })
+    const error = await runGh(gh, signal, code => {
+      onProgress({ phase: 'awaiting-browser', code })
+      // The same fixed page is available manually if the OS handoff fails.
+      if (!signal.aborted) void openExternal(devicePage).catch(() => undefined)
+    })
+    if (signal.aborted) return cancelled
+    if (error) return error
+    onProgress({ phase: 'verifying-sign-in' })
+    const result = await githubAccount(signal)
+    return signal.aborted ? cancelled : result
+  } catch {
+    return unavailable
+  }
 }

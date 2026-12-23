@@ -1,5 +1,5 @@
-import { ArrowUpRight, BookOpen, CheckCircle2, Circle, CircleAlert, Clock3, FileText, Workflow } from 'lucide-react'
-import { taskStatuses, type TaskStatus, type VaultNote, type VaultTask, type WorkflowSummary } from '../../shared/contracts.js'
+import { CheckCircle2, Circle, CircleAlert, Clock3 } from 'lucide-react'
+import { taskStatuses, type TaskStatus, type VaultTask } from '../../shared/contracts.js'
 import type { Selection } from '../lib/workspace'
 
 const statusIcons = { Next: Circle, Now: Clock3, Blocked: CircleAlert, Done: CheckCircle2 }
@@ -54,42 +54,5 @@ export function Board({ tasks, project, selectedPath, onSelect }: BoardProps) {
         })}
       </div>
     </>
-  )
-}
-
-interface SourceListProps {
-  notes: (VaultNote | WorkflowSummary)[]
-  kind: 'note' | 'workflow'
-  selectedPath?: string
-  onSelect: (selection: Selection) => void
-}
-
-export function SourceList({ notes, kind, selectedPath, onSelect }: SourceListProps) {
-  const Icon = kind === 'note' ? BookOpen : Workflow
-  return (
-    <section className="panel">
-      <div className="panel-header">
-        <h2><Icon aria-hidden="true" size={16} />{kind === 'note' ? 'Vault notes' : 'Workflow index'}</h2>
-        <span className="mono muted">{notes.length} indexed</span>
-      </div>
-      {notes.length ? (
-        <ul className="note-list">
-          {notes.map((note) => (
-            <li key={note.path}>
-              <button type="button" className="note-row" aria-pressed={selectedPath === note.path}
-                onClick={() => onSelect({ kind, path: note.path })}>
-                <FileText className="row-icon" size={17} aria-hidden="true" />
-                <span className="row-label">
-                  <strong>{note.title}</strong>
-                  <small className="mono muted">{note.path}</small>
-                </span>
-                {'project' in note && <span className="project-tag">{note.project}</span>}
-                <ArrowUpRight className="row-arrow" size={15} aria-hidden="true" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="empty-copy">No {kind === 'note' ? 'Human notes' : 'Machine workflows'} were found in this vault.</p>}
-    </section>
   )
 }

@@ -30,7 +30,7 @@ export function BookCover({ book, online }: { book: BookRecord; online: boolean 
   )
 }
 
-function BookCard({ book, online, onOpenSource }: { book: BookRecord; online: boolean; onOpenSource: (path: string) => void }) {
+function BookCard({ book, online, onOpenSource, onReadNote }: Pick<ReadingShelfProps, 'onReadNote' | 'onOpenSource'> & { book: BookRecord; online: boolean }) {
   return (
     <li className="reading-book">
       <BookCover book={book} online={online} />
@@ -42,6 +42,7 @@ function BookCard({ book, online, onOpenSource }: { book: BookRecord; online: bo
           {book.genre && <span className="muted">{book.genre}</span>}
         </span>
         {book.topics.length > 0 && <span className="reading-book-topics">{book.topics.slice(0, 3).join(' · ')}</span>}
+        <Button variant="outline" aria-label={`Read ${book.title} in Library`} onClick={() => onReadNote(book.path)}>Read in Library</Button>
       </div>
       <Button variant="ghost" className="reading-open" aria-label={`Open ${book.title} in Obsidian`} onClick={() => onOpenSource(book.path)}>
         <ExternalLink /> Open
@@ -51,12 +52,13 @@ function BookCard({ book, online, onOpenSource }: { book: BookRecord; online: bo
 }
 
 interface ReadingShelfProps {
+  onReadNote: (path: string) => void
   books: BookRecord[]
   onOpenSource: (path: string) => void
   footer?: ReactNode
 }
 
-export function ReadingShelf({ books, onOpenSource, footer }: ReadingShelfProps) {
+export function ReadingShelf({ books, onOpenSource, onReadNote, footer }: ReadingShelfProps) {
   const online = useOnline()
   const headingId = useId()
   const reading = books.filter(book => book.status === 'Reading').slice(0, 3)
@@ -75,7 +77,7 @@ export function ReadingShelf({ books, onOpenSource, footer }: ReadingShelfProps)
         <div key={label} className="reading-group">
           <h3>{label}</h3>
           <ul className="reading-list">
-            {group.map(book => <BookCard key={book.path} book={book} online={online} onOpenSource={onOpenSource} />)}
+            {group.map(book => <BookCard key={book.path} book={book} online={online} onOpenSource={onOpenSource} onReadNote={onReadNote} />)}
           </ul>
         </div>
       ))}

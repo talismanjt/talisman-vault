@@ -15,10 +15,11 @@ interface SearchDialogProps {
 
 export function SearchDialog({ open, indexed, entries, onOpenChange, onPick, onRestoreFocus }: SearchDialogProps) {
   const [query, setQuery] = useState('')
+  const [limit, setLimit] = useState(30)
   const input = useRef<HTMLInputElement>(null)
   const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean)
   const results = terms.length ? entries.filter((entry) => terms.every((term) => entry.terms.includes(term))) : []
-  const shown = results.slice(0, 30)
+  const shown = results.slice(0, limit)
   const feedback = !indexed ? 'Choose a vault to search.'
     : !terms.length ? 'Search by title, path, project or status.'
     : results.length > shown.length ? `Showing ${shown.length} of ${results.length} matches. Refine to see more.`
@@ -38,6 +39,7 @@ export function SearchDialog({ open, indexed, entries, onOpenChange, onPick, onR
           onCloseAutoFocus={(event) => {
             event.preventDefault()
             setQuery('')
+            setLimit(30)
             onRestoreFocus()
           }}
         >
@@ -55,7 +57,7 @@ export function SearchDialog({ open, indexed, entries, onOpenChange, onPick, onR
             <input
               ref={input} type="search" value={query} aria-label="Search tasks, notes and workflows"
               placeholder="Search title, path or project…"
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => { setQuery(event.target.value); setLimit(30) }}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && !event.nativeEvent.isComposing && shown[0]) {
                   event.preventDefault()
@@ -75,6 +77,11 @@ export function SearchDialog({ open, indexed, entries, onOpenChange, onPick, onR
                   </button>
                 </li>
               ))}
+              {shown.length < results.length && <li><Button onClick={event => {
+                const list = event.currentTarget.closest('ul')
+                setLimit(limit + 30)
+                requestAnimationFrame(() => list?.querySelectorAll<HTMLButtonElement>('.search-result')[limit]?.focus())
+              }}>Show more results</Button></li>}
             </ul>
           )}
         </Dialog.Content>

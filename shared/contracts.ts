@@ -5,6 +5,8 @@ export interface VaultNote {
   path: string
   title: string
   body: string
+  properties?: Record<string, string | string[] | number | boolean>
+  aliases?: string[]
   tags?: string[]
 }
 
@@ -12,6 +14,16 @@ export interface VaultTask extends VaultNote {
   project: string
   status: TaskStatus
   workflow?: string
+  indexStatus?: TaskStatus
+  indexAlias?: string
+  unlisted?: boolean
+}
+
+export interface VaultDiagnostic {
+  /** Safe vault-relative source, never an OS error, raw link or absolute path. */
+  path: string
+  kind: 'invalid-metadata' | 'unavailable' | 'oversized' | 'unresolved' | 'conflict' | 'missing-context' | 'missing-project' | 'limit'
+  reason: string
 }
 
 export interface WorkflowSummary {
@@ -91,8 +103,14 @@ export interface PlanningDraft {
   title: string
   body: string
   due: string
+  /** Planned work day, independent of the deadline and personal goal. */
+  scheduledDay?: string
   priority: 'Low' | 'Medium' | 'High' | ''
   source: string
+  /** Heading or block within the linked note. Kept out of its canonical path. */
+  sourceFragment?: string
+  /** Canonical project folder, independent of the board's context selector. */
+  linkedProject?: string
   /** Human planner only. A goal can have both a horizon and a scheduled day. */
   horizon?: PlanningHorizon
   /** Local calendar day (YYYY-MM-DD), independent of the due date. */
@@ -144,9 +162,9 @@ export function isMissedPlanningGoal(card: Pick<PlanningDraft, 'goalDate' | 'sta
   return !!card.goalDate && card.goalDate < today && card.status !== 'Done'
 }
 
-export function matchesPlanningPreset(card: Pick<PlanningDraft, 'goalDate' | 'horizon'>, preset: PlanningPreset, today: string) {
+export function matchesPlanningPreset(card: Pick<PlanningDraft, 'goalDate' | 'scheduledDay' | 'horizon'>, preset: PlanningPreset, today: string) {
   if (preset === 'All cards') return true
-  return preset === 'Today' ? card.goalDate === today : card.horizon === preset
+  return preset === 'Today' ? card.goalDate === today || card.scheduledDay === today : card.horizon === preset
 }
 
 export function matchesPlanningTopics(cardTags: readonly string[], sourceTags: readonly string[], selected: readonly string[]) {
@@ -162,6 +180,9 @@ export interface VaultSnapshot {
   unavailable: number
   tasks: VaultTask[]
   humanNotes: VaultNote[]
+  machineNotes?: VaultNote[]
+  plannerProjects?: PlannerProject[]
+  diagnostics?: VaultDiagnostic[]
   workflows: WorkflowSummary[]
   brief: DailyBrief | null
   videos: VideoRecord[]
@@ -169,6 +190,7 @@ export interface VaultSnapshot {
   health: HealthCheck[]
   reviews: ReviewCard[]
   planning: Record<PlanningWorkspace, PlanningRecord[]>
+  planningBlocked?: Partial<Record<PlanningWorkspace, string>>
   planningSources: PlanningSource[]
   projectGraphs?: ProjectGraph[]
 }
@@ -185,6 +207,9 @@ export interface PlannerProject {
   name: string
   purpose: string
   tasks: PlannerProjectTasks
+  paths?: Partial<Record<'Context' | 'Activity' | 'Decisions' | 'Tasks', string>>
+  taskPaths?: string[]
+  issues?: VaultDiagnostic[]
 }
 
 export interface ProjectGraph {
@@ -196,15 +221,25 @@ export interface ProjectGraph {
   edges: { from: string; to: string; relation: string; confidence: 'EXTRACTED' | 'INFERRED' | 'AMBIGUOUS'; path: string; location?: string }[]
 }
 
+export interface ArchivedCard {
+  unavailable?: boolean
+  id: string
+  archiveId: string
+  title: string
+}
+
 export interface VaultApi {
   snapshot(): Promise<VaultSnapshot | null>
   chooseVault(): Promise<VaultSnapshot | null>
   refresh(): Promise<VaultSnapshot | null>
-  openNote(path: string): Promise<void>
+  openNote(path: string, vaultId: string): Promise<void>
+  openVault(vaultId: string): Promise<void>
   openVideo(id: string): Promise<void>
   projects(): Promise<PlannerProject[]>
-  savePlanning(workspace: PlanningWorkspace, input: PlanningDraft, previous?: Pick<PlanningRecord, 'id' | 'revision'>): Promise<VaultSnapshot>
-  removePlanning(workspace: PlanningWorkspace, record: Pick<PlanningRecord, 'id' | 'revision'>): Promise<VaultSnapshot>
+  savePlanning(workspace: PlanningWorkspace, vaultId: string, input: PlanningDraft, previous?: Pick<PlanningRecord, 'id' | 'revision'>): Promise<VaultSnapshot>
+  removePlanning(workspace: PlanningWorkspace, vaultId: string, record: Pick<PlanningRecord, 'id' | 'revision'>): Promise<VaultSnapshot>
+  archivedPlanning(workspace: PlanningWorkspace, vaultId: string): Promise<ArchivedCard[]>
+  restorePlanning(workspace: PlanningWorkspace, vaultId: string, archiveId: string): Promise<VaultSnapshot>
   utilities: UtilitiesApi
 }
 
@@ -256,6 +291,9 @@ export interface RepositoryStatus {
 export interface ReleaseInfo { version: string; url: string }
 
 export interface AppInfo {
+  pendingRestart?: string
+  lastUpdateCheck?: number
+  lastRelease?: ReleaseInfo
   version: string
   electron: string
   platform: string
@@ -278,9 +316,9 @@ export interface GitHubProfile {
 
 /** Account state from the GitHub CLI session. No token is ever included. */
 export type GitHubAccount =
-  | { state: 'signed-in'; login: string | null }
-  | { state: 'signed-out' }
-  | { state: 'unavailable'; reason: 'gh-missing' | 'error' }
+  | ({ state: 'signed-in' } & GitHubProfile)
+  | { state: 'signed-out'; reason?: 'cancelled' | 'expired' | 'failed' }
+  | { state: 'unavailable'; reason: 'gh-missing' | 'offline' | 'error' }
 
 export type SourcePhase = 'awaiting-browser' | 'verifying-sign-in' | 'cloning' | 'verifying-clone'
 
@@ -312,14 +350,15 @@ export interface UtilitiesApi {
   release(): Promise<ReleaseInfo>
   openReleases(): Promise<void>
   githubAccount(): Promise<GitHubAccount>
-  githubProfile(): Promise<GitHubProfile | null>
   signIn(): Promise<GitHubAccount>
+  cancelSignIn(): Promise<void>
+  openGitHubDevice(): Promise<void>
   connectSource(): Promise<RepositoryStatus>
   onSourceProgress(change: (progress: SourceProgress) => void): () => void
   autoUpdate(): Promise<AutoUpdatePreference>
   setAutoUpdate(value: AutoUpdatePreference): Promise<AutoUpdatePreference>
   onUpdateEvent(change: (event: UpdateEvent) => void): () => void
-  openGitHubProfile(): Promise<void>
+  openGitHubProfile(login: string): Promise<void>
   appInfo(): Promise<AppInfo>
   openAboutLink(link: AboutLink): Promise<void>
   notify(kind: 'test' | 'due' | 'health'): Promise<boolean>

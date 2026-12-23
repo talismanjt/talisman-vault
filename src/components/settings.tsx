@@ -1,14 +1,14 @@
-import { Archive, Bell, Database, FolderDown, GitBranch, Info, Monitor, RefreshCw, Settings2, UserRound } from 'lucide-react'
+import { Archive, Bell, Database, FolderDown, GitBranch, Info, Monitor, RefreshCw, UserRound } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type {
-  AppInfo, AutoUpdatePreference, BackupResult, GitHubAccount, GitHubProfile, RecoveryResult, ReleaseInfo,
+  AppInfo, AutoUpdatePreference, BackupResult, RecoveryResult, ReleaseInfo,
   RepositoryStatus, SourceProgress, StorageReport, VaultSnapshot,
 } from '../../shared/contracts.js'
 import { newerVersion } from '../../shared/version.js'
 import type { Preferences } from '../hooks/use-preferences'
 import { AboutCredits, AboutGuide, AboutIdentity, AboutNotes } from './settings-about'
-import { GitHubConnection, ProfilePanel } from './settings-profile'
+import { ProfilePanel, SourceConnection } from './settings-profile'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import './settings.css'
@@ -55,7 +55,9 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
   const [backup, setBackup] = useState<BackupResult | null>(null)
   const [recovery, setRecovery] = useState<RecoveryResult | null>(null)
   const [repo, setRepo] = useState<RepositoryStatus | null>(null)
+  const [repoUnavailable, setRepoUnavailable] = useState(false)
   const [release, setRelease] = useState<ReleaseInfo>()
+  const [lastChecked, setLastChecked] = useState<number>()
   const [releaseFailed, setReleaseFailed] = useState(false)
   const [appInfo, setAppInfo] = useState<AppInfo | null>()
   const [busy, setBusy] = useState('')
@@ -63,34 +65,41 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
   const lock = useRef(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  const [account, setAccount] = useState<GitHubAccount | null>(null)
-  const [profile, setProfile] = useState<GitHubProfile | null>(null)
-  const [autoUpdate, setAutoUpdatePreference] = useState<AutoUpdatePreference>('check')
+  const [autoUpdate, setAutoUpdatePreference] = useState<AutoUpdatePreference>()
   const [sourceProgress, setSourceProgress] = useState<SourceProgress | null>(null)
   const [updateNotice, setUpdateNotice] = useState('')
   const storage = measurement?.indexedAt === snapshot?.scannedAt ? measurement?.report : undefined
 
   useEffect(() => {
     let live = true
-    const update = <T,>(call: Promise<T>, set: (value: T) => void) => {
-      void call.then(value => { if (live) set(value) }).catch(() => undefined)
-    }
-    void api.appInfo().then(value => { if (live) setAppInfo(value) }).catch(() => { if (live) setAppInfo(null) })
-    update(api.repository(), setRepo)
-    update(api.lastBackup(), setBackup)
-    update(api.githubAccount(), setAccount)
-    update(api.githubProfile(), setProfile)
-    update(api.autoUpdate(), setAutoUpdatePreference)
+    void api.appInfo().then(value => {
+      if (!live) return
+      setAppInfo(value)
+      setRelease(current => current ?? value.lastRelease)
+      setLastChecked(current => current ?? value.lastUpdateCheck)
+    }).catch(() => { if (live) setAppInfo(null) })
+    void api.repository().then(value => { if (live) setRepo(current => current ?? value) })
+      .catch(() => { if (live) setRepoUnavailable(true) })
+    void api.lastBackup().then(value => { if (live) setBackup(value) }).catch(() => undefined)
+    void api.autoUpdate().then(value => { if (live) setAutoUpdatePreference(value) })
+      .catch(() => { if (live) setUpdateNotice('Could not read the saved update preference. Automatic checks are paused.') })
     return () => { live = false }
   }, [api])
 
   useEffect(() => {
-    const stopProgress = api.onSourceProgress(setSourceProgress)
+    const stopProgress = api.onSourceProgress(progress => {
+      if (progress.phase === 'cloning' || progress.phase === 'verifying-clone') setSourceProgress(progress)
+    })
     const stopUpdate = api.onUpdateEvent(event => {
       if (event.kind === 'checked') {
-        if (event.release) setRelease(event.release)
-        setUpdateNotice(event.behind > 0 ? `${event.behind} source commit(s) available.` : 'Source is up to date.')
+        if (event.release) {
+          setRelease(event.release)
+          setLastChecked(Date.now())
+          setReleaseFailed(false)
+          setUpdateNotice('')
+        }
       } else {
+        setReleaseFailed(true)
         setUpdateNotice(event.message)
       }
     })
@@ -124,24 +133,30 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
     }
   }
 
-  const refreshGitHub = () => {
-    void api.githubAccount().then(setAccount).catch(() => setAccount({ state: 'unavailable', reason: 'error' }))
-    void api.githubProfile().then(setProfile).catch(() => setProfile(null))
-  }
-  const signIn = () => void run('Signing in', async () => {
-    const next = await api.signIn()
-    setAccount(next)
-    setProfile(await api.githubProfile().catch(() => null))
-    return next.state === 'signed-in' ? 'Signed in to GitHub.'
-      : next.state === 'unavailable' && next.reason === 'gh-missing' ? 'GitHub CLI is not installed.'
-        : 'Sign-in did not complete. Finish the browser step and try again.'
-  })
   const connectSource = () => void run('Connecting source', async () => {
     const status = await api.connectSource()
+    if (!status) return 'Source connection cancelled.'
     setRepo(status)
-    setAccount(await api.githubAccount())
+    setRepoUnavailable(false)
     return 'Source repository connected.'
   })
+  const chooseRepository = () => void run('Choosing repository', async () => {
+    const result = await api.chooseRepository()
+    if (!result) return 'Repository selection cancelled.'
+    setRepo(result)
+    setRepoUnavailable(false)
+    return 'Source repository connected.'
+  })
+  async function refreshSource() {
+    // Sync may succeed before a cancellation, build failure or tag mismatch.
+    try {
+      setRepo(await api.repository())
+      setRepoUnavailable(false)
+    } catch {
+      setRepo(null)
+      setRepoUnavailable(true)
+    }
+  }
 
   function choices<K extends ChoiceKey>(key: K, title: string, options: readonly (readonly [Preferences[K], string])[]) {
     return <fieldset className="settings-choice"><legend>{title}</legend><div>
@@ -162,18 +177,23 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
   const releaseNewer = !!(version && release && newerVersion(release.version, version))
 
   function releasePanel(about = false) {
-    return <Panel title={about ? 'Published releases' : 'Application updates'} description="Check published releases using the Mac’s existing GitHub CLI session.">
+    return <Panel title={about ? 'Published releases' : 'Update'} description="Check public stable releases without signing in, installing GitHub CLI or connecting a repository.">
       <dl className="settings-values">
-        {!about && <div><dt>Installed version</dt><dd>{version ?? (appInfo === null ? 'Unavailable' : 'Reading…')}</dd></div>}
-        <div><dt>Latest published release</dt><dd>{release?.version ?? (releaseFailed ? 'Check unavailable' : 'Not checked')}</dd></div>
+        {!about && <div><dt>Running version</dt><dd>{version ?? (appInfo === null ? 'Unavailable' : 'Reading…')}
+          {appInfo?.sourceCommit ? ` · ${appInfo.sourceCommit.slice(0, 10)}` : ''}</dd></div>}
+        {appInfo?.pendingRestart && <div><dt>Restart required</dt><dd>Installed v{appInfo.pendingRestart} · Quit and reopen to finish.</dd></div>}
+        <div><dt>Latest published release</dt><dd>{release?.version ?? (releaseFailed ? 'Check unavailable' : 'Not checked')}{releaseFailed && release ? ' · Last known' : ''}</dd></div>
+        <div><dt>Last successful check</dt><dd>{lastChecked ? new Date(lastChecked).toLocaleString() : 'Not yet checked'}</dd></div>
       </dl>
-      {release && version && <Badge variant="outline">{releaseNewer ? 'Newer release available' : 'No newer release found'}</Badge>}
+      {!releaseFailed && release && version && <Badge variant="outline">{releaseNewer ? 'Newer release available' : 'No newer release found'}</Badge>}
+      {updateNotice && <p className="muted" role="status">{updateNotice}</p>}
       <div className="settings-actions">
         <Button disabled={!!busy} onClick={() => void run('Checking releases', async () => {
-          setRelease(undefined)
-          setReleaseFailed(false)
+          setUpdateNotice('')
           try {
             setRelease(await api.release())
+            setLastChecked(Date.now())
+            setReleaseFailed(false)
           } catch (reason) {
             setReleaseFailed(true)
             throw reason
@@ -185,7 +205,7 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
           Latest notes on GitHub
         </Button>}
       </div>
-      <p className="muted">{about ? 'A published release is separate from the version installed on this Mac.' : 'Source sync does not replace the installed app. Automatic installation requires a trusted signed update channel.'}</p>
+      {about && <p className="muted">A published release is separate from the version installed on this Mac.</p>}
     </Panel>
   }
 
@@ -285,21 +305,9 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
         </Panel>
       </Tabs.Content>
       <Tabs.Content value="updates">
-        <Panel title="Update" description="One action fetches the source repository, fast-forwards a clean checkout and installs a newer build of this app from it.">
-          <GitHubConnection account={account} profile={profile} repository={repo} busy={busy} progress={sourceProgress}
-            onSignIn={signIn} onConnect={connectSource} onRefresh={refreshGitHub}
-            onOpenProfile={() => void run('Opening GitHub profile', async () => { await api.openGitHubProfile() })}
-            onOpenCli={() => void run('Opening GitHub CLI', async () => { await api.openAboutLink('github-cli') })} />
-          <dl className="settings-values">
-            <div><dt>Installed version</dt><dd>{version ?? (appInfo === null ? 'Unavailable' : 'Reading…')}
-              {appInfo?.sourceCommit ? ` · ${appInfo.sourceCommit.slice(0, 10)}` : ''}</dd></div>
-            <div><dt>Source repository</dt><dd className="mono">{repo?.path ?? 'Not connected'}</dd></div>
-            {repo && <div><dt>Source state</dt><dd>{repoCounts}{repo.dirty ? ' · Uncommitted changes' : ''} · {repo.head.slice(0, 10)}</dd></div>}
-            <div><dt>Latest published release</dt><dd>{release?.version ?? (releaseFailed ? 'Check unavailable' : 'Checked with Update')}</dd></div>
-          </dl>
-          {release && version && <Badge variant="outline">{releaseNewer ? 'Newer release available' : 'No newer release found'}</Badge>}
-          {updateNotice && <p className="muted" role="status">{updateNotice}</p>}
-          <fieldset className="settings-choice">
+        {releasePanel()}
+        <section className="settings-panel">
+          <fieldset className="settings-choice" disabled={!!busy || !autoUpdate}>
             <legend>Keep Talisman Vault up to date</legend>
             <div>
               {([['off', 'Off'], ['check', 'Check automatically']] as const).map(([value, label]) =>
@@ -313,38 +321,46 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
                 </label>)}
             </div>
           </fieldset>
-          <p className="muted">With a connected source, automatic checks run at launch when due and once a day. The previous Install automatically setting now checks and asks. Building and installing always require your confirmation.</p>
+          <p className="muted">Checks run when enabled, at launch when due and daily while the app is open. The previous Install automatically setting now checks only. Off still allows manual checks.</p>
+        </section>
+        <Panel title="Source & installation" description="Update asks before syncing a clean checkout and again before building and installing a newer stable release.">
+          <dl className="settings-values">
+            <div><dt>Source repository</dt><dd className="mono">{repo?.path ?? 'Not connected'}</dd></div>
+            {repo && <div><dt>Source state</dt><dd>{repoCounts}{repo.dirty ? ' · Uncommitted changes' : ''} · {repo.head.slice(0, 10)}</dd></div>}
+          </dl>
+          <SourceConnection repository={repo} unavailable={!repo && repoUnavailable} busy={busy} progress={sourceProgress}
+            onConnect={connectSource} onChoose={chooseRepository} />
           <div className="settings-actions">
-            <Button variant="primary" disabled={!!busy || !repo} onClick={() => void run('Updating', async () => {
-              const result = await api.update()
-              if (!result) return 'Update cancelled.'
+            <Button variant="primary" disabled={!!busy || !repo || !!appInfo?.pendingRestart} onClick={() => void run('Updating', async () => {
+              const result = await api.update().catch(async reason => {
+                await refreshSource()
+                throw reason
+              })
+              if (!result) {
+                await refreshSource()
+                return 'Update cancelled.'
+              }
               setRepo(result.repository)
               if (result.release) {
                 setRelease(result.release)
                 setReleaseFailed(false)
               }
+              if (result.installed) setAppInfo(await api.appInfo())
               if (result.installed) return result.installed.restarting
                 ? `Installed v${result.installed.version}. Restarting…`
                 : `Installed v${result.installed.version} at ${result.installed.path}.`
-              if (!appInfo?.packaged) return 'Source updated. This session runs from the source checkout, so no app was installed.'
               if (result.repository.dirty) return 'Local changes were kept; nothing was installed.'
               if (result.repository.ahead > 0) return 'Local commits are ahead; nothing was installed.'
-              return result.synced ? 'Source updated. The installed version is already current.' : 'Already up to date.'
+              if (!appInfo?.packaged) return 'Source checked. This session runs from source, so no app was installed.'
+              return result.synced ? 'Source updated. No newer stable release was installed.' : 'No newer stable release was installed.'
             })}>Update</Button>
-            {repo && <Button disabled={!!busy} onClick={() => void run('Choosing repository', async () => {
-              const result = await api.chooseRepository()
-              if (result) setRepo(result)
-            })}><Settings2 /> Change repository</Button>}
-            <Button disabled={!!busy} onClick={() => void run('Opening releases', async () => { await api.openReleases() })}>Open GitHub releases</Button>
           </div>
           {!repo && <p className="muted">Connect a source repository to update.</p>}
-          <p className="muted">Update replaces the installed app only when the source has a newer version. The connected Obsidian vault is never changed.</p>
         </Panel>
       </Tabs.Content>
       <Tabs.Content value="profile">
-        <ProfilePanel account={account} profile={profile} repository={repo} busy={busy} progress={sourceProgress}
-          onSignIn={signIn} onConnect={connectSource} onRefresh={refreshGitHub}
-          onOpenProfile={() => void run('Opening GitHub profile', async () => { await api.openGitHubProfile() })}
+        <ProfilePanel repository={repo} busy={busy} onConnect={connectSource}
+          onOpenProfile={login => void run('Opening GitHub profile', async () => { await api.openGitHubProfile(login) })}
           onOpenCli={() => void run('Opening GitHub CLI', async () => { await api.openAboutLink('github-cli') })} />
       </Tabs.Content>
       <Tabs.Content value="about">

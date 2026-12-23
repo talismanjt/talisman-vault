@@ -1,14 +1,19 @@
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
-import { access, lstat, mkdir, realpath, rename, rm } from 'node:fs/promises'
+import { access, lstat, mkdir, mkdtemp, realpath, rename, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
+import type { ReleaseInfo } from '../shared/contracts.js'
+import { removeStaging } from './remove-staging.js'
 
 const project = 'talismanjt/talisman-vault'
 const branch = 'main'
 const mainRef = `refs/heads/${branch}`
 const trackingRef = `refs/remotes/origin/${branch}`
 const httpsOrigin = `https://github.com/${project}.git`
+const publicApi = `https://api.github.com/repos/${project}/releases/latest`
+const stableTag = /^v?(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})$/
 const origins = new Set(
   ['https://github.com/', 'git@github.com:', 'ssh://git@github.com/']
     .flatMap(prefix => [prefix + project, `${prefix}${project}.git`]),
@@ -28,14 +33,6 @@ export type RepositoryStatus = {
 
 type Clone = { root: string, gitDir: string, url: string, head: string }
 
-function systemEnvironment(): NodeJS.ProcessEnv {
-  return {
-    PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
-    HOME: process.env.HOME,
-    LC_ALL: 'C',
-  }
-}
-
 function run(file: string, args: string[], cwd: string, env: NodeJS.ProcessEnv, timeout: number, message: string) {
   // No shell, inherited command overrides, raw stderr, or command strings in errors.
   // Bound output and kill the whole process group, including network helpers, on timeout.
@@ -43,6 +40,7 @@ function run(file: string, args: string[], cwd: string, env: NodeJS.ProcessEnv, 
     const child = spawn(file, args, { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
     const output: Buffer[] = []
     let bytes = 0
+    let denied = false
     const abort = () => {
       clearTimeout(timer)
       try { if (child.pid !== undefined) process.kill(-child.pid, 'SIGKILL') } catch { /* already gone */ }
@@ -56,11 +54,16 @@ function run(file: string, args: string[], cwd: string, env: NodeJS.ProcessEnv, 
       return false
     }
     child.stdout.on('data', (chunk: Buffer) => { if (count(chunk)) output.push(chunk) })
-    child.stderr.on('data', count)
+    child.stderr.on('data', (chunk: Buffer) => {
+      if (count(chunk) && /authentication failed|could not read username|terminal prompts disabled|returned error: (401|403)/i.test(chunk.toString())) {
+        denied = true
+      }
+    })
     child.once('error', abort)
     child.once('close', code => {
       clearTimeout(timer)
       if (code === 0) resolve(Buffer.concat(output).toString('utf8'))
+      else if (denied) reject(new Error('GitHub denied access to the public source. No sign-in is required. Try again later.'))
       else reject(new Error(message))
     })
   })
@@ -78,20 +81,18 @@ function git(args: string[], cwd = '/', message = 'Git could not read this clone
     '-c', 'http.followRedirects=false',
     '-c', 'http.sslVerify=true',
     '-c', 'credential.helper=',
+    '-c', 'credential.interactive=false',
     ...args,
   ], cwd, {
-    ...systemEnvironment(),
+    PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
+    LC_ALL: 'C',
+    // Ignore user credentials, including curl's ~/.netrc and Git's keychain helpers.
+    HOME: '/dev/null',
     GIT_CONFIG_GLOBAL: '/dev/null',
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_ATTR_NOSYSTEM: '1',
     GIT_TERMINAL_PROMPT: '0',
-    GIT_ALLOW_PROTOCOL: 'https:ssh',
-    GH_PROMPT_DISABLED: '1',
-    GH_NO_UPDATE_NOTIFIER: '1',
-    // Ignore per-user SSH commands, forwarding/proxies, and key exchanges with unknown hosts.
-    GIT_SSH_COMMAND: '/usr/bin/ssh -F /dev/null -oBatchMode=yes -oStrictHostKeyChecking=yes',
-    GIT_SSH_VARIANT: 'ssh',
-    SSH_AUTH_SOCK: process.env.SSH_AUTH_SOCK,
+    GIT_ALLOW_PROTOCOL: 'https',
   }, timeout, message)
 }
 
@@ -146,6 +147,7 @@ async function verifyPackage(root: string, head: string) {
     if (!manifest || typeof manifest !== 'object' || !('name' in manifest) || manifest.name !== 'talisman-vault') {
       throw new Error()
     }
+    return 'version' in manifest && typeof manifest.version === 'string' ? manifest.version : undefined
   } catch {
     throw new Error(unsuitable)
   }
@@ -221,20 +223,12 @@ export async function syncRepository(root: string, apply: boolean): Promise<Repo
   if (syncing.has(clone.root)) throw new Error('A repository sync is already running.')
   syncing.add(clone.root)
   try {
-    const credentials: string[] = []
-    if (clone.url.startsWith('https://')) {
-      const gh = await githubCli()
-      // Use only fixed executables with the official GitHub HTTPS origin.
-      // Git and gh exchange credentials directly; the app never requests a token.
-      if (gh) credentials.push('-c', `credential.https://github.com.helper=!${gh} auth git-credential`)
-      if (process.platform === 'darwin') credentials.push('-c', 'credential.https://github.com.helper=osxkeychain')
-    }
+    // Even for an official SSH checkout use anonymous HTTPS; never change its configured origin.
     await git([
-      ...credentials,
       'fetch', '--atomic', '--no-tags', '--no-recurse-submodules', '--no-auto-maintenance',
       '--no-write-fetch-head', '--no-prune', '--no-prune-tags', '--refmap=',
-      clone.url, `${mainRef}:${trackingRef}`,
-    ], clone.root, 'Could not fetch the official origin. Check Git credentials and connectivity, then retry.', 45_000)
+      httpsOrigin, `${mainRef}:${trackingRef}`,
+    ], clone.root, 'Could not fetch the public source. Check your connection and try again.', 45_000)
 
     const current = await inspectClone(clone.root)
     if (current.url !== clone.url) throw new Error('The repository origin changed during fetch. Try again.')
@@ -274,32 +268,26 @@ export async function connectSource(
   onProgress?: (phase: 'cloning' | 'verifying-clone') => void,
 ): Promise<RepositoryStatus> {
   if (!isAbsolute(destination)) throw new Error('The source folder is not valid.')
-  const existing = await lstat(destination).catch(() => null)
-  if (existing) {
+  if (await exists(destination)) {
     try {
+      if (!(await lstat(destination)).isDirectory()) throw new Error()
       return await repositoryStatus(destination)
     } catch {
-      throw new Error('The source folder already exists and is not a Talisman Vault clone. Move it away and try again.')
+      throw new Error('The source folder already exists and could not be verified. Choose an existing official clone instead.')
     }
   }
   await mkdir(dirname(destination), { recursive: true })
   const staging = join(dirname(destination), `.source-${randomUUID()}`)
   try {
-    const gh = await githubCli()
-    const credentials = gh
-      ? ['-c', `credential.https://github.com.helper=!${gh} auth git-credential`,
-        ...(process.platform === 'darwin' ? ['-c', 'credential.https://github.com.helper=osxkeychain'] : [])]
-      : []
     onProgress?.('cloning')
     await git([
-      ...credentials,
       'clone', '--origin', 'origin', '--branch', branch, '--single-branch',
       '--no-tags', '--no-recurse-submodules', '--progress', '--', httpsOrigin, staging,
-    ], dirname(destination), 'Could not clone the Talisman Vault source. Check your connection and try again.', 10 * 60_000)
+    ], '/', 'Could not clone the public source. Check your connection and try again.', 10 * 60_000)
     // --no-tags records this key, which the strict clone validator does not expect.
     await git(['config', '--local', '--unset-all', 'remote.origin.tagopt'], staging).catch(() => undefined)
     onProgress?.('verifying-clone')
-    await inspectClone(staging)
+    await repositoryStatus(staging)
     await rename(staging, destination)
     const status = await repositoryStatus(destination)
     return status
@@ -308,24 +296,117 @@ export async function connectSource(
   }
 }
 
-export async function latestRelease(): Promise<{ version: string, url: string }> {
-  const gh = await githubCli()
-  if (!gh) throw new Error('GitHub CLI is not installed in a supported location.')
+export function releaseInfo(version: unknown, url: unknown): ReleaseInfo {
+  if (typeof version !== 'string' || !stableTag.test(version) ||
+      url !== `https://github.com/${project}/releases/tag/${version}`) {
+    throw new Error('GitHub did not return a valid official stable release.')
+  }
+  return { version, url }
+}
 
-  const message = 'Could not check the official release. Check your GitHub CLI sign-in and connectivity.'
-  try {
-    const release: unknown = JSON.parse(await run(gh, [
-      'release', 'view', '--repo', `github.com/${project}`, '--json', 'tagName,url',
-    ], '/', { ...systemEnvironment(), GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1' }, 20_000, message))
-    if (!release || typeof release !== 'object' || !('tagName' in release) || !('url' in release) ||
-        typeof release.tagName !== 'string' || release.tagName !== release.tagName.trim() ||
-        !/^v?\d+\.\d+\.\d+(?:-[A-Za-z\d.-]+)?(?:\+[A-Za-z\d.-]+)?$/.test(release.tagName) ||
-        (release.url !== `https://github.com/${project}/releases/tag/${release.tagName}` &&
-         release.url !== `https://github.com/${project}/releases/tag/${encodeURIComponent(release.tagName)}`)) {
-      throw new Error()
+/** Anonymous, bounded metadata only. No CLI, local Git operations or renderer cookies. */
+export async function latestRelease(): Promise<ReleaseInfo> {
+  const offline = 'Could not reach GitHub to check releases. Check your connection and try again.'
+  const invalid = 'GitHub did not return a valid official stable release.'
+  const response = await fetch(publicApi, {
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Talisman-Vault' },
+    credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(20_000),
+  }).catch(() => { throw new Error(offline) })
+  if (!response.ok || !response.body) {
+    await response.body?.cancel().catch(() => undefined)
+    if (response.status === 429 || response.status === 403 && response.headers.get('x-ratelimit-remaining') === '0') {
+      throw new Error('GitHub’s public release check limit was reached. Try again later.')
     }
-    return { version: release.tagName, url: release.url }
+    if (response.status === 401 || response.status === 403) {
+      throw new Error('GitHub denied access to public releases. No sign-in is required. Try again later.')
+    }
+    if (response.status === 404) throw new Error('No public stable release was found.')
+    throw new Error('GitHub releases are temporarily unavailable. Try again later.')
+  }
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  let bytes = 0
+  for (;;) {
+    const { done, value } = await reader.read().catch(() => { throw new Error(offline) })
+    if (done) break
+    bytes += value.byteLength
+    if (bytes > 1024 * 1024) {
+      await reader.cancel().catch(() => undefined)
+      throw new Error(invalid)
+    }
+    chunks.push(value)
+  }
+  let release: unknown
+  try {
+    release = JSON.parse(Buffer.concat(chunks).toString('utf8'))
   } catch {
-    throw new Error(message)
+    throw new Error(invalid)
+  }
+  if (!release || typeof release !== 'object' || !('draft' in release) || release.draft !== false ||
+    !('prerelease' in release) || release.prerelease !== false || !('tag_name' in release) || !('html_url' in release)) {
+    throw new Error(invalid)
+  }
+  return releaseInfo(release.tag_name, release.html_url)
+}
+
+/** Resolve the published tag remotely, not the mutable default branch or a local tag. */
+export async function releaseCommit(release: ReleaseInfo): Promise<string> {
+  const { version } = releaseInfo(release.version, release.url)
+  const tag = `refs/tags/${version}`
+  const peeled = `${tag}^{}`
+  const invalid = 'The official stable release tag could not be verified. Nothing was installed.'
+  const refs = new Map<string, string>()
+  const output = await git(['ls-remote', '--exit-code', httpsOrigin, tag, peeled], '/', invalid, 20_000)
+  for (const entry of line(output).split('\n')) {
+    const [id, ref, extra] = entry.split('\t')
+    if (!objectId.test(id) || (ref !== tag && ref !== peeled) || extra !== undefined || refs.has(ref)) {
+      throw new Error(invalid)
+    }
+    refs.set(ref, id)
+  }
+  const direct = refs.get(tag)
+  if (!direct) throw new Error(invalid)
+  return refs.get(peeled) ?? direct
+}
+
+export async function verifyReleaseSource(status: RepositoryStatus, release: ReleaseInfo) {
+  const commit = await releaseCommit(release)
+  if (status.dirty || status.ahead || status.behind) {
+    throw new Error('Sync a clean checkout before installing a stable release.')
+  }
+  await git(['merge-base', '--is-ancestor', commit, status.head], status.path,
+    'The published stable tag is outside this checkout’s history. Nothing was installed.')
+  const version = await verifyPackage(status.path, commit)
+  if (version !== release.version.replace(/^v/, '')) {
+    throw new Error('The source version does not match the published stable tag. Nothing was installed.')
+  }
+  return { commit, version }
+}
+
+/** Build only from a fresh official tag. Never consume ignored files from the chosen checkout. */
+export async function withReleaseBuild(release: ReleaseInfo, commit: string, build: (root: string) => Promise<void>,
+  install: (root: string) => Promise<void>) {
+  const { version } = releaseInfo(release.version, release.url)
+  const mismatch = 'The staged source does not match the confirmed stable release. Nothing was installed.'
+  if (!objectId.test(commit)) throw new Error(mismatch)
+  const root = await mkdtemp(join(tmpdir(), 'talisman-stable-'))
+  try {
+    await git(['init', '--quiet', '--template=', '.'], root)
+    await git(['fetch', '--depth=1', '--no-tags', '--no-recurse-submodules', httpsOrigin, `refs/tags/${version}`],
+      root, 'Could not download the confirmed release.', 120_000)
+    if (line(await git(['rev-parse', '--verify', 'FETCH_HEAD^{commit}'], root)) !== commit) throw new Error(mismatch)
+    await git(['checkout', '--detach', commit], root)
+    async function verify() {
+      if (line(await git(['rev-parse', '--verify', 'HEAD'], root)) !== commit ||
+          await verifyPackage(root, commit) !== version.replace(/^v/, '') ||
+          await git(['status', '--porcelain=v1', '-z', '--untracked-files=normal'], root)) throw new Error(mismatch)
+    }
+    await verify()
+    await build(root)
+    await verify()
+    if (await releaseCommit(release) !== commit) throw new Error(mismatch)
+    await install(root)
+  } finally {
+    await removeStaging(root)
   }
 }

@@ -6,15 +6,15 @@ export function updatePreference(saved: unknown): AutoUpdatePreference {
   return saved === 'off' ? 'off' : 'check'
 }
 
-/** How often a connected app checks for source updates. */
+/** Public release metadata is independent of any local source checkout. */
 export const autoUpdateInterval = 24 * 60 * 60_000
 
 export function shouldCheck(input: {
   preference: AutoUpdatePreference
-  hasRepository: boolean
   lastCheckedAt: number
   now: number
 }) {
-  if (input.preference === 'off' || !input.hasRepository) return false
-  return input.now - input.lastCheckedAt >= autoUpdateInterval
+  if (input.preference === 'off') return false
+  return !Number.isSafeInteger(input.lastCheckedAt) || input.lastCheckedAt <= 0 ||
+    input.lastCheckedAt > input.now || input.now - input.lastCheckedAt >= autoUpdateInterval
 }

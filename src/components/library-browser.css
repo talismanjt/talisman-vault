@@ -1,0 +1,50 @@
+.library-browser .panel-header, .library-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.library-actions { margin-top: 10px; }
+.library-filters {
+  display: grid;
+  grid-template-columns: minmax(180px, 2fr) repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.library-browser select, .library-entry select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 5px 8px;
+  background: var(--inset);
+  color: var(--foreground);
+  border: 1px solid var(--border-control);
+  border-radius: 6px;
+}
+.library-browser .note-list {
+  max-height: max(200px, calc(100dvh - 420px));
+  overflow-y: auto;
+  padding: 6px;
+  margin: 6px -6px 0;
+  scroll-padding: 6px;
+}
+.library-excerpt {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.library-entry, .library-entry form, .library-entry label {
+  display: grid;
+  gap: 12px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.library-entry label { gap: 4px; }
+.library-entry .button { min-width: 0; }
+.library-warning { color: var(--blocked); }
+@container workspace (max-width: 620px) {
+  .library-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .library-filters input { grid-column: 1 / -1; }
+}

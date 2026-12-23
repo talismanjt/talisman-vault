@@ -39,6 +39,26 @@ test('planner Markdown round trips, rejects stale writes, and archives without e
   }
 })
 
+test('project and passage links are distinct from source paths and can be cleared', async t => {
+  const root = await createVault()
+  t.after(() => rm(root, { force: true, recursive: true }))
+  const scan = await scanVault(root)
+  const linked = { ...draft, sourceFragment: '^verse', linkedProject: '01 Machine/Projects/Notebook' }
+  await changePlanning(scan.root, 'Human', linked, undefined, scan.readPlanning)
+  const [card] = (await scanVault(root)).snapshot.planning.Human
+  assert.equal(card.sourceFragment, '^verse')
+  assert.equal(card.linkedProject, linked.linkedProject)
+  await changePlanning(scan.root, 'Human', draft, card, scan.readPlanning)
+  const [cleared] = (await scanVault(root)).snapshot.planning.Human
+  assert.equal(cleared.linkedProject, undefined)
+  assert.equal(cleared.sourceFragment, undefined)
+  assert.equal(cleared.source, humanPath)
+  for (const linkedProject of ['00 Human/Books', '01 Machine/Projects/../Planner', '01 Machine/Projects/.hidden']) {
+    assert.throws(() => parsePlanningDraft({ ...draft, linkedProject }), /project/)
+  }
+  assert.throws(() => parsePlanningDraft({ ...linked, source: '' }))
+})
+
 test('planner rejects a redirected directory and exposes Human checkboxes only as sources', async t => {
   const fixture = await createVault()
   t.after(() => rm(fixture, { force: true, recursive: true }))
