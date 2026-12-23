@@ -79,7 +79,9 @@ export function useVault() {
   }
 
   async function restorePlanning(workspace: PlanningWorkspace, vaultId: string, archiveId: string) {
-    setSnapshot(await window.vault.restorePlanning(workspace, vaultId, archiveId))
+    const next = await window.vault.restorePlanning(workspace, vaultId, archiveId)
+    setSnapshot(next)
+    return next
   }
 
   return { snapshot, operation, error, load, openNote, openVideo, savePlanning, removePlanning, restorePlanning }

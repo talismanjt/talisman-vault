@@ -4,7 +4,7 @@
 
 **A local Mac workspace for your Obsidian vault.** See what to work on today, browse Human notes, and follow Machine tasks and workflows back to the records that explain them.
 
-[GitHub releases](https://github.com/talismanjt/talisman-vault/releases) · [v2.5.0 release notes](docs/releases/v2.5.0.md) · [Development](docs/Development.md) · [MIT license](LICENSE)
+[GitHub releases](https://github.com/talismanjt/talisman-vault/releases) · [v2.5.1 release notes](docs/releases/v2.5.1.md) · [Development](docs/Development.md) · [MIT license](LICENSE)
 
 ![Talisman Vault Today dashboard with a recommended task and the latest brief, using synthetic vault data](docs/screenshots/today.png)
 

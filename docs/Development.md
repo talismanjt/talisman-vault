@@ -13,6 +13,8 @@ graphify update .
 
 The desktop check launches Electron against a synthetic vault and isolates its user settings. It intercepts the native folder dialog and external app handoff to verify that the app requests the correct source URI without touching private data. Opening the source inside Obsidian itself is a separate manual check.
 
+The compact Planner test opens an existing synthetic board at 1440 × 940 and 720 × 520. Check the initial card and Move button before interacting, then move the card by keyboard and check the destination lane and focus.
+
 Planner tests use a disposable vault and cover persistence, archives, external revisions, read-only Human sources and symlink rejection. The desktop journey covers search focus, task inspection, the YouTube reader, documented workflow canvas and personal planner. The Obsidian and YouTube handoffs are intercepted during automated tests.
 
 ## Build a local macOS release

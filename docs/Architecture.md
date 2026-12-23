@@ -28,6 +28,8 @@ Settings use the authorized preload boundary for metadata measurements, local ba
 
 Planner writes are serialized. Per-workspace locks and an excluded `.recovery` journal protect publication. A removal receipt identifies a restorable archive. Restore checks the original bytes and refuses an occupied ID. Recovery runs before indexing; a conflicted workspace remains readable with edits paused. The post-write scan checks the expected ID and revision.
 
+The compact board derives lane counts from the same filtered cards as the wide board. Container width controls lane visibility. A move or restore selects its destination using the saved record, and changing filters defaults to the first matching lane.
+
 Video bookmarks use a vault-specific local storage key. The old profile-wide list has no vault identity. Only an explicit import copies IDs that match indexed videos; this preserves the original list and existing bookmarks.
 
 The scheduler checks public stable release metadata anonymously and shares the settings operation lock. Legacy `install` preferences become `check`. A manual update requires native consent for sync and again for build and installation. The published tag must resolve to an ancestor of the clean, synchronized main branch with a matching package version. Build a fresh detached copy of that tag, then check the remote tag again. Before swapping, verify the staged code signature, bundle ID, product, versions, clean flag and embedded commit. Ad hoc signing alone cannot identify a publisher. Keep displaced bundles for recovery.

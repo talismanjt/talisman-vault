@@ -7,6 +7,53 @@ import { createVault, fixtureNotes, humanPath, isolatedDesktop, isolateServices 
 
 const require = createRequire(import.meta.url)
 
+test('first Planner card fits and the compact lane follows keyboard moves', async () => {
+  const root = await createVault()
+  const profile = await mkdtemp(join(tmpdir(), 'talisman-compact-'))
+  const path = process.env.TALISMAN_TEST_EXECUTABLE
+  let desktop
+  try {
+    const folder = join(root, '01 Machine/Planner/Human')
+    await mkdir(folder, { recursive: true })
+    await writeFile(join(folder, '30351328-dc98-4aae-a8ee-0cc82a73c684.md'),
+      '---\nplanner: true\ntitle: Practice music\nkind: Task\nstatus: Inbox\ndue: ""\npriority: ""\nsource: ""\n---\n')
+    await writeFile(join(profile, 'utility-settings.json'), JSON.stringify({ autoUpdate: 'off' }))
+    await writeFile(join(profile, 'vault-location.json'), JSON.stringify(root))
+    desktop = await electron.launch({ executablePath: path || require('electron'), ...isolatedDesktop(profile, path) })
+    const page = await desktop.firstWindow()
+    await isolateServices(desktop, root)
+    await expect(page.getByText(/Last scanned/)).toBeVisible()
+    await page.getByRole('button', { name: 'Planner', exact: true }).press('Enter')
+    const lane = page.getByRole('combobox', { name: 'Show lane' })
+    const status = page.getByRole('combobox', { name: 'Status for Practice music' })
+    const move = page.getByRole('button', { name: 'Move Practice music', exact: true })
+    for (const [width, height] of [[1440, 940], [720, 520]]) {
+      await page.setViewportSize({ width, height })
+      await page.evaluate(() => document.fonts.ready)
+      await expect(page.locator('.planner-card')).toBeInViewport({ ratio: 1 })
+      await expect(move).toBeInViewport({ ratio: 1 })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    }
+    await expect(lane).toHaveValue('Inbox')
+    await lane.selectOption('Waiting')
+    await expect(status).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Add card to Waiting' })).toBeVisible()
+    await lane.selectOption('Inbox')
+    await status.selectOption('Active')
+    await move.press('Enter')
+    await expect(lane).toHaveValue('Active')
+    await expect(status).toBeFocused()
+    await expect(lane.locator('option:checked')).toHaveText('Active · 1')
+    await page.setViewportSize({ width: 1440, height: 940 })
+    await expect(lane).toHaveCount(0)
+    await expect(page.locator('.planner-lane:visible')).toHaveCount(5)
+  } finally {
+    await desktop?.close()
+    await rm(root, { recursive: true, force: true })
+    await rm(profile, { recursive: true, force: true })
+  }
+})
+
 test('one conflicted journal leaves the vault readable and the other board usable', async () => {
   const root = await createVault()
   const profile = await mkdtemp(join(tmpdir(), 'talisman-conflict-'))

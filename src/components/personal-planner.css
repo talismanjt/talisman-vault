@@ -197,7 +197,16 @@
 .planner-missed > p { color: var(--muted); }
 .planner-missed time { color: var(--blocked); font-size: 13px; }
 
-.planner-filter-content { margin-top: 11px; }
+.planner-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 4px 18px;
+}
+.planner-options > details { min-width: 0; }
+.planner-options > details[open] { flex: 1 0 100%; }
+.planner-lane-picker { display: none; }
+.planner-filter-content { min-width: 0; }
 .planner-summary {
   padding-inline: 2px;
   margin-bottom: 11px;
@@ -591,8 +600,36 @@
   .planner-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-@container workspace (min-width: 395px) {
-  .planner-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-height: 680px) {
+  .page:has(.personal-planner) { padding-block-start: 10px; }
+  .page:has(.personal-planner) :is(.page-header, .page-notices:not(:empty)) { margin-bottom: 4px; }
+  .page:has(.personal-planner) .page-description { display: none; }
+  .personal-planner { gap: 5px; }
+}
+
+@container workspace (width < 640px) {
+  .planner-lane-picker {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+  .planner-lane-picker .planner-select { flex: 1; min-height: 34px; }
+  .planner-lane[data-compact="false"], .planner-drag-handle,
+  .planner-board-help, .planner-lane-description { display: none; }
+  .planner-lane-header { margin-bottom: 6px; }
+  .planner-heading { gap: 6px; }
+  .planner-heading .planner-view-switch .button { padding-inline: 8px; }
+  .planner-card { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .planner-card > * { grid-column: 1 / -1; }
+  .planner-card .planner-card-head { grid-column: 2; grid-row: 1; }
+  .planner-card .planner-card-title { grid-column: 1; grid-row: 1; }
+}
+
+@container workspace (width < 380px) {
+  .planner-card { grid-template-columns: minmax(0, 1fr); }
+  .planner-card :is(.planner-card-head, .planner-card-title) { grid-area: auto; }
 }
 
 @container workspace (min-width: 640px) {

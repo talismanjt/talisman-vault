@@ -25,7 +25,7 @@ interface PersonalPlannerProps {
   captureFragment: string
   onReadNote: (path: string, fragment?: string) => void
   snapshot: VaultSnapshot
-  onRestore: (archiveId: string) => Promise<void>
+  onRestore: (archiveId: string) => Promise<VaultSnapshot>
   records: PlanningRecord[]
   sourceItems: PlanningSource[]
   sourceTagsByPath?: PlanningSourceTags
@@ -235,6 +235,20 @@ function PlannerCard({ record, sourceTitle, today, busy, moving, error, onEdit, 
           <span>{record.title}</span><Pencil aria-hidden="true" />
         </Button>
       </h4>
+      <form className="planner-card-status" aria-label={`Change status for ${record.title}`} onSubmit={move}>
+        <select
+          ref={registerStatus} className="planner-select" aria-label={`Status for ${record.title}`} data-status={targetStatus}
+          value={targetStatus} disabled={busy && !moving}
+          aria-disabled={moving || undefined}
+          onChange={(event) => {
+            if (!busy) setChoice({ revision: record.revision, value: event.target.value as PlanningStatus })
+          }}
+        ><StatusOptions /></select>
+        <Button
+          type="submit" size="icon" variant="outline" title="Move card" aria-label={`Move ${record.title}`}
+          disabled={!moving && (busy || targetStatus === record.status)} aria-disabled={moving || undefined}
+        ><ArrowRight aria-hidden="true" /></Button>
+      </form>
       {record.body && <p className="planner-card-preview">{record.body}</p>}
       {record.linkedProject && <p className="planner-card-spec">Project · {record.linkedProject.split('/').at(-1)}</p>}
       {record.scheduledDay && <p className="planner-card-spec">Scheduled <time dateTime={record.scheduledDay}>{displayDate(record.scheduledDay)}</time></p>}
@@ -263,20 +277,6 @@ function PlannerCard({ record, sourceTitle, today, busy, moving, error, onEdit, 
           aria-label={`${sourceTitle || 'Open linked note'} — open in Obsidian`} onClick={() => onOpenSource(record.source)}
         ><Link2 aria-hidden="true" /><span>{sourceTitle || 'Open linked note'}</span><ArrowUpRight aria-hidden="true" /></Button>
       )}
-      <form className="planner-card-status" aria-label={`Change status for ${record.title}`} onSubmit={move}>
-        <select
-          ref={registerStatus} className="planner-select" aria-label={`Status for ${record.title}`} data-status={targetStatus}
-          value={targetStatus} disabled={busy && !moving}
-          aria-disabled={moving || undefined}
-          onChange={(event) => {
-            if (!busy) setChoice({ revision: record.revision, value: event.target.value as PlanningStatus })
-          }}
-        ><StatusOptions /></select>
-        <Button
-          type="submit" size="icon" variant="outline" title="Move card" aria-label={`Move ${record.title}`}
-          disabled={!moving && (busy || targetStatus === record.status)} aria-disabled={moving || undefined}
-        ><ArrowRight aria-hidden="true" /></Button>
-      </form>
       {error && <PlannerError>{error}</PlannerError>}
     </li>
   )
@@ -364,6 +364,11 @@ function PlannerWorkspace({
     && (!isHuman || (matchesPlanningPreset(record, preset, today)
       && matchesPlanningTopics(record.topicTags ?? noTags, tagsFor(record.source), topicFilters))))
   const done = visible.filter((record) => record.status === 'Done').length
+  const [laneChoice, setLaneChoice] = useState<{ status: PlanningStatus; filters: string }>()
+  const laneFilters = JSON.stringify([filter, projectFilter, query, preset, topicFilters])
+  const byStatus = new Map(planningStatuses.map(status => [status, visible.filter(card => card.status === status)]))
+  const compactLane = laneChoice?.filters === laneFilters ? laneChoice.status
+    : planningStatuses.find(status => byStatus.get(status)?.length) ?? 'Inbox'
   const agenda = view === 'Agenda' ? [...visible].sort((a, b) =>
     (a.scheduledDay || a.due).localeCompare(b.scheduledDay || b.due) || compareCards(a, b)) : []
   const missed = isHuman ? records.filter((record) => isMissedPlanningGoal(record, today))
@@ -477,7 +482,7 @@ function PlannerWorkspace({
   function returnDialogFocus(event: Event) {
     event.preventDefault()
     const trigger = dialogTrigger.current
-    const target = trigger?.isConnected ? trigger : addButton.current
+    const target = trigger?.isConnected && trigger.getClientRects().length ? trigger : addButton.current
     target?.focus()
   }
 
@@ -557,6 +562,7 @@ function PlannerWorkspace({
     setEditorError('')
     try {
       await onSave(draft, editor.previous)
+      setLaneChoice({ status: draft.status, filters: laneFilters })
       if (projectFilter && projectFilter !== (draft.linkedProject ?? 'unlinked')) setProjectFilter('')
       if (!editor.previous) setQuery('')
       if (filter !== 'All' && filter !== draft.kind) {
@@ -576,6 +582,7 @@ function PlannerWorkspace({
     if (status === record.status || !startWrite({ kind: 'move', id: record.id })) return
     try {
       await onSave({ ...toDraft(record), status }, record)
+      setLaneChoice({ status, filters: laneFilters })
       if (trigger) setMoveFocus({ id: record.id, trigger })
       setMessage(`Moved “${record.title}” to ${status}.`)
     } catch (error) {
@@ -602,7 +609,9 @@ function PlannerWorkspace({
   async function restore(record: ArchivedCard, trigger: HTMLElement) {
     if (!startWrite({ kind: 'restore', id: record.id })) return
     try {
-      await onRestore(record.archiveId)
+      const restored = await onRestore(record.archiveId)
+      const card = restored.planning[workspace].find(item => item.id === record.id)
+      if (card) setLaneChoice({ status: card.status, filters: laneFilters })
       setRemoved((current) => current.filter((item) => item.archiveId !== record.archiveId))
       setMessage(`Restored “${record.title}” with its original links and status.`)
       setMoveFocus({ id: record.id, trigger })
@@ -617,7 +626,6 @@ function PlannerWorkspace({
     <section className="personal-planner" data-workspace={workspace} aria-labelledby={headingId}>
       {blocked && <PlannerError>{blocked}</PlannerError>}
       {capturePath && <Button variant="ghost" onClick={() => onReadNote(capturePath, captureFragment)}>Back to source note</Button>}
-      <ProjectPlannerSelector snapshot={snapshot} workspace={workspace} />
       <div className="planner-heading">
         <h2 className="sr-only" id={headingId}>{view === 'Board' ? 'Planning board' : 'Planning agenda'}</h2>
         <div className="planner-view-switch" role="group" aria-label="Planner view">
@@ -641,6 +649,8 @@ function PlannerWorkspace({
         {hiddenMoveError && <PlannerError>{boardError.text}</PlannerError>}
       </div>
 
+      <div className="planner-options">
+      <ProjectPlannerSelector snapshot={snapshot} workspace={workspace} />
       <details className="planner-context">
         <summary>Filters · {filterCopy[filter].label}{isHuman && ` · ${preset}`}{topicFilters.map(tag => ` · ${tag}`)}
           {projectFilter && ` · ${projectFilter === 'unlinked' ? 'No project' : projectFilter.split('/').at(-1)}`}</summary>
@@ -692,6 +702,7 @@ function PlannerWorkspace({
         </>
       )}
       </details>
+      </div>
           {missed.length > 0 && (
             <details className="planner-surface planner-missed">
               <summary>Goals to reschedule · {missed.length}</summary>
@@ -711,14 +722,22 @@ function PlannerWorkspace({
           {view === 'Board' ? (
             <>
               <p className="planner-board-help">Drag a card by its grip, or choose a status and use Move.</p>
+              <label className="planner-lane-picker">Show lane
+                <select className="planner-select" value={compactLane} onChange={event => {
+                  const status = planningStatuses.find(value => value === event.target.value)
+                  if (status) setLaneChoice({ status, filters: laneFilters })
+                }}>
+                  {planningStatuses.map(status => <option key={status} value={status}>{status} · {byStatus.get(status)?.length}</option>)}
+                </select>
+              </label>
               <div className="planner-board" data-dragging={draggingId !== null || undefined}
                 onPointerMove={trackDrag} onPointerUp={dropCard} onPointerCancel={onDragCancel} onLostPointerCapture={onDragCancel}>
                 {planningStatuses.map((status) => {
-                  const cards = visible.filter((record) => record.status === status).sort(compareCards)
+                  const cards = (byStatus.get(status) ?? []).sort(compareCards)
                   const { icon: Icon, description } = lanes[status]
                   const laneId = `${headingId}-${status}`
                   return (
-                    <section className="planner-lane" data-status={status} data-drop-target={status === dropTarget || undefined}
+                    <section className="planner-lane" data-status={status} data-compact={status === compactLane} data-drop-target={status === dropTarget || undefined}
                       aria-labelledby={laneId} key={status}>
                       <header className="planner-lane-header">
                         <h3 id={laneId}><Icon aria-hidden="true" />{status}</h3>

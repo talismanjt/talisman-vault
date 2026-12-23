@@ -14,4 +14,5 @@ Owning Machine project: `01 Machine/Projects/Talisman Vault/` in `~/Library/Mobi
 - Every update gets a version: bump `package.json`, add `docs/releases/v<version>.md`, and run `pnpm check:release` before packaging. Do not reuse a version that was already packaged.
 - Use bounded agency design, implementation and verification assignments. Record actual tests and remaining gaps.
 - Keep app docs current. Commit verified slices and run `graphify update .` in this repository after scaffolding and milestones. Keep its graph separate from the Obsidian project graph. Do not push without approval.
+- Check the first actionable Planner card at minimum window size. Verify keyboard moves across compact lanes and drag controls on wider boards.
 - Update the Machine project, daily note and project graph after substantive work.
