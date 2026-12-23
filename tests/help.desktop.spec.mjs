@@ -80,8 +80,12 @@ test('read and search the bundled guide and release history offline without a va
     await expect(title).toBeFocused()
 
     const version = await desktop.evaluate(({ app }) => app.getVersion())
-    await expect(about.getByText('v2.4.0', { exact: true })).toBeVisible()
-    await expect(about.getByText(`v${version} · Release candidate · Running`, { exact: true })).toBeVisible()
+    // The immutable 2.7.0 ZIP predates its own publication entry in the changelog.
+    const originalZip = packaged && version === '2.7.0'
+    const latestAtBuild = originalZip ? '2.4.0' : '2.7.0'
+    const availability = version === latestAtBuild ? 'Published' : 'Release candidate'
+    await expect(about.getByText(`v${latestAtBuild}`, { exact: true })).toBeVisible()
+    await expect(about.getByText(`v${version} · ${availability} · Running`, { exact: true })).toBeVisible()
     await expect(about.getByText('v2.4.0 · Published', { exact: true })).toBeVisible()
     await about.getByText('v2.5.1 · Local build', { exact: true }).press('Enter')
     await about.getByRole('button', { name: '2.5.0' }).press('Enter')

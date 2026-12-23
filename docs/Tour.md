@@ -4,7 +4,7 @@
 
 ![Talisman Vault on macOS with the illustrated Field Guide workspace](marketing/feature.png)
 
-**Product tour · 2.7.0 preview.** These are real screens from a local Apple silicon build. The notes, books, schedule and project below are fictional. Check [GitHub Releases](https://github.com/talismanjt/talisman-vault/releases/latest) for the version available to download.
+**Product tour · [Talisman Vault 2.7.0](https://github.com/talismanjt/talisman-vault/releases/tag/v2.7.0).** These screens show the app running on Apple silicon. The notes, books, schedule and project below are fictional.
 
 ## Start with one decision
 

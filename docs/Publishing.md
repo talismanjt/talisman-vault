@@ -44,6 +44,6 @@ Obtain explicit approval for each action below. Approval to build locally does n
 - [ ] While signed out, check the [latest release API](https://api.github.com/repos/talismanjt/talisman-vault/releases/latest). Verify the exact tag and official release URL, `draft: false` and `prerelease: false`. Reconfirm the remote tag resolves to the packaged commit.
 - [ ] Download the public ZIP and compare its SHA-256 digest with the local record. Test extraction and confirm the embedded version and commit again.
 - [ ] In an isolated profile, verify an anonymous release check finds the expected version. Check that the updater accepts the tag against a clean, synchronized checkout. Do not install on a user's Mac as a publication check.
-- [ ] Only after verification, record the public release link and publication date in the changelog. Keep historical notes and artifacts intact.
+- [ ] Only after verification, record the public release link and publication date in the changelog. Update the README download, badge and tour. The changelog determines the offline publication status in About. Test both a fresh source build and the original ZIP against their respective build-time histories in `tests/help.desktop.spec.mjs`. Keep historical notes and artifacts intact.
 
 If a check fails, stop promotion and notify the owner. For a faulty public release, seek approval to withdraw it and warn affected users. Restore the previous verified app separately from any vault data recovery. Publish a correction under a new version; never silently replace the ZIP or retarget the tag.

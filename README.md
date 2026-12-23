@@ -5,28 +5,35 @@
 <h1 align="center">Talisman Vault</h1>
 <p align="center"><strong>Turn an Obsidian note into a plan for the week.</strong></p>
 <p align="center">
-  <a href="https://github.com/talismanjt/talisman-vault/releases/latest"><img src="docs/marketing/release.svg" alt="Latest public release at December 23, 2026: v2.4.0" /></a>
+  <a href="https://github.com/talismanjt/talisman-vault/releases/latest"><img src="docs/marketing/release.svg" alt="Latest public release: v2.7.0" /></a>
   <img src="docs/marketing/platform.svg" alt="macOS · Apple silicon" />
   <a href="LICENSE"><img src="docs/marketing/license.svg" alt="License: MIT" /></a>
 </p>
 
-**[Download for Mac](https://github.com/talismanjt/talisman-vault/releases/latest)** · [Quick start](#quick-start) · [Product tour](docs/Tour.md) · [Help](docs/Help.md) · [Changelog](CHANGELOG.md)
+**[Download 2.7.0 for Mac · Apple silicon](https://github.com/talismanjt/talisman-vault/releases/download/v2.7.0/Talisman-Vault-2.7.0-mac-arm64.zip)** · [Quick start](#quick-start) · [Product tour](docs/Tour.md) · [Help](docs/Help.md) · [Changelog](CHANGELOG.md)
 
 Talisman Vault is a local Mac companion for Obsidian. Pick a focus, read the note that inspired it, and schedule a follow-up. Your original note stays in place. The card lives in a separate Markdown file you can inspect in your vault.
 
 ![Human Today shows a morning walk on Cedar Ridge, related field notes and a reading shelf against Emerald Peaks](docs/screenshots/today.png)
 
-**Preview · [2.7.0](docs/releases/v2.7.0.md)** — Screenshots use the fictional Field Guide vault. See [what changed since 2.4.0](docs/releases/v2.7.0.md#upgrading-from-the-public-240-release).
+## What’s new in [2.7.0](https://github.com/talismanjt/talisman-vault/releases/tag/v2.7.0)
+
+- **Plan your week.** [Schedule recurring work](docs/Help.md#schedule-work-and-reminders), spot overlaps and move one occurrence without changing the series.
+- **Follow a thread.** Browse Base tables and backlinks, then [explore the graph](docs/Help.md#explore-the-knowledge-graph) to see which notes connect two ideas.
+- **Undo a change.** Preview batch edits, [restore a removed card](docs/Help.md#review-and-undo-changes) or recover a backup into a separate folder.
+- **Make the workspace yours.** Choose from six wallpaper pairs, switch to Solid, or search the [offline guide](docs/Help.md) before connecting a vault.
 
 > **Upgrading from 2.4.0?** If automatic installation is enabled, 2.4.0 can install the next release without asking. Choose **Settings → Update → Off** in 2.4.0 to decide when to upgrade. Version 2.7.0 changes automatic installation to checks only and keeps Off unchanged. [Upgrade guide](docs/Help.md#install-and-update)
 
 ## Quick start
 
-1. **Get the app.** On an Apple silicon Mac, download the macOS ZIP from GitHub Releases, unzip it and move **Talisman Vault.app** into Applications. The app bundles Electron. Builds are ad hoc signed and lack Apple notarization.
+1. **Get the app.** On an Apple silicon Mac, download the macOS ZIP and compare its SHA-256 checksum with the [release notes](https://github.com/talismanjt/talisman-vault/releases/tag/v2.7.0). Unzip it and move **Talisman Vault.app** into Applications. The app bundles Electron. Builds are ad hoc signed and lack Apple notarization.
 2. **Choose a vault.** Talisman Vault expects two folders at the root: `00 Human` for your notes and `01 Machine` for project records and Planner data. Try a separate vault with one sample note before connecting your own.
 3. **Find your note.** Choose **Connect vault**, select the parent folder, then open **Human → Library**. In 2.7.0, choose **Plan a follow-up**, add a date and open **Planner → Week**.
 
 ## Screenshots
+
+Follow the fictional Field Guide vault from a morning walk to a finished map. The screenshots show the app running on Apple silicon.
 
 ### Keep the source beside the task
 

@@ -6,14 +6,17 @@ Check **Settings → About** for the version you run. Bundled notes include loca
 
 **Upgrading from 2.4.0?** If you enabled automatic installation, 2.4.0 can install a newer stable release without asking again. Choose **Settings → Update → Off** before the upgrade if you want to decide when to install. Starting with 2.4.1, automatic checks only report updates.
 
-## Upcoming
+## From 2.4.0 to 2.7.0
 
-- [2.7.0](docs/releases/v2.7.0.md) — **Release candidate.** Searchable offline help, a new app icon and clearer optional GitHub sign-in. See the [tour](docs/Tour.md) for a preview.
+The 2.7.0 download includes the changes in every local build since 2.4.0. Follow the [illustrated tour](docs/Tour.md) to turn a note into a scheduled task. See the [upgrade notes](docs/releases/v2.7.0.md#upgrading-from-the-public-240-release) for video bookmarks, backups and update settings.
+
+The original 2.7.0 ZIP records the public releases known when it was built. About can show “Release candidate” offline. Check for updates to see the live release status.
 
 ## Build history
 
 | Version and notes | Availability | Highlights |
 | --- | --- | --- |
+| [2.7.0](docs/releases/v2.7.0.md) | [Published Dec 23, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.7.0) | Search the offline guide, recognize the Keystone icon and connect GitHub through an optional browser sign-in. |
 | [2.6.1](docs/releases/v2.6.1.md) | Local build | Return to your Planner position and compare Machine graph snapshots with indexed notes. |
 | [2.6.0](docs/releases/v2.6.0.md) | Local build | Schedule recurring work, preview batch edits, undo watch removals and choose glass or solid surfaces. |
 | [2.5.1](docs/releases/v2.5.1.md) | Local build | Switch lanes and move cards in compact Planner windows. |
