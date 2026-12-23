@@ -51,6 +51,12 @@ For a new screen, keep its components, styles and feature-specific logic togethe
 
 Planner's `personal-planner.tsx` coordinates filters, writes and recovery. `planner-board.tsx` lays out lanes, `planner-card.tsx` holds the pending destination, `planner-editor.tsx` manages drafts and `use-planner-drag.ts` handles pointer capture and cancellation. Move and drag feed the same write path.
 
+## Knowledge graph
+
+`shared/graph.ts` resolves prose links against the inventory, recording direction, cross-workspace references and unresolved targets. It retrieves excerpts on demand with the same parser. `shared/graph-explore.ts` walks the allowed workspace paths breadth-first and ranks Human suggestions separately by shared neighbors and specific tags. The renderer joins Machine tasks by exact indexed path.
+
+`src/modules/graph` owns deterministic component placement, the Canvas viewport, List, link review and source panels. Layout uses bounded local repulsion and link forces. Dense maps can simplify background lines while inspection and traversal use the full index. The app holds a return session in memory scoped to the vault and workspace. Navigation uses the existing Library, Kanban, Planner and Obsidian actions.
+
 ## Planner and recovery
 
 Planner stores a reading position per vault and workspace. It matches the active filters and view before restoring the lane, vertical offset and visible item. Temporary Today and capture sessions bypass that preference. Bulk selections, dialogs and drafts remain in memory.

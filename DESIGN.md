@@ -22,6 +22,12 @@ The Human Library opening view leads with full-index search, three destinations,
 
 Learning pairs a two-fifths reading list with a three-fifths session history. Use the olive action for logging in Obsidian. Distinguish uncertain links in words. Below 1120px, show one pane at a time with a visible return action. Restore keyboard focus to the originating row.
 
+## Knowledge graph
+
+Use the entire remaining workspace for a quiet timber or parchment map. Keep search and view controls in one strip, with the legend and Fit controls in opposite lower corners. Start with details closed. At workspace widths below 800 px, overlay the drawer and keep the covered stage out of keyboard navigation.
+
+Scale dots by connection count and leave unlinked dots hollow. Use the labeled color groups for projects and first tags. Olive marks the focused neighborhood, a ring identifies selection and saddle highlights a path. Show actual link direction in text and allow keyboard exploration in List. Avoid perpetual movement: settle positions once and reveal labels as space allows.
+
 ## Workspace
 
 At workspace widths under 640 px, show one Planner lane with a labeled selector and filtered counts. Keep the title and status controls before the card description. At wider sizes use three or five lanes. Keep keyboard Move available at every width.

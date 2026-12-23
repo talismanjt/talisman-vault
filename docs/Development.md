@@ -22,6 +22,10 @@ The recovery suite also leaves a scrolled compact board, switches workspaces, op
 
 Planner tests use a disposable vault and cover persistence, archives, external revisions, read-only Human sources and symlink rejection. The desktop journey covers search focus, task inspection, the YouTube reader, documented workflow canvas and personal planner. The Obsidian and YouTube handoffs are intercepted during automated tests.
 
+## Graph checks
+
+Run `pnpm exec playwright test tests/graph.desktop.spec.mjs` after building. The synthetic Field Guide tests exercise paths, local depth, filters, source return, task status, refresh, the compact map and a 2,005-note overview. Set `TALISMAN_GRAPH_CAPTURES` to a separate output directory for renderer screenshots. Check keyboard-only use, reduced motion, Solid, glass and both navigation layouts. The unit suite covers 10,000 notes, dense components, label collisions and isolation.
+
 ## Add a screen or control
 
 Add a feature under `src/modules`, export its public surface from `index.ts`, then wire it into `src/app` and the shell. Import other features by their public entry. Keep route changes, selection resets and shortcuts in `use-workspace.ts`. Check that lazy routes still produce separate chunks.

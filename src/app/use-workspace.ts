@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useVault } from '@/hooks/use-vault'
 import { usePreferences } from '@/hooks/use-preferences'
+import type { GraphSession } from '@/modules/graph'
 import { makeSearchIndex, type Page, type SearchEntry, type Selection, type View, type Workspace } from '@/lib/workspace'
 
 export function useWorkspace() {
   const [view, setView] = useState<View>({ workspace: 'Human', page: 'today' })
   const [project, setProject] = useState('')
   const [selection, setSelection] = useState<Selection | null>(null)
+  const [graphVisit, setGraphVisit] = useState<{ vaultId: string; workspace: Workspace; start?: string; session?: GraphSession }>()
   const [videoId, setVideoId] = useState<string>()
   const [videoDay, setVideoDay] = useState<string>()
   const [videoVisit, setVideoVisit] = useState(0)
@@ -183,6 +185,19 @@ export function useWorkspace() {
     setLearningBook(path)
   }
 
+  const graph = graphVisit?.vaultId === snapshot?.vaultId && graphVisit?.workspace === view.workspace ? graphVisit : undefined
+  function showInGraph(path: string) {
+    if (!snapshot) return
+    const notes = view.workspace === 'Human' ? snapshot.humanNotes : snapshot.machineNotes
+    if (!notes?.some(note => note.path === path)) return
+    setGraphVisit({ vaultId: snapshot.vaultId, workspace: view.workspace, start: path })
+    navigate('graph')
+  }
+
+  function rememberGraph(session: GraphSession) {
+    setGraphVisit({ vaultId: session.vaultId, workspace: session.workspace, session })
+  }
+
   function planFromNote(path: string) {
     navigate('planner')
     setSelection(null)
@@ -315,6 +330,7 @@ export function useWorkspace() {
       restorePlanning, changeBatch, undoBatch, openTodayPlanner, savePlanning, removePlanning },
     detailsHeading, fragment, backNote: trail.length && activeSelection?.kind === 'note' ? backNote : undefined,
     planFromNote, closeDetails, scanTime,
+    graph, showInGraph, rememberGraph,
     search: { open: searchOpen, entries, onOpenChange: setSearchOpen, onPick: pickSearch, onRestoreFocus: restoreSearchFocus },
   }
 }

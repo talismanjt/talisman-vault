@@ -1,0 +1,76 @@
+.note-map {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+  container-type: inline-size;
+}
+
+.note-map canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  font-family: var(--body-font);
+  /* Resolve light-dark() and shell variables into concrete Canvas paint colors. */
+  color: var(--foreground);
+  background-color: color-mix(in srgb, var(--background) 68%, var(--inset));
+  border-width: 0;
+  border-color: var(--primary) var(--saddle) color-mix(in srgb, var(--muted) 78%, var(--primary)) var(--border-control);
+}
+.note-map canvas[data-hover="true"] { cursor: pointer; }
+.note-map canvas:active { cursor: grabbing; }
+.note-map canvas:focus-visible { outline-offset: -3px; }
+
+.note-map-tools, .note-map-hint {
+  position: absolute;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: inset 0 1px var(--shine, transparent), 0 3px 12px light-dark(#2e281012, #0003);
+  color: var(--muted);
+}
+.note-map-tools {
+  bottom: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  padding: 3px;
+}
+.note-map-tools span {
+  min-width: 4.5ch;
+  text-align: center;
+  font: 550 12px var(--body-font);
+  font-variant-numeric: tabular-nums;
+}
+.note-map-tools .button:last-child { position: relative; margin-left: 7px; gap: 6px; color: var(--foreground); }
+.note-map-tools .button:last-child::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  width: 1px;
+  height: 18px;
+  background: var(--line);
+}
+.note-map-hint {
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 9px;
+  font-size: 12px;
+  text-align: center;
+  pointer-events: none;
+}
+@media (prefers-reduced-transparency: no-preference) {
+  .shell:not([data-surface="solid"]) .note-map-tools { backdrop-filter: blur(var(--glass-blur)); }
+}
+@container (width < 560px) {
+  .note-map-tools { bottom: 9px; right: 9px; padding: 2px; }
+  .note-map-tools .button:last-child { padding-inline: 6px; }
+  .note-map-tools .button:last-child svg,
+  .note-map-tools .button:last-child::before { display: none; }
+}
+@container (width < 400px) {
+  .note-map-tools span { display: none; }
+}
