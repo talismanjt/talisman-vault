@@ -7,6 +7,7 @@ const vault: VaultApi = {
   refresh: () => ipcRenderer.invoke('vault:refresh'),
   openNote: path => ipcRenderer.invoke('vault:open', path),
   openVideo: id => ipcRenderer.invoke('vault:open-video', id),
+  projects: () => ipcRenderer.invoke('vault:projects'),
   savePlanning: (workspace, input, previous) => ipcRenderer.invoke('vault:save-planning', workspace, input, previous),
   removePlanning: (workspace, record) => ipcRenderer.invoke('vault:remove-planning', workspace, record),
   utilities: {

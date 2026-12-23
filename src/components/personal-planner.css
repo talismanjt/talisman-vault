@@ -5,6 +5,77 @@
   overflow-wrap: anywhere;
 }
 
+.planner-projects {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.planner-project-heading,
+.planner-project-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.planner-project-heading label {
+  font-weight: 650;
+}
+
+.planner-project-heading select {
+  min-height: 32px;
+  padding: 4px 8px;
+  background: var(--raised);
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.planner-project-purpose,
+.planner-project-error {
+  margin: 0;
+  color: var(--muted);
+}
+
+.planner-project-error {
+  color: var(--blocked);
+}
+
+.planner-project-tasks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.planner-project-tasks > div {
+  padding: 8px;
+  background: var(--raised);
+  border-radius: 7px;
+}
+
+.planner-project-tasks dt {
+  font-weight: 650;
+}
+
+.planner-project-tasks dt small,
+.planner-project-tasks dd {
+  color: var(--muted);
+}
+
+.planner-project-tasks dd {
+  margin: 4px 0 0;
+}
+
+.planner-project-tasks ul {
+  margin: 0;
+  padding-inline-start: 16px;
+}
+
 .planner-heading,
 .planner-summary,
 .planner-source-heading,

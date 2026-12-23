@@ -173,6 +173,20 @@ export interface VaultSnapshot {
   projectGraphs?: ProjectGraph[]
 }
 
+export interface PlannerProjectTasks {
+  now: string[]
+  next: string[]
+  blocked: string[]
+  done: string[]
+}
+
+/** Read-only project context for the planner, gathered from the Machine project folder. */
+export interface PlannerProject {
+  name: string
+  purpose: string
+  tasks: PlannerProjectTasks
+}
+
 export interface ProjectGraph {
   project: string
   sourcePath: string
@@ -188,6 +202,7 @@ export interface VaultApi {
   refresh(): Promise<VaultSnapshot | null>
   openNote(path: string): Promise<void>
   openVideo(id: string): Promise<void>
+  projects(): Promise<PlannerProject[]>
   savePlanning(workspace: PlanningWorkspace, input: PlanningDraft, previous?: Pick<PlanningRecord, 'id' | 'revision'>): Promise<VaultSnapshot>
   removePlanning(workspace: PlanningWorkspace, record: Pick<PlanningRecord, 'id' | 'revision'>): Promise<VaultSnapshot>
   utilities: UtilitiesApi

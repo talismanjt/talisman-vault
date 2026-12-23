@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { knownNoteUri, scanVault, validateVault } from './vault.js'
 import { changePlanning, isPlanningWorkspace, parsePlanningDraft } from './planning.js'
+import { scanProjects } from './projects.js'
 import { registerSettings } from './settings.js'
 
 const renderer = fileURLToPath(new URL('../../renderer/index.html', import.meta.url))
@@ -126,6 +127,10 @@ void app.whenReady().then(async () => {
     } catch {
       throw new Error('Could not open the note. Check that Obsidian is installed and the note is available.')
     }
+  })
+  ipcMain.handle('vault:projects', (event) => {
+    authorize(event)
+    return root ? scanProjects(root) : []
   })
   ipcMain.handle('vault:open-video', async (event, id: unknown) => {
     authorize(event)

@@ -12,6 +12,7 @@ import {
 } from '../../shared/contracts'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
+import { ProjectPlannerSelector } from './project-planner-selector'
 import './personal-planner.css'
 
 type PlanningStatus = PlanningDraft['status']
@@ -558,6 +559,7 @@ function PlannerWorkspace({
 
   return (
     <section className="personal-planner" data-workspace={workspace} aria-labelledby={headingId}>
+      <ProjectPlannerSelector />
       <div className="planner-heading">
         <div>
           <h2 id={headingId}>{view === 'Board' ? 'Planning board' : 'Planning agenda'}</h2>
