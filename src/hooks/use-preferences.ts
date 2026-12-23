@@ -1,30 +1,35 @@
 import { useEffect, useState } from 'react'
 import type { AppearancePreferences, VaultSnapshot } from '../../shared/contracts.js'
+import { defaultAppearance, normalizeAppearance } from '../../shared/appearance.js'
+import { isQuiet, remindersFor } from '../../shared/planning-details'
 
 export interface Preferences extends AppearancePreferences {
   refreshOnFocus: boolean
   notifyDue: boolean
   notifyHealth: boolean
+  notifySchedule: boolean
+  quietStart: string
+  quietEnd: string
 }
 
 const key = 'talisman-preferences-v1'
 const defaults: Preferences = {
-  layout: 'sidebar', surface: 'solid', opacity: 86, theme: 'system', motion: 'system',
-  refreshOnFocus: false, notifyDue: false, notifyHealth: false,
+  ...defaultAppearance,
+  refreshOnFocus: false, notifyDue: false, notifyHealth: false, notifySchedule: false, quietStart: '', quietEnd: '',
 }
+const clock = (value?: string) => typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : ''
 
 function readPreferences(): Preferences {
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? '{}') as Partial<Preferences>
     return {
-      layout: value.layout === 'island' ? 'island' : 'sidebar',
-      surface: value.surface === 'glass' ? 'glass' : 'solid',
-      opacity: typeof value.opacity === 'number' && Number.isFinite(value.opacity) ? Math.max(65, Math.min(100, value.opacity)) : defaults.opacity,
-      theme: value.theme === 'dark' || value.theme === 'light' ? value.theme : 'system',
-      motion: value.motion === 'full' || value.motion === 'reduced' ? value.motion : 'system',
+      ...normalizeAppearance(value),
       refreshOnFocus: value.refreshOnFocus === true,
       notifyDue: value.notifyDue === true,
       notifyHealth: value.notifyHealth === true,
+      notifySchedule: value.notifySchedule === true,
+      quietStart: clock(value.quietStart),
+      quietEnd: clock(value.quietEnd),
     }
   } catch {
     return defaults
@@ -33,25 +38,58 @@ function readPreferences(): Preferences {
 
 export function usePreferences(snapshot: VaultSnapshot | null) {
   const [preferences, setPreferences] = useState(readPreferences)
-  useEffect(() => localStorage.setItem(key, JSON.stringify(preferences)), [preferences])
+  useEffect(() => {
+    try { localStorage.setItem(key, JSON.stringify(preferences)) }
+    catch { /* Continue with the in-memory preference if profile storage is full. */ }
+  }, [preferences])
 
   useEffect(() => {
-    if (!snapshot) return
-    const date = new Date()
-    const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, '0')).join('-')
-    const due = snapshot.planning.Human.some(card => card.due && card.due <= day && card.status !== 'Done')
-    const health = snapshot.health.some(check => check.date === day && (check.status === 'failed' || check.status === 'warning'))
-    // Send at most one workspace notification per scan, preferring current health evidence.
-    for (const kind of ['health', 'due'] as const) {
-      if (kind === 'health' ? !preferences.notifyHealth || !health : !preferences.notifyDue || !due) continue
-      const delivered = `talisman-notify:${kind}:${snapshot.vaultId}`
-      if (localStorage.getItem(delivered) === day) continue
-      localStorage.setItem(delivered, day)
-      void window.vault.utilities.notify(kind).then(shown => {
-        if (!shown) localStorage.removeItem(delivered)
-      }).catch(() => localStorage.removeItem(delivered))
-      break
+    if (!snapshot || !(preferences.notifyDue || preferences.notifyHealth || preferences.notifySchedule)) return
+    const { vaultId, planning, health } = snapshot
+    let lastDay = ''
+    let scheduled: ReturnType<typeof remindersFor> = []
+    function check() {
+      const date = new Date()
+      if (isQuiet(date.toTimeString().slice(0, 5), preferences.quietStart, preferences.quietEnd)) return
+      const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, '0')).join('-')
+      const due = planning.Human.some(card => card.due && card.due <= day && card.status !== 'Done')
+      const warning = health.some(check => check.date === day && (check.status === 'failed' || check.status === 'warning'))
+      for (const kind of ['health', 'schedule', 'due'] as const) {
+        if (kind === 'health' && (!preferences.notifyHealth || !warning)) continue
+        if (kind === 'due' && (!preferences.notifyDue || !due)) continue
+        if (kind === 'schedule' && !preferences.notifySchedule) continue
+        const delivered = `talisman-notify:${kind}:${vaultId}`
+        try {
+          const previous = localStorage.getItem(delivered)
+          let next = day
+          if (kind === 'schedule') {
+            if (lastDay !== day) {
+              scheduled = [...planning.Human, ...planning.Machine].flatMap(card => remindersFor(card, day))
+              lastDay = day
+            }
+            const sent = JSON.parse(previous ?? '{}')
+            const ready = scheduled.filter(item => item.at <= date.getTime())
+            if (!ready.some(item => sent?.[item.key] !== item.at)) continue
+            next = JSON.stringify(Object.fromEntries(ready.map(item => [item.key, item.at])))
+          } else if (previous === day) continue
+          localStorage.setItem(delivered, next)
+          function retry() {
+            if (localStorage.getItem(delivered) !== next) return
+            if (previous === null) localStorage.removeItem(delivered)
+            else localStorage.setItem(delivered, previous)
+          }
+          void window.vault.utilities.notify(kind).then(shown => { if (!shown) retry() }, retry)
+          break
+        } catch { /* Skip alerts if duplicate prevention is unavailable. */ }
+      }
     }
-  }, [snapshot, preferences.notifyDue, preferences.notifyHealth])
+    check()
+    const timer = window.setInterval(check, 30_000)
+    window.addEventListener('focus', check)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', check)
+    }
+  }, [snapshot, preferences.notifyDue, preferences.notifyHealth, preferences.notifySchedule, preferences.quietStart, preferences.quietEnd])
   return [preferences, setPreferences] as const
 }

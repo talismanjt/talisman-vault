@@ -5,8 +5,12 @@ import type { VaultSnapshot } from '../../shared/contracts'
 import { markdownProse } from '../../shared/markdown'
 import { useCalendarDay } from '../hooks/use-calendar-day'
 import { pinKey, readPins, savePins as persistPins, starterTopics } from '../lib/tidbit-pins'
+import {
+  mappingLimit, readMappings, saveMappings, topicCandidates, validTopicLabel, type TopicMapping,
+} from '../lib/topic-mapping'
 import { Button } from './ui/button'
 import { VideoCard } from './video-library'
+import './human-today-media.css'
 
 interface HumanTodayMediaProps {
   snapshot: VaultSnapshot
@@ -65,11 +69,85 @@ function collectTidbits(snapshot: VaultSnapshot) {
   return pools
 }
 
+interface TopicMappingsProps {
+  vaultId: string
+  pins: string[]
+  tags: string[]
+  saved: TopicMapping[]
+  onSaved: (mappings: TopicMapping[]) => void
+}
+
+function TopicMappings({ vaultId, pins, tags, saved, onSaved }: TopicMappingsProps) {
+  const [draft, setDraft] = useState(saved)
+  const [selected, setSelected] = useState('')
+  const [message, setMessage] = useState('')
+  const [open, setOpen] = useState(false)
+  // An unpinned topic or temporarily missing tag can still be disconnected.
+  const topics = [...new Set([...pins.filter(validTopicLabel), ...saved.map(pair => pair.topic), ...draft.map(pair => pair.topic)])]
+  const topic = topics.includes(selected) ? selected : topics[0]
+  const checked = new Set(draft.filter(pair => pair.topic === topic).map(pair => pair.tag))
+  const previous = saved.filter(pair => pair.topic === topic).map(pair => pair.tag)
+  const available = new Set(tags)
+  const choices = [...new Set([...previous, ...tags, ...checked])].filter(tag => tag !== topic)
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved)
+
+  function toggle(tag: string) {
+    setMessage('')
+    setDraft(checked.has(tag)
+      ? draft.filter(pair => pair.topic !== topic || pair.tag !== tag)
+      : [...draft, { topic, tag }])
+  }
+
+  function save() {
+    try {
+      saveMappings(vaultId, draft)
+      onSaved(draft)
+      setMessage('Topic mappings saved.')
+    } catch {
+      setMessage('Mappings could not be saved on this Mac. Try again or revert your changes.')
+    }
+  }
+
+  return <details className="video-filters tidbit-mappings" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>Map tags to topics{dirty && ' · Unsaved mappings'}</summary>
+    <p className="muted">Include extra tags in a saved topic’s tidbits. Mappings stay on this Mac for this vault. Notes never change.</p>
+    {!topics.length ? <p>Save a pinned topic first.</p> : <>
+      <div className="video-facets">
+        <label>Saved topic
+          <select value={topic} onChange={event => setSelected(event.target.value)}>
+            {topics.map(name => <option key={name} value={name}>
+              {name}{!pins.includes(name) && ' (unpinned)'} · {draft.filter(pair => pair.topic === name).length}
+            </option>)}
+          </select>
+        </label>
+      </div>
+      {!pins.includes(topic) && <p className="muted">These mappings are inactive until you pin this topic again.</p>}
+      {choices.length ? <fieldset>
+        <legend>Extra tags for {topic}</legend>
+        <div className="tidbit-mapping-tags">
+          {open && choices.map(tag => <label key={tag}>
+            <input type="checkbox" checked={checked.has(tag)} onChange={() => toggle(tag)}
+              disabled={!checked.has(tag) && (draft.length >= mappingLimit || (!previous.includes(tag) && !pins.includes(topic)))} />
+            <span>{tag}{!available.has(tag) && ' (no current tidbits)'}</span>
+          </label>)}
+        </div>
+      </fieldset> : <p className="muted">No other tags have written tidbits yet.</p>}
+    </>}
+    {draft.length >= mappingLimit && <p>Remove a mapping to add another. Limit: {mappingLimit} per vault.</p>}
+    <div className="tidbit-pin-actions">
+      <Button variant="primary" disabled={!dirty} onClick={save}>Save mappings</Button>
+      <Button variant="ghost" disabled={!dirty} onClick={() => { setDraft(saved); setMessage('') }}>Revert mappings</Button>
+    </div>
+    <p role="status">{message}</p>
+  </details>
+}
+
 export function HumanTodayMedia({ snapshot, onOpenSource, onShowVideos }: HumanTodayMediaProps) {
   const watchDay = useCalendarDay('Asia/Manila')
   const key = pinKey(snapshot.vaultId)
   const [pins, setPins] = useState(() => readPins(key))
   const [draft, setDraft] = useState(pins)
+  const [mappings, setMappings] = useState(() => readMappings(snapshot.vaultId))
   const [cursor, setCursor] = useState(0)
   const [announcement, setAnnouncement] = useState('')
   const [storageError, setStorageError] = useState(false)
@@ -78,11 +156,12 @@ export function HumanTodayMedia({ snapshot, onOpenSource, onShowVideos }: HumanT
   const previewTrigger = useRef<HTMLButtonElement | null>(null)
   const previewTitle = useRef<HTMLHeadingElement>(null)
   const pools = useMemo(() => collectTidbits(snapshot), [snapshot])
+  const tags = useMemo(() => [...pools.keys()].sort(), [pools])
   const watched = snapshot.videos.filter(video => video.watchDates.includes(watchDay))
   const dayIndex = Math.floor(Date.parse(`${watchDay}T00:00:00Z`) / 86_400_000)
   const used = new Set<string>()
   const tidbits = draft.map(topic => {
-    const options = pools.get(topic)?.filter(item => !used.has(item.path)) ?? []
+    const options = topicCandidates(pools, topic, mappings).filter(item => !used.has(item.path))
     const item = options.length ? options[((dayIndex + cursor) % options.length + options.length) % options.length] : undefined
     if (item) used.add(item.path)
     return { topic, item }
@@ -142,7 +221,7 @@ export function HumanTodayMedia({ snapshot, onOpenSource, onShowVideos }: HumanT
       <details className="video-filters">
         <summary>Pin topics</summary>
         <div className="video-topic-buttons" role="group" aria-label="Pin up to eight topics">
-          {[...new Set([...starterTopics, ...pins, ...draft, ...[...pools.keys()].sort()])].map(topic => <Button key={topic} variant="outline"
+          {[...new Set([...starterTopics, ...pins, ...draft, ...tags])].map(topic => <Button key={topic} variant="outline"
             disabled={draft.length >= 8 && !draft.includes(topic)} aria-pressed={draft.includes(topic)} onClick={() => togglePin(topic)}>{topic}</Button>)}
         </div>
         <div className="tidbit-pin-actions">
@@ -152,6 +231,8 @@ export function HumanTodayMedia({ snapshot, onOpenSource, onShowVideos }: HumanT
         </div>
       </details>
       {storageError && <p role="status">Topic preferences could not be saved on this Mac.</p>}
+      <TopicMappings vaultId={snapshot.vaultId} pins={pins} tags={tags.filter(validTopicLabel)}
+        saved={mappings} onSaved={setMappings} />
     </section>
     <section className="human-surface" aria-labelledby="watched-today">
       <div className="machine-section-header">

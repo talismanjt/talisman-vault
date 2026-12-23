@@ -2,6 +2,8 @@ import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState, type React
 import { baseViewNames, evaluateBase } from '../../shared/base-tables'
 import type { VaultNote, VaultSnapshot } from '../../shared/contracts'
 import { createLinkResolver, linkedTargets } from '../../shared/graph'
+import { useAttachmentPreview } from './library/attachment-preview'
+import { imageName } from './library/attachment-targets'
 import { Button } from './ui/button'
 import './note-reader.css'
 
@@ -79,12 +81,14 @@ function excerpt(body: string, anchor: string) {
 
 // Render a small, inert subset. No HTML injection, URL loading, or plugin execution.
 function content(note: VaultNote, fragment: string, notes: VaultNote[], resolve: ReturnType<typeof createLinkResolver>,
-  indexed: Map<string, VaultNote>, follow: Follow, embedded = false): ReactNode {
+  indexed: Map<string, VaultNote>, follow: Follow, preview?: ReturnType<typeof useAttachmentPreview>): ReactNode {
+  const embedded = !preview
   if (/\.base$/i.test(note.path)) return <BaseTable base={note} context={note} view={fragment} notes={notes} indexed={indexed} follow={follow} />
   const lines = excerpt(note.body, fragment)
   if (!lines.length) return <p>Section unavailable. Open the full note or check its source.</p>
   const output: ReactNode[] = []
   let embeds = 0
+  let images = 0
   function inline(text: string) {
     const tokens = /`([^`\n]+)`|\*\*([^*\n]+)\*\*|!?\[\[([^[\]\n]+)\]\]|!?\[([^[\]\n]*)\]\(([^()\n]+)\)/g
     const nodes: ReactNode[] = []
@@ -98,6 +102,12 @@ function content(note: VaultNote, fragment: string, notes: VaultNote[], resolve:
       else if (strong) nodes.push(<strong key={key}>{strong}</strong>)
       else {
         const [target, alias] = (wiki ?? markdown).split('|')
+        if (raw.startsWith('!') && imageName.test(target)) {
+          const caption = alias || label || target
+          nodes.push(preview ? preview(target, caption, images++) :
+            <span className="muted" key={key}>{caption} · Open the note to view this image</span>)
+          continue
+        }
         const link = markdown && !/^(?:00(?: |%20)Human\/|01(?: |%20)Machine\/|\.|#)/i.test(target) ? `./${target}` : target
         let anchor = ''
         const result = resolve(note.path, link, value => { anchor = value })
@@ -129,7 +139,7 @@ function content(note: VaultNote, fragment: string, notes: VaultNote[], resolve:
       if (i < limit) i++
     } else if (title) {
       if (key || title[2] !== note.title || fragment) output.push(<h3 key={key} data-depth={title[1].length}>{inline(title[2])}</h3>)
-    } else if (embed && !embedded && embeds++ < 4) {
+    } else if (embed && !imageName.test(embed[1]) && !embedded && embeds++ < 4) {
       let anchor = ''
       const target = resolve(note.path, embed[1], value => { anchor = value })
       const source = target.status === 'resolved' && indexed.get(target.path)
@@ -138,7 +148,7 @@ function content(note: VaultNote, fragment: string, notes: VaultNote[], resolve:
         output.push(<BaseTable key={key} base={source} view={anchor} context={note} notes={notes} indexed={indexed} follow={follow} />)
       } else output.push(<section className="reader-inset" key={key}>
         <button onClick={() => follow(source.path, anchor)}>{source.title}</button>
-        {content(source, anchor, notes, resolve, indexed, follow, true)}
+        {content(source, anchor, notes, resolve, indexed, follow)}
       </section>)
     } else if (line.includes('|') && /^\s*\|?\s*:?-{3,}:?\s*\|/.test(lines[i] ?? '')) {
       i++
@@ -169,6 +179,7 @@ function content(note: VaultNote, fragment: string, notes: VaultNote[], resolve:
 
 export default function NoteReader({ note, snapshot, fragment, onFollow }: ReaderProps) {
   const [source, setSource] = useState(false)
+  const preview = useAttachmentPreview(snapshot.vaultId, note)
   const pane = useRef<HTMLDivElement>(null)
   const { notes, indexed, resolve } = useMemo(() => {
     const notes = [...snapshot.humanNotes, ...snapshot.machineNotes ?? []]
@@ -179,6 +190,14 @@ export default function NoteReader({ note, snapshot, fragment, onFollow }: Reade
       const link = resolve(other.path, target)
       return link.status === 'resolved' && link.path === note.path
     })), [notes, resolve, note.path])
+  const logs = useMemo(() => {
+    const books = snapshot.books ?? []
+    const book = books.find(item => item.path === note.path)
+    if (!book || books.some(item => item.path !== book.path && item.title === book.title)) return []
+    const folder = `00 Human/2 - Source Material/Books/Reading Logs/${book.title}/`
+    return snapshot.humanNotes.filter(item => item.path.startsWith(folder) && /\.md$/i.test(item.path))
+      .sort((a, b) => b.path.localeCompare(a.path, undefined, { numeric: true }))
+  }, [snapshot, note.path])
   function follow(path: string, anchor = '') {
     onFollow(path, anchor, pane.current?.scrollTop ?? 0)
   }
@@ -200,7 +219,12 @@ export default function NoteReader({ note, snapshot, fragment, onFollow }: Reade
       {source ? <><small>Indexed body · open in Obsidian for full properties</small><pre>{note.body}</pre></> : <>
         {note.properties && <dl className="detail-fields">{Object.entries(note.properties).map(([key, value]) =>
           <div key={key}><dt>{key}</dt><dd>{Array.isArray(value) ? value.join(', ') : String(value)}</dd></div>)}</dl>}
-        {content(note, fragment, notes, resolve, indexed, follow)}
+        {content(note, fragment, notes, resolve, indexed, follow, preview)}
+        {!!logs.length && <details>
+          <summary>Reading history · {logs.length}</summary>
+          <p>From the matching Reading Logs folder, by filename.</p>
+          {logs.map(log => <p key={log.path}><button onClick={() => follow(log.path)}>{log.title} · {log.path.split('/').at(-1)}</button></p>)}
+        </details>}
       </>}
       <details><summary>Backlinks · {backlinks.length}</summary>
         {backlinks.map(item => <p key={item.path}><button onClick={() => follow(item.path)}>{item.title} · {item.path}</button></p>)}

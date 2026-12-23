@@ -67,6 +67,11 @@ export function AboutGuide() {
     <details className="settings-disclosure">
       <summary>Human and Machine boundaries</summary>
       <p><strong>Human</strong> is the owner’s library. Talisman Vault does not modify its original notes. Editing a planner card changes a separate Markdown record in <code>01 Machine/Planner</code>. The project board and workflow canvas reflect recorded evidence; viewing them does not run workflows.</p>
+      <p>Use ⌘N to capture a card. Open a note or project task and choose <strong>Plan a follow-up</strong> to keep its link. Save edits to notes in Obsidian, then check for changes in Library.</p>
+      <p>Week and Month show scheduled time. A deadline stays fixed when you move work. Use <strong>Repeating work</strong> to complete, move or skip a date. Done ends the whole series. Turn on scheduled alerts in Notifications and allow them in macOS. Leave the app open for timely alerts.</p>
+      <p>List and Review let you preview a batch of up to 100 cards. Check hidden selections before confirming. Batch history offers Undo while those versions are still current.</p>
+      <p>In Watch history, preview the selected Manila dates before removal. With a compatible importer, <strong>Removed watches</strong> can restore them after restart. Keep the importer recovery folder. Only Machine records change.</p>
+      <p>Backup ZIPs are unencrypted. Choose a private destination outside the vault. Scheduling is optional and needs the app open. Recover to a separate folder and review the files before copying anything back.</p>
     </details>
     <details className="settings-disclosure">
       <summary>Backups and recovery</summary>
@@ -78,11 +83,11 @@ export function AboutGuide() {
     </details>
     <details className="settings-disclosure">
       <summary>Privacy and internet use</summary>
-      <p>Notes are indexed on this Mac. The app does not send their text with release checks or thumbnail requests. Video thumbnails may contact YouTube. Opening a link hands it to Obsidian or your browser; checking releases uses your existing GitHub CLI sign-in.</p>
+      <p>Notes are indexed on this Mac. Release checks use public GitHub metadata. Book covers and video thumbnails can contact Open Library and YouTube. Desktop Glass and Layered Glass can show colors from other windows. Choose Solid under Appearance for privacy.</p>
     </details>
     <details className="settings-disclosure">
       <summary>Troubleshooting</summary>
-      <p>For missing notes, confirm the vault root, let iCloud download the affected files in Finder, and choose <strong>Refresh index</strong>. If a source does not open, open the same vault in Obsidian first. If release checks fail, confirm GitHub CLI is installed and signed in; the source repository is public.</p>
+      <p>For missing notes, confirm the vault root, let iCloud download the affected files in Finder, and choose <strong>Refresh index</strong>. If a source does not open, open the same vault in Obsidian first. If release checks fail, check your connection and retry. You can check public releases while signed out.</p>
     </details>
   </section>
 }

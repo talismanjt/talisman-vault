@@ -39,6 +39,31 @@ test('planner Markdown round trips, rejects stale writes, and archives without e
   }
 })
 
+test('a zoned appointment and estimate survive a scan and move, then clear without shifting the deadline', async t => {
+  const root = await createVault()
+  t.after(() => rm(root, { force: true, recursive: true }))
+  const scan = await scanVault(root)
+  const timing = { scheduledDay: '2027-01-12', scheduledTime: '08:05', timeZone: 'Asia/Manila', estimateMinutes: 55 }
+  const appointment = { ...draft, ...timing }
+  for (const [scheduledDay, scheduledTime] of [['2027-03-14', '02:15'], ['2027-11-07', '01:30']]) {
+    assert.throws(() => parsePlanningDraft({ ...appointment, scheduledDay, scheduledTime, timeZone: 'America/New_York' }), /exactly once/)
+  }
+  for (const invalid of [{ scheduledTime: '24:00' }, { timeZone: 'Bad/TimeZone' }, { timeZone: undefined },
+    { scheduledDay: undefined }, { estimateMinutes: 0 }, { estimateMinutes: 2.5 }, { estimateMinutes: 1441 }]) {
+    assert.throws(() => parsePlanningDraft({ ...appointment, ...invalid }))
+  }
+  await changePlanning(scan.root, 'Human', appointment, undefined, scan.readPlanning)
+  const [saved] = (await scanVault(root)).snapshot.planning.Human
+  await changePlanning(scan.root, 'Human', { ...saved, status: 'Done' }, saved, scan.readPlanning)
+  const [done] = (await scanVault(root)).snapshot.planning.Human
+  for (const [key, value] of Object.entries(timing)) assert.equal(done[key], value)
+  await changePlanning(scan.root, 'Human', draft, done, scan.readPlanning)
+  const [cleared] = (await scanVault(root)).snapshot.planning.Human
+  for (const key of Object.keys(timing)) assert.equal(cleared[key], undefined)
+  assert.equal(cleared.due, draft.due)
+  assert.equal(await readFile(join(root, humanPath), 'utf8'), fixtureNotes[humanPath])
+})
+
 test('project and passage links are distinct from source paths and can be cleared', async t => {
   const root = await createVault()
   t.after(() => rm(root, { force: true, recursive: true }))

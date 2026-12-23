@@ -16,6 +16,17 @@ const intelligence = `${projects}/Machine Intelligence`
 const briefs = `${intelligence}/Briefs`
 const workflows = '01 Machine/Workflows'
 
+async function lastIntake(root: string): Promise<VaultSnapshot['lastIntake']> {
+  try {
+    const bytes = await readBoundedFile(root, `${workflows}/YouTube Import/.last-intake.json`, 1024)
+    const { version, at, day, entries, pending } = JSON.parse(bytes.toString('utf8'))
+    if (version !== 1 || typeof at !== 'string' || new Date(at).toISOString() !== at || Date.parse(at) > Date.now()
+      || typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || new Date(day).toISOString().slice(0, 10) !== day
+      || !Number.isSafeInteger(entries) || entries < 0 || !Number.isSafeInteger(pending) || pending < 0 || pending > entries) return
+    return { at, day, entries, pending }
+  } catch { return undefined }
+}
+
 function linkTargets(text: string) {
   return [...text.matchAll(/\[\[([^|\]]+)(?:\|[^\]]*)?\]\]/g)].map(match => match[1].trim())
 }
@@ -197,6 +208,7 @@ export async function scanVault(chosenRoot: string) {
 
   const insights = await scanInsights({ entries, note }, workflowRecords, brief, humanVideoNotes)
   const snapshot: VaultSnapshot = {
+    lastIntake: await lastIntake(root),
     vaultId: createHash('sha256').update(root).digest('hex'),
     vaultName: basename(resolve(root)),
     scannedAt: new Date().toISOString(),

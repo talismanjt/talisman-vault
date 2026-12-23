@@ -1,13 +1,18 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, powerMonitor, shell } from 'electron'
 import { lstat, readFile, realpath, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { knownNoteUri, scanVault, validateVault } from './vault.js'
 import {
-  changePlanning, isPlanningWorkspace, listArchivedPlanning, parsePlanningDraft, planningWorkspaces, recoverPlanning, restorePlanning,
+  changePlanning, isPlanningWorkspace, listArchivedPlanning, parsePlanningDraft, planningRevision, planningWorkspaces, recoverPlanning, restorePlanning,
 } from './planning.js'
-import type { PlanningWorkspace } from '../shared/contracts.js'
+import { planningStatuses, type PlanningWorkspace, type PlanningBatchItem, type WatchSelection } from '../shared/contracts.js'
+import { changeBatch, batchHistory, undoBatch } from './planner-batch.js'
+import { watchState, removeWatches, undoWatches } from './watch-recovery.js'
+import { pending as pendingWatch } from './watch-files.js'
 import { registerSettings } from './settings.js'
+import { validateLinks } from '../shared/planning-details.js'
+import { readAttachment } from './attachments.js'
 
 const renderer = fileURLToPath(new URL('../../renderer/index.html', import.meta.url))
 const preload = fileURLToPath(new URL('./preload.cjs', import.meta.url))
@@ -16,7 +21,13 @@ let root: string | undefined
 let current: Scan | undefined
 let refresh: Promise<Scan> | undefined
 let choosing = false
-let savingPlanner = false
+let changingVault = false
+let historyReads = Promise.resolve()
+function readHistory<T>(read: () => Promise<T>) {
+  const request = historyReads.then(read)
+  historyReads = request.then(() => {}, () => {})
+  return request
+}
 
 const settingsPath = () => join(app.getPath('userData'), 'vault-location.json')
 
@@ -37,7 +48,15 @@ async function connect(path: string) {
       blocked[workspace] = `${workspace} Planner is read-only. Check that the active cards, Archive and .recovery files in 01 Machine/Planner are downloaded and consistent, then refresh. Keep both copies if they differ.`
     }
   }
+  // An interrupted transaction may have changed history before publishing its log.
+  const pending = await lstat(join(validated, pendingWatch)).catch(error => error.code === 'ENOENT' ? null : true)
+  let watchConflict = false
+  if (pending) {
+    try { await watchState(validated) } catch { watchConflict = true }
+  }
   const scan = await scanVault(validated)
+  if (watchConflict) scan.snapshot.diagnostics?.push({ path: '01 Machine/Workflows/YouTube Import',
+    kind: 'conflict', reason: 'Watch history may be incomplete. Check the importer and recovery files, then refresh.' })
   for (const workspace of planningWorkspaces) {
     const path = `01 Machine/Planner/${workspace}`
     const reason = blocked[workspace]
@@ -52,7 +71,7 @@ async function connect(path: string) {
 
 async function snapshot(force = false) {
   if (!root) return null
-  if (savingPlanner || choosing) return current?.snapshot ?? null
+  if (changingVault || choosing) return current?.snapshot ?? null
   if (current && !force) return current.snapshot
   const pending = refresh ??= connect(root)
   try {
@@ -68,6 +87,18 @@ async function snapshot(force = false) {
   }
 }
 
+const glassRequests = new WeakMap<BrowserWindow, boolean>()
+function applyMaterial(window: BrowserWindow) {
+  const reduceTransparency = nativeTheme.prefersReducedTransparency || nativeTheme.shouldUseHighContrastColors
+  let desktop = process.platform === 'darwin' && !reduceTransparency && glassRequests.get(window) === true
+  if (process.platform === 'darwin') {
+    try { window.setVibrancy(desktop ? 'under-window' : null) }
+    catch { desktop = false }
+  }
+  window.setBackgroundColor(desktop ? '#00000000' : '#15130c')
+  return { desktop, reduceTransparency, onBattery: powerMonitor.isOnBatteryPower() }
+}
+
 function configureWindow() {
   const window = new BrowserWindow({
     width: 1440,
@@ -75,6 +106,7 @@ function configureWindow() {
     minWidth: 720,
     minHeight: 520,
     backgroundColor: '#15130C',
+    visualEffectState: 'followWindow',
     webPreferences: {
       preload,
       sandbox: true,
@@ -85,6 +117,17 @@ function configureWindow() {
     },
   })
   const contents = window.webContents
+  const refreshMaterial = () => {
+    if (!window.isDestroyed() && !contents.isDestroyed()) contents.send('window:material', applyMaterial(window))
+  }
+  nativeTheme.on('updated', refreshMaterial)
+  powerMonitor.on('on-battery', refreshMaterial)
+  powerMonitor.on('on-ac', refreshMaterial)
+  window.on('closed', () => {
+    nativeTheme.off('updated', refreshMaterial)
+    powerMonitor.off('on-battery', refreshMaterial)
+    powerMonitor.off('on-ac', refreshMaterial)
+  })
   contents.setWindowOpenHandler(() => ({ action: 'deny' }))
   contents.on('will-navigate', event => event.preventDefault())
   contents.on('will-attach-webview', event => event.preventDefault())
@@ -119,6 +162,12 @@ async function start() {
     return window
   }
   registerSettings(authorize, () => root)
+  ipcMain.handle('window:glass', (event, enabled: unknown) => {
+    const window = authorize(event)
+    if (typeof enabled !== 'boolean') throw new Error('Invalid appearance setting.')
+    glassRequests.set(window, enabled)
+    return applyMaterial(window)
+  })
 
   ipcMain.handle('vault:snapshot', event => {
     authorize(event)
@@ -130,7 +179,7 @@ async function start() {
   })
   ipcMain.handle('vault:choose', async event => {
     const window = authorize(event)
-    if (choosing || savingPlanner) return current?.snapshot ?? null
+    if (choosing || changingVault) return current?.snapshot ?? null
     choosing = true
     try {
       const result = await dialog.showOpenDialog(window, {
@@ -153,6 +202,20 @@ async function start() {
     } finally {
       choosing = false
     }
+  })
+  ipcMain.handle('vault:attachment', async (event, vaultId: unknown, path: unknown, target: unknown) => {
+    authorize(event)
+    const scan = current
+    if (!scan || scan.snapshot.vaultId !== vaultId || choosing || typeof path !== 'string' || !/\.md$/i.test(path)
+      || typeof target !== 'string' || !target || target.length > 1024) throw new Error('Check the selected note.')
+    const notes = path.startsWith('00 Human/') ? scan.snapshot.humanNotes : scan.snapshot.machineNotes
+    const source = notes?.find(note => note.path === path)
+    if (!source) throw new Error('Refresh the selected note.')
+    try {
+      const data = await readAttachment(scan.root, source.path, source.body, target)
+      if (choosing || current !== scan) throw new Error()
+      return data
+    } catch { throw new Error('Image unavailable. Check the original in Obsidian.') }
   })
   ipcMain.handle('vault:open', async (event, path: unknown, vaultId: unknown) => {
     authorize(event)
@@ -201,32 +264,109 @@ async function start() {
     await shell.openExternal(`https://www.youtube.com/watch?v=${id}`)
   })
 
+  async function withWatchStore<T>(event: Electron.IpcMainInvokeEvent, vaultId: unknown, action: (path: string) => Promise<T>) {
+    authorize(event)
+    const scan = current
+    if (!scan || scan.snapshot.vaultId !== vaultId || scan.root !== root) throw new Error('Check the connected vault.')
+    if (choosing || changingVault) throw new Error('Another vault change is in progress.')
+    changingVault = true
+    try {
+      if (refresh) await refresh.catch(() => {})
+      if (current?.root !== scan.root || await validateVault(scan.root) !== scan.root) throw new Error('Check the connected vault.')
+      return await action(scan.root)
+    } finally {
+      changingVault = false
+    }
+  }
+  ipcMain.handle('vault:watch-state', (event, vaultId: unknown) => withWatchStore(event, vaultId, watchState))
+  ipcMain.handle('vault:remove-watches', (event, vaultId: unknown, rows: unknown) =>
+    withWatchStore(event, vaultId, path => {
+      if (!Array.isArray(rows) || !rows.length || rows.length > 1000) throw new Error('Choose 1 to 1,000 watch records.')
+      const seen = new Set<string>()
+      const selection = rows.map((row): WatchSelection => {
+        if (!row || typeof row !== 'object') throw new Error('Invalid watch selection.')
+        const { id, day, revision } = row
+        if (typeof id !== 'string' || !/^[\w-]{11}$/.test(id) ||
+            typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+            new Date(`${day}T00:00:00Z`).toJSON()?.slice(0, 10) !== day ||
+            typeof revision !== 'string' || !revision || revision.length > 160 ||
+            seen.has(`${day}:${id}`)) throw new Error('Invalid watch selection.')
+        seen.add(`${day}:${id}`)
+        return { id, day, revision }
+      })
+      return removeWatches(path, selection)
+    }))
+  ipcMain.handle('vault:undo-watches', (event, vaultId: unknown, archiveId: unknown) =>
+    withWatchStore(event, vaultId, path => {
+      if (typeof archiveId !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(archiveId)) throw new Error('Invalid watch archive.')
+      return undoWatches(path, archiveId)
+    }))
+
   async function commitPlanning(scan: Scan, workspace: PlanningWorkspace,
-    change: () => Promise<{ id: string; record: { revision: string } | null }>) {
-    if (choosing || savingPlanner || current !== scan) throw new Error('Another vault change is in progress.')
+    change: () => Promise<{ id: string; record: { revision: string } | null } | PlanningBatchItem[]>) {
+    if (choosing || changingVault || current !== scan) throw new Error('Another vault change is in progress.')
     const reason = scan.snapshot.planningBlocked?.[workspace]
     if (reason) throw new Error(reason)
-    savingPlanner = true
+    changingVault = true
     // An earlier read must never replace the inventory built from the committed files.
+    const priorScan = refresh
     refresh = undefined
     try {
-      const { id, record } = await change()
+      await priorScan?.catch(() => {})
+      await historyReads
+      const result = await change()
       try {
         current = await connect(scan.root)
-        const actual = current.snapshot.planning[workspace].find(card => card.id === id)
-        if (current.snapshot.planningBlocked?.[workspace] || actual?.revision !== record?.revision) throw new Error()
+        const actual = new Map(current.snapshot.planning[workspace].map(card => [card.id, card.revision]))
+        const expected = Array.isArray(result) ? result : [{ id: result.id, revision: result.record?.revision }]
+        if (current.snapshot.planningBlocked?.[workspace] || expected.some(item => actual.get(item.id) !== item.revision)) throw new Error()
         return current.snapshot
       } catch {
         current = undefined
         throw new Error('The change was saved. Refresh the vault before making another change.')
       }
     } finally {
-      savingPlanner = false
+      changingVault = false
     }
   }
+  function batchTarget(event: Electron.IpcMainInvokeEvent, vaultId: unknown, workspace: unknown) {
+    authorize(event)
+    if (!current || current.snapshot.vaultId !== vaultId || !isPlanningWorkspace(workspace)) throw new Error('Check the connected vault.')
+    return { scan: current, workspace }
+  }
+  ipcMain.handle('vault:batch-history', async (event, area: unknown, vaultId: unknown) => {
+    const { scan, workspace } = batchTarget(event, vaultId, area)
+    const receipts = await readHistory(() => batchHistory(scan.root, workspace))
+    if (current?.root !== scan.root) throw new Error('The connected vault changed.')
+    return receipts
+  })
+  ipcMain.handle('vault:change-batch', (event, area: unknown, vaultId: unknown, rows: unknown, input: unknown) => {
+    const { scan, workspace } = batchTarget(event, vaultId, area)
+    if (!Array.isArray(rows) || !rows.length || rows.length > 100 || !input || typeof input !== 'object' ||
+        Object.keys(input).length !== 1) throw new Error('Check the selected cards and action.')
+    const action = 'status' in input ? planningStatuses.find(status => status === input.status) : undefined
+    const day = 'scheduledDay' in input ? input.scheduledDay : null
+    if (!action && (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day))) throw new Error('Invalid planner change.')
+    const revisions = new Map(scan.snapshot.planning[workspace].map(card => [card.id, card.revision]))
+    const items = rows.map((row): PlanningBatchItem => {
+      if (!row || typeof row.id !== 'string' || typeof row.revision !== 'string' || revisions.get(row.id) !== row.revision) {
+        throw new Error('A selected card changed. Refresh and review your selection.')
+      }
+      revisions.delete(row.id)
+      return { id: row.id, revision: row.revision }
+    })
+    return commitPlanning(scan, workspace, () => changeBatch(scan.root, workspace, items,
+      action ? { status: action } : { scheduledDay: String(day) }))
+  })
+  ipcMain.handle('vault:undo-batch', (event, area: unknown, vaultId: unknown, id: unknown, revision: unknown) => {
+    const { scan, workspace } = batchTarget(event, vaultId, area)
+    if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id)) throw new Error('Invalid batch.')
+    if (typeof revision !== 'string' || !/^[a-f0-9]{64}$/.test(revision)) throw new Error('Refresh the batch preview.')
+    return commitPlanning(scan, workspace, () => undoBatch(scan.root, workspace, id, revision, scan.snapshot.planning[workspace]))
+  })
   async function mutatePlanning(workspace: unknown, vaultId: unknown, input: unknown, previous: unknown, removing: boolean) {
     if (!root || !current || current.snapshot.vaultId !== vaultId || !isPlanningWorkspace(workspace)) throw new Error('Check the connected vault.')
-    if (choosing || savingPlanner) throw new Error('Another vault change is in progress.')
+    if (choosing || changingVault) throw new Error('Another vault change is in progress.')
     const scan = current
     const { snapshot: indexed, readPlanning } = scan
     const draft = removing ? null : parsePlanningDraft(input)
@@ -234,8 +374,8 @@ async function start() {
       record.id === (previous as typeof record | null)?.id && record.revision === (previous as typeof record | null)?.revision)
     if (draft?.source && (draft.source !== existing?.source ||
         (draft.sourceFragment && draft.sourceFragment !== existing?.sourceFragment)) &&
-        !indexed.humanNotes.some(note => note.path === draft.source)) {
-      throw new Error('That Human source is not in the current vault.')
+        !(workspace === 'Human' ? indexed.humanNotes : indexed.machineNotes)?.some(note => note.path === draft.source)) {
+      throw new Error(`That ${workspace} source is not in the current vault.`)
     }
     if (draft?.linkedProject && draft.linkedProject !== existing?.linkedProject &&
         !scan.plannerProjects.some(project => `01 Machine/Projects/${project.name}` === draft.linkedProject)) {
@@ -244,13 +384,21 @@ async function start() {
     if (previous !== undefined && !existing) {
       throw new Error('That planner record is no longer current. Refresh the vault and try again.')
     }
-    return commitPlanning(scan, workspace, () => changePlanning(scan.root, workspace, draft, previous, readPlanning))
+    return commitPlanning(scan, workspace, async () => {
+      if (draft) {
+        for (const dependency of validateLinks(indexed.planning[workspace], draft, existing)) {
+          const text = await readPlanning(dependency.path)
+          if (text === null || planningRevision(text) !== dependency.revision) throw new Error('A dependency changed. Refresh the planner.')
+        }
+      }
+      return changePlanning(scan.root, workspace, draft, previous, readPlanning)
+    })
   }
   ipcMain.handle('vault:archived-planning', async (event, workspace: unknown, vaultId: unknown) => {
     authorize(event)
     const scan = current
     if (!scan || scan.snapshot.vaultId !== vaultId || !isPlanningWorkspace(workspace)) throw new Error('Check the connected vault.')
-    const cards = await listArchivedPlanning(scan.root, workspace)
+    const cards = await readHistory(() => listArchivedPlanning(scan.root, workspace))
     if (current?.snapshot.vaultId !== vaultId) throw new Error('The connected vault changed.')
     return cards
   })

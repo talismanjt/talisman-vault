@@ -492,7 +492,9 @@ kbd {
   .note-row > .project-tag { display: none; }
 }
 
-:root[data-motion="reduced"] {
+:root[data-motion="cinematic"] { --motion-state: 170ms; --motion-enter: 340ms; --motion-exit: 220ms; }
+:root[data-motion="minimal"] { --motion-state: 60ms; --motion-enter: 0ms; --motion-exit: 0ms; }
+:root[data-motion="off"] {
   --motion-state: 0ms;
   --motion-enter: 0ms;
   --motion-exit: 0ms;
@@ -500,7 +502,7 @@ kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root:not([data-motion="full"]) {
+  :root {
     --motion-state: 0ms;
     --motion-enter: 0ms;
     --motion-exit: 0ms;

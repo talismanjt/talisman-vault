@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type Ref, type R
 import type { AppearancePreferences, VaultSnapshot } from '../../shared/contracts.js'
 import { pageLabels, type Page, type View, type Workspace } from '../lib/workspace'
 import { Button } from './ui/button'
+import { MaterialContext, useMaterial } from '../hooks/use-material'
 import keeper from '../assets/vault-keeper.svg'
 import './shell-appearance.css'
 
@@ -42,7 +43,51 @@ export function Shell({
   const shell = useRef<HTMLDivElement>(null)
   const navigation = useRef<HTMLElement>(null)
   const previousWorkspace = useRef(view.workspace)
-  const { layout, surface, opacity, theme, motion } = appearance
+  const { layout, opacity, theme, tint, intensity, saturation, depth, blur } = appearance
+  const material = useMaterial(appearance)
+  const { surface, motion, economy } = material
+  const illustrated = surface === 'illustrated' || surface === 'layered'
+  const art = useRef<HTMLImageElement>(null)
+
+  useLayoutEffect(() => {
+    const node = shell.current
+    if (!node) return
+    function visibility() {
+      if (node) node.dataset.inactive = String(document.hidden || !document.hasFocus())
+    }
+    visibility()
+    window.addEventListener('focus', visibility)
+    window.addEventListener('blur', visibility)
+    document.addEventListener('visibilitychange', visibility)
+    return () => {
+      window.removeEventListener('focus', visibility)
+      window.removeEventListener('blur', visibility)
+      document.removeEventListener('visibilitychange', visibility)
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    const image = art.current
+    if (!image || !depth || (motion !== 'cinematic' && motion !== 'balanced')) return
+    let frame = 0
+    let x = 0, y = 0
+    const shift = depth * (motion === 'cinematic' ? 0.24 : 0.12)
+    function move(event: PointerEvent) {
+      if (document.hidden || !document.hasFocus() || event.buttons) return
+      x = (0.5 - event.clientX / innerWidth) * shift
+      y = (0.5 - event.clientY / innerHeight) * shift
+      if (!frame) frame = requestAnimationFrame(() => {
+        frame = 0
+        if (image) image.style.translate = `${x}px ${y}px`
+      })
+    }
+    window.addEventListener('pointermove', move, { passive: true })
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('pointermove', move)
+      image.style.translate = ''
+    }
+  }, [illustrated, motion, depth])
   const pages: Page[] = view.workspace === 'Machine'
     ? ['today', 'kanban', 'planner', 'projects', 'library', 'health', 'operations', 'graph', 'settings']
     : ['today', 'planner', 'youtube', 'library', 'graph', 'settings']
@@ -89,7 +134,7 @@ export function Shell({
     })
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
     const cancelIfReduced = () => {
-      if (motion === 'system' && reduced.matches) animation.cancel()
+      if (reduced.matches) animation.cancel()
     }
     reduced.addEventListener('change', cancelIfReduced)
     return () => {
@@ -99,8 +144,15 @@ export function Shell({
   }, [view.workspace, motion])
 
   return (
+    <MaterialContext.Provider value={material}>
     <div ref={shell} className="shell" data-workspace={view.workspace} data-compact={collapsed}
-      data-layout={layout} data-surface={surface} style={{ '--glass-opacity': `${opacity}%` } as CSSProperties}>
+      data-layout={layout} data-surface={surface} data-economy={economy} style={{
+        '--glass-opacity': `${opacity}%`, '--glass-tint': `${tint * 0.22}%`,
+        '--art-opacity': intensity / (surface === 'layered' ? 125 : 100),
+        '--art-saturation': `${saturation}%`, '--glass-depth': depth / 100,
+        '--glass-blur': `${economy ? 0 : blur}px`,
+      } as CSSProperties}>
+      {illustrated && <img ref={art} src={material.picture} className="vault-landscape" alt="" onError={material.onError} />}
       <a className="skip" href="#main-content" onClick={(event) => {
         // Keep the renderer's file URL unchanged for IPC origin checks.
         event.preventDefault()
@@ -166,5 +218,6 @@ export function Shell({
       </nav>
       {children}
     </div>
+    </MaterialContext.Provider>
   )
 }

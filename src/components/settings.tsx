@@ -1,13 +1,14 @@
-import { Archive, Bell, Database, FolderDown, GitBranch, Info, Monitor, RefreshCw, UserRound } from 'lucide-react'
+import { Archive, Bell, Database, GitBranch, Info, Monitor, RefreshCw, UserRound } from 'lucide-react'
 import { Tabs } from 'radix-ui'
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type {
-  AppInfo, AutoUpdatePreference, BackupResult, RecoveryResult, ReleaseInfo,
+  AppInfo, AutoUpdatePreference, ReleaseInfo,
   RepositoryStatus, SourceProgress, StorageReport, VaultSnapshot,
 } from '../../shared/contracts.js'
 import { newerVersion } from '../../shared/version.js'
 import type { Preferences } from '../hooks/use-preferences'
 import { AboutCredits, AboutGuide, AboutIdentity, AboutNotes } from './settings-about'
+import { BackupControls } from './settings-backup'
 import { ProfilePanel, SourceConnection } from './settings-profile'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
@@ -21,8 +22,8 @@ interface SettingsProps {
   onRefresh: () => void
 }
 
-type ChoiceKey = 'theme' | 'layout' | 'surface' | 'motion'
-type ToggleKey = 'refreshOnFocus' | 'notifyDue' | 'notifyHealth'
+const Appearance = lazy(() => import('./appearance'))
+type ToggleKey = 'refreshOnFocus' | 'notifyDue' | 'notifyHealth' | 'notifySchedule'
 const tabs = [
   ['appearance', 'Appearance', Monitor], ['vault', 'Vault & Sync', Database],
   ['storage', 'Storage & Memory', Archive], ['notifications', 'Notifications', Bell],
@@ -52,8 +53,6 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
   const [tab, setTab] = useState('appearance')
   const [measurement, setMeasurement] = useState<{ report: StorageReport; indexedAt: string }>()
   const [memory, setMemory] = useState<{ name: string; bytes: number }[]>([])
-  const [backup, setBackup] = useState<BackupResult | null>(null)
-  const [recovery, setRecovery] = useState<RecoveryResult | null>(null)
   const [repo, setRepo] = useState<RepositoryStatus | null>(null)
   const [repoUnavailable, setRepoUnavailable] = useState(false)
   const [release, setRelease] = useState<ReleaseInfo>()
@@ -80,7 +79,6 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
     }).catch(() => { if (live) setAppInfo(null) })
     void api.repository().then(value => { if (live) setRepo(current => current ?? value) })
       .catch(() => { if (live) setRepoUnavailable(true) })
-    void api.lastBackup().then(value => { if (live) setBackup(value) }).catch(() => undefined)
     void api.autoUpdate().then(value => { if (live) setAutoUpdatePreference(value) })
       .catch(() => { if (live) setUpdateNotice('Could not read the saved update preference. Automatic checks are paused.') })
     return () => { live = false }
@@ -158,14 +156,6 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
     }
   }
 
-  function choices<K extends ChoiceKey>(key: K, title: string, options: readonly (readonly [Preferences[K], string])[]) {
-    return <fieldset className="settings-choice"><legend>{title}</legend><div>
-      {options.map(([value, label]) => <label key={value}>
-        <input type="radio" name={key} checked={preferences[key] === value} onChange={() => onChange({ ...preferences, [key]: value })} />
-        <span>{label}</span>
-      </label>)}
-    </div></fieldset>
-  }
   function toggle(key: ToggleKey, title: string, description: string) {
     return <label className="settings-toggle"><span><strong>{title}</strong><small>{description}</small></span>
       <input type="checkbox" role="switch" checked={preferences[key]}
@@ -218,17 +208,9 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
       <div className="settings-live" role="status">{busy ? `${busy}…` : message}</div>
       {error && <p role="alert" className="notice notice-error">{error}</p>}
       <Tabs.Content value="appearance">
-        <Panel title="Appearance" description="Changes are applied immediately on this Mac.">
-          {choices('theme', 'Theme', [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']])}
-          {choices('layout', 'Navigation', [['sidebar', 'Sidebar'], ['island', 'Floating island']])}
-          {choices('surface', 'Surface', [['solid', 'Solid'], ['glass', 'Frosted glass']])}
-          <label className="settings-range"><span>Glass opacity</span>
-            <input type="range" min={65} max={100} value={preferences.opacity} disabled={preferences.surface === 'solid'}
-              onChange={event => onChange({ ...preferences, opacity: event.currentTarget.valueAsNumber })} />
-            <output>{preferences.opacity}%</output>
-          </label>
-          {choices('motion', 'Motion', [['system', 'Follow system'], ['full', 'Full motion'], ['reduced', 'Reduce motion']])}
-        </Panel>
+        <Suspense fallback={<p role="status">Opening Appearance…</p>}>
+          <Appearance preferences={preferences} onChange={onChange} />
+        </Suspense>
       </Tabs.Content>
       <Tabs.Content value="vault">
         <Panel title="Vault & Sync" description="Rescans read local Obsidian files and leave original notes unchanged.">
@@ -261,43 +243,21 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
           <dl className="settings-values">{memory.map((item, index) => <div key={`${item.name}:${index}`}><dt>{item.name}</dt><dd>{size(item.bytes)}</dd></div>)}</dl>
         </Panel>
         <Panel title="Backup & Recovery" description="Save a verified archive of eligible Human and Machine content to a folder outside Obsidian. Hidden, credential-like and generated cache paths are excluded.">
-          <p className="muted">{backup ? `Last backup: ${date(backup.createdAt)} · ${size(backup.bytes)}` : 'No backup recorded on this Mac.'}</p>
-          {backup && <details className="settings-disclosure">
-            <summary>Recovery preview</summary>
-            <p className="muted">Recorded when the last ZIP passed its integrity check. This preview does not inspect the current vault or restore any files.</p>
-            {backup.contents ? <>
-              <dl className="settings-values">{backup.contents.map(group => <div key={group.name}>
-                <dt>{group.name}</dt><dd>{group.files} files · {group.markdown} Markdown · {size(group.bytes)} before compression</dd>
-              </div>)}</dl>
-              <p className="muted">{backup.excludedEntries ?? 0} excluded entries within Human and Machine. An excluded folder counts once. Vault configuration and other top-level folders are outside the archive’s scope.</p>
-            </> : <p className="muted">This older backup has no recorded content counts. Create a new backup for a preview.</p>}
-          </details>}
-          <div className="settings-actions">
-            <Button variant="primary" disabled={!!busy || !snapshot} onClick={() => void run('Creating backup', async () => {
-              const result = await api.backup()
-              if (!result) return
-              setBackup(result)
-              return 'Archive created and checked.'
-            })}><Archive /> Backup now</Button>
-            {backup && <Button disabled={!!busy} onClick={() => void run('Opening Finder', async () => { await api.revealBackup() })}>Reveal backup</Button>}
-            {backup && <Button disabled={!!busy || !snapshot} onClick={() => void run('Recovering backup', async () => {
-              const result = await api.recoverBackup()
-              if (!result) return 'Recovery cancelled.'
-              setRecovery(result)
-              return 'Backup recovered into a new folder.'
-            })}><FolderDown /> Recover backup</Button>}
-          </div>
-          {recovery && <dl className="settings-values">
-            <div><dt>Recovered</dt><dd>{recovery.files} files · {recovery.markdown} Markdown · {size(recovery.bytes)}</dd></div>
-            <div><dt>Recovery folder</dt><dd className="mono">{recovery.path}</dd></div>
-          </dl>}
-          <p className="muted">The ZIP is unencrypted. Recovery extracts it into a new folder outside the vault and never replaces existing files. Decide in Obsidian what to restore.</p>
+          <BackupControls key={snapshot?.vaultId} vaultId={snapshot?.vaultId} busy={!!busy} run={run} size={size} />
         </Panel>
       </Tabs.Content>
       <Tabs.Content value="notifications">
-        <Panel title="Notifications" description="Alerts are evaluated when the open app scans the vault. Previews contain no note titles or personal details.">
+        <Panel title="Notifications" description="Allow Talisman Vault in macOS System Settings → Notifications. Checks run while the app is open and resume on launch. Alerts omit titles and note text.">
+          {toggle('notifySchedule', 'Scheduled card alerts', 'Set a reminder on a timed card. Missed alerts are grouped on return.')}
           {toggle('notifyDue', 'Planner due reminders', 'Notify once a day when an open Human planner card is due or overdue.')}
           {toggle('notifyHealth', 'Recorded health alerts', 'Notify once a day when a dated check from today reports a warning or failure.')}
+          <fieldset className="settings-actions">
+            <legend>Quiet hours · local time</legend>
+            <label>From <input type="time" value={preferences.quietStart} onChange={event => onChange({ ...preferences, quietStart: event.target.value })} /></label>
+            <label>Until <input type="time" value={preferences.quietEnd} onChange={event => onChange({ ...preferences, quietEnd: event.target.value })} /></label>
+            <Button onClick={() => onChange({ ...preferences, quietStart: '', quietEnd: '' })}>Clear quiet hours</Button>
+          </fieldset>
+          <small>Enter two different times to pause automatic alerts. Test notifications bypass quiet hours.</small>
           <Button disabled={!!busy} onClick={() => void run('Sending notification', async () =>
             await api.notify('test') ? 'Test notification requested. Check macOS notification settings if it does not appear.' : 'Notifications are unavailable or were requested too recently.')}>
             <Bell /> Send test notification

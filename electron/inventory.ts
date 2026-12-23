@@ -112,7 +112,7 @@ function parseNote(path: string, text: string): IndexedNote {
   const tags = base ? [] : noteTags(body, properties.tags)
   const visible: NonNullable<VaultNote['properties']> = {}
   for (const key of ['category', 'genre', 'status', 'author', 'rating', 'kind', 'priority', 'due', 'estimated_cost',
-    'pages', 'project', 'horizon', 'scheduledDay', 'goalDate', 'aliases', 'tags']) {
+    'pages', 'project', 'horizon', 'scheduledDay', 'scheduledTime', 'timeZone', 'estimateMinutes', 'goalDate', 'aliases', 'tags']) {
     const value = properties[key]
     if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
       || (Array.isArray(value) && value.every(item => typeof item === 'string'))) visible[key] = value

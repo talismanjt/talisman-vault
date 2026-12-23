@@ -5,20 +5,20 @@ import { LibraryBrowser } from './components/library-browser'
 import { Details } from './components/details'
 import { HumanDashboard } from './components/human-dashboard'
 import { HealthDashboard, MachineDashboard } from './components/machine-dashboard'
-import { PersonalPlanner } from './components/personal-planner'
 import { Projects } from './components/projects'
 import { SearchDialog } from './components/search-dialog'
-import { Settings } from './components/settings'
 import { Shell } from './components/shell'
 import { Button } from './components/ui/button'
 import { VideoLibrary } from './components/video-library'
-import { WorkflowCanvas } from './components/workflow-canvas'
 import { useVault } from './hooks/use-vault'
 import { usePreferences } from './hooks/use-preferences'
-const KnowledgeGraph = lazy(() => import('./components/knowledge-graph').then(module => ({ default: module.KnowledgeGraph })))
 import keeper from './assets/vault-keeper.svg'
 import { makeSearchIndex, pageLabels, type Page, type SearchEntry, type Selection, type View, type Workspace } from './lib/workspace'
 
+const PersonalPlanner = lazy(() => import('./components/personal-planner').then(module => ({ default: module.PersonalPlanner })))
+const KnowledgeGraph = lazy(() => import('./components/knowledge-graph').then(module => ({ default: module.KnowledgeGraph })))
+const Settings = lazy(() => import('./components/settings').then(module => ({ default: module.Settings })))
+const WorkflowCanvas = lazy(() => import('./components/workflow-canvas').then(module => ({ default: module.WorkflowCanvas })))
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 export function App() {
@@ -29,12 +29,15 @@ export function App() {
   const [videoDay, setVideoDay] = useState<string>()
   const [videoVisit, setVideoVisit] = useState(0)
   const [openTodayPlanner, setOpenTodayPlanner] = useState(false)
+  const [openCardId, setOpenCardId] = useState<string>()
+  const [quickAdd, setQuickAdd] = useState(false)
   const [capturePath, setCapturePath] = useState('')
+  const [captureVisit, setCaptureVisit] = useState(0)
   const [captureFragment, setCaptureFragment] = useState('')
   const [trail, setTrail] = useState<{ path: string; fragment: string; scroll: number }[]>([])
   const [fragment, setFragment] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
-  const { snapshot, operation, error, load, openNote, openVideo, savePlanning, removePlanning, restorePlanning } = useVault()
+  const { snapshot, operation, error, load, openNote, openVideo, savePlanning, removePlanning, restorePlanning, changeBatch, undoBatch } = useVault()
   const [preferences, setPreferences] = usePreferences(snapshot)
   const heading = useRef<HTMLHeadingElement>(null)
   const detailsHeading = useRef<HTMLHeadingElement>(null)
@@ -135,8 +138,15 @@ export function App() {
       setTrail(current => [...current.slice(-39), { path: activeSelection.path, fragment, scroll }])
     } else setTrail([])
     setFragment(anchor)
-    setView({ workspace: path.startsWith('00 Human/') ? 'Human' : 'Machine', page: 'library' })
-    setCapturePath('')
+    const workspace = path.startsWith('00 Human/') ? 'Human' : 'Machine'
+    if (view.page === 'planner' && workspace === view.workspace) {
+      if (!follow && !activeSelection && document.activeElement instanceof HTMLElement) {
+        inspectorReturn.current = document.activeElement
+      }
+    } else {
+      setView({ workspace, page: 'library' })
+      setCapturePath('')
+    }
     setSelection({ kind: 'note', path })
     requestAnimationFrame(() => detailsHeading.current?.focus())
   }
@@ -160,6 +170,8 @@ export function App() {
       return
     }
     setView({ ...view, page })
+    setQuickAdd(false)
+    setOpenCardId(undefined)
     setCapturePath('')
     setOpenTodayPlanner(false)
     setSelection(null)
@@ -173,6 +185,8 @@ export function App() {
     setTrail([])
     setFragment('')
     setView({ workspace, page: 'today' })
+    setQuickAdd(false)
+    setOpenCardId(undefined)
     setCapturePath('')
     setOpenTodayPlanner(false)
     setSelection(null)
@@ -180,6 +194,34 @@ export function App() {
     setVideoDay(undefined)
     requestAnimationFrame(() => heading.current?.focus())
   }
+
+  function openCard(id: string) {
+    if (!snapshot?.planning[view.workspace].some(card => card.id === id)) return
+    navigate('planner')
+    setOpenCardId(id)
+  }
+
+  useEffect(() => {
+    function capture(event: KeyboardEvent) {
+      if (!snapshot || event.defaultPrevented || event.isComposing || event.repeat || event.shiftKey || event.altKey ||
+        !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'n' || modalOpen()) return
+      event.preventDefault()
+      if (view.page === 'planner') {
+        document.querySelector<HTMLButtonElement>('[data-planner-new]')?.click()
+        return
+      }
+      const path = activeSelection?.path ?? ''
+      setCapturePath(/^(?:00 Human|01 Machine\/Projects\/[^/]+)\/.+\.md$/i.test(path) ? path : '')
+      setCaptureFragment(fragment)
+      setOpenCardId(undefined)
+      setOpenTodayPlanner(false)
+      setSelection(null)
+      setQuickAdd(true)
+      setView(current => ({ ...current, page: 'planner' }))
+    }
+    window.addEventListener('keydown', capture)
+    return () => window.removeEventListener('keydown', capture)
+  }, [snapshot, view.page, activeSelection, fragment])
 
   function showVideos(id?: string, day?: string) {
     setVideoId(id)
@@ -210,6 +252,7 @@ export function App() {
     const next = await load('chooseVault')
     if (next && (next.scannedAt !== snapshot?.scannedAt || next.vaultId !== snapshot?.vaultId)) {
       if (next.vaultId !== snapshot?.vaultId) {
+        setOpenCardId(undefined)
         setVideoId(undefined)
         setVideoDay(undefined)
         setOpenTodayPlanner(false)
@@ -309,8 +352,10 @@ export function App() {
             {snapshot.unavailable} {snapshot.unavailable === 1 ? 'entry was' : 'entries were'} skipped or unavailable. Results may be incomplete.
           </p>}
         </div>
-        {view.page === 'settings' && <Settings preferences={preferences} onChange={setPreferences} snapshot={snapshot}
-          onChoose={() => void chooseVault()} onRefresh={() => void load('refresh')} />}
+        {view.page === 'settings' && <Suspense fallback={<p role="status">Opening Settings…</p>}>
+          <Settings preferences={preferences} onChange={setPreferences} snapshot={snapshot}
+            onChoose={() => void chooseVault()} onRefresh={() => void load('refresh')} />
+        </Suspense>}
         {view.page !== 'settings' && !snapshot && operation !== 'snapshot' && (
           <section className="empty-vault">
             <img className="empty-mark" src={keeper} alt="" width={52} height={52} />
@@ -326,22 +371,25 @@ export function App() {
             <div className={`work-area${activeSelection && view.page !== 'operations' ? ' has-inspector' : ''}${view.page === 'library' ? ' library-area' : ''}`}>
               <div className="work-content">
                 {view.page === 'today' && (view.workspace === 'Machine'
-                  ? <MachineDashboard snapshot={snapshot} onShowBoard={showBoard}
+                  ? <MachineDashboard snapshot={snapshot} onShowBoard={showBoard} onOpenCard={openCard} onReadNote={readNote}
                       onShowBrief={path => select({ kind: 'brief', path })}
                       onShowHealth={() => navigate('health')} />
-                  : <HumanDashboard snapshot={snapshot} onReadNote={readNote} onOpenSource={path => void openNote(path)}
+                  : <HumanDashboard snapshot={snapshot} onOpenCard={openCard} onReadNote={readNote} onOpenSource={path => void openNote(path)}
                       onShowLibrary={() => navigate('library')} onShowGraph={() => navigate('graph')}
                       onShowPlanner={() => { navigate('planner'); setOpenTodayPlanner(true) }} onShowVideos={showVideos} />)}
                 {view.page === 'kanban' && <Board tasks={snapshot.tasks} project={activeProject}
                   selectedPath={activeSelection?.path} onSelect={select} />}
                 {view.page === 'library' && <LibraryBrowser key={`${snapshot.vaultId}:${view.workspace}`}
+                  vaultId={snapshot.vaultId}
                   notes={view.workspace === 'Human' ? snapshot.humanNotes : snapshot.machineNotes ?? []}
                   workspace={view.workspace} onRefresh={() => load('refresh')} onOpenVault={() => window.vault.openVault(snapshot.vaultId)}
                   selectedPath={activeSelection?.path} onSelect={select} />}
-                {view.page === 'operations' && <WorkflowCanvas snapshot={snapshot}
-                  selectedPath={activeSelection?.path} onSelect={setSelection} onOpenSource={path => void openNote(path)} />}
+                {view.page === 'operations' && <Suspense fallback={<p role="status">Opening Operations…</p>}>
+                  <WorkflowCanvas snapshot={snapshot} selectedPath={activeSelection?.path} onSelect={setSelection} onOpenSource={path => void openNote(path)} />
+                </Suspense>}
                 {view.page === 'youtube' && <VideoLibrary key={`${snapshot.vaultId}:${videoVisit}`} vaultId={snapshot.vaultId}
-                  videos={snapshot.videos} initialId={videoId} initialDay={videoDay}
+                  onRefresh={() => load('refresh')}
+                  videos={snapshot.videos} initialId={videoId} initialDay={videoDay} lastIntake={snapshot.lastIntake}
                   onOpenSource={path => void openNote(path)} onWatch={id => void openVideo(id)} />}
                 {view.page === 'health' && <HealthDashboard snapshot={snapshot} onOpenSource={path => void openNote(path)}
                   onShowBoard={showBoard} onShowOperations={() => navigate('operations')} />}
@@ -351,24 +399,38 @@ export function App() {
                 </Suspense>}
                 {view.page === 'projects' && <Projects snapshot={snapshot} onShowBoard={showBoard}
                   onOpenSource={path => void openNote(path)} />}
-                {view.page === 'planner' && <PersonalPlanner key={`${view.workspace}:${snapshot.vaultId}`}
+                {view.page === 'planner' && <Suspense fallback={<p role="status">Opening Planner…</p>}>
+                  <PersonalPlanner key={`${view.workspace}:${snapshot.vaultId}:${capturePath}:${captureVisit}`}
+                  quickAdd={quickAdd}
+                  openCardId={openCardId}
                   snapshot={snapshot}
                   capturePath={capturePath}
                   captureFragment={capturePath ? captureFragment : ''}
                   onReadNote={readNote}
                   onRestore={archiveId => restorePlanning(view.workspace, snapshot.vaultId, archiveId)}
+                  onBatch={(items, change) => changeBatch(view.workspace, items, change)}
+                  onUndo={(id, revision) => undoBatch(view.workspace, id, revision)}
                   records={snapshot.planning[view.workspace]} workspace={view.workspace}
                   initialPreset={view.workspace === 'Human' && openTodayPlanner ? 'Today' : undefined}
                   sourceItems={view.workspace === 'Human' ? snapshot.planningSources : []}
                   sourceTagsByPath={view.workspace === 'Human' ? Object.fromEntries(snapshot.humanNotes
                     .filter(note => note.tags?.length).map(note => [note.path, note.tags ?? []])) : undefined}
                   onSave={(draft, previous) => savePlanning(view.workspace, draft, previous)}
-                  onRemove={record => removePlanning(view.workspace, record)} onOpenSource={path => void openNote(path)} />}
+                  onRemove={record => removePlanning(view.workspace, record)} onOpenSource={path => void openNote(path)} />
+                </Suspense>}
               </div>
                 {view.page !== 'operations' && <Details snapshot={snapshot} selection={activeSelection} headingRef={detailsHeading}
+                 onRefresh={() => load('refresh')}
                  fragment={fragment} onFollow={(path, anchor, scroll) => readNote(path, anchor, scroll, true)}
                  onBack={trail.length && activeSelection?.kind === 'note' ? backNote : undefined}
-                 onPlan={path => { navigate('planner'); setCapturePath(path); setCaptureFragment(fragment) }}
+                 onPlan={path => {
+                   navigate('planner')
+                   setSelection(null)
+                   setOpenCardId(undefined)
+                   setCapturePath(path)
+                   setCaptureFragment(fragment)
+                   setCaptureVisit(visit => visit + 1)
+                 }}
                  onClose={closeDetails} onOpenSource={(path) => void openNote(path)} />}
             </div>
             <footer className="page-footer mono">

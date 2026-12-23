@@ -1,7 +1,8 @@
 import { ExternalLink, PanelRightClose } from 'lucide-react'
-import { lazy, Suspense, type Ref } from 'react'
-import type { VaultSnapshot } from '../../shared/contracts.js'
+import { lazy, Suspense, useLayoutEffect, useRef, useState, type Ref } from 'react'
+import type { VaultNote, VaultSnapshot } from '../../shared/contracts.js'
 import type { Selection } from '../lib/workspace'
+import { watchEditReturn, type EditStatus } from './library/edit-return'
 import { Button } from './ui/button'
 const NoteReader = lazy(() => import('./note-reader'))
 
@@ -14,10 +15,45 @@ interface DetailsProps {
   headingRef: Ref<HTMLHeadingElement>
   onClose: () => void
   onOpenSource: (path: string) => void
+  onRefresh?: () => Promise<VaultSnapshot | null | undefined>
   onPlan: (path: string) => void
 }
 
-export function Details({ snapshot, selection, headingRef, onClose, onOpenSource, onPlan, fragment, onFollow, onBack }: DetailsProps) {
+const editMessages: Record<EditStatus, string> = {
+  requested: 'Asked Obsidian to open this note. Edit and save there, then return to check for changes.',
+  checking: 'Checking this note…',
+  unchanged: 'No indexed changes yet. Check that the note has saved and synced, then try again.',
+  changed: 'Verified a change in this note’s indexed text or properties.',
+  missing: 'This note is no longer indexed at the original path. Check its location and sync.',
+  failed: 'Could not verify this note. Refresh the vault and try again.',
+}
+
+type EditProps = Pick<DetailsProps, 'snapshot' | 'onOpenSource' | 'onRefresh' | 'onPlan'> & { note: VaultNote }
+
+function EditActions({ note, snapshot, onOpenSource, onRefresh, onPlan }: EditProps) {
+  const [status, setStatus] = useState<EditStatus>()
+  const watch = useRef<ReturnType<typeof watchEditReturn> | null>(null)
+  // The shell's Refresh action (including refresh-on-focus) can supply the scan too.
+  useLayoutEffect(() => { watch.current?.observe(snapshot) }, [snapshot])
+  useLayoutEffect(() => () => watch.current?.stop(), [])
+
+  function edit() {
+    watch.current?.stop()
+    watch.current = watchEditReturn(window, snapshot.vaultId, note, onRefresh, setStatus)
+    onOpenSource(note.path)
+  }
+
+  return <>
+    <Button variant="primary" onClick={edit}><ExternalLink /> Edit in Obsidian</Button>
+    <Button variant="outline" onClick={() => onPlan(note.path)}>Plan a follow-up</Button>
+    {status && onRefresh && <Button aria-disabled={status === 'checking'} onClick={() => void watch.current?.check()}>
+      Check for changes
+    </Button>}
+    {status && <p className="muted basis-full" role="status">{editMessages[status]}</p>}
+  </>
+}
+
+export function Details({ snapshot, selection, headingRef, onClose, onOpenSource, onRefresh, onPlan, fragment, onFollow, onBack }: DetailsProps) {
   const task = selection?.kind === 'task' ? snapshot.tasks.find((task) => task.path === selection.path) : undefined
   const workflow = selection?.kind === 'workflow'
     ? snapshot.workflows.find((workflow) => workflow.path === selection.path) : undefined
@@ -48,11 +84,14 @@ export function Details({ snapshot, selection, headingRef, onClose, onOpenSource
         <p className="source-path mono">{source.path}</p>
         <div className="flex flex-wrap gap-2">
           {onBack && <Button variant="outline" onClick={onBack}>Back</Button>}
-          <Button variant="primary" onClick={() => onOpenSource(source.path)}>
-            <ExternalLink /> {source.path.startsWith('00 Human/') && source.path.endsWith('.md') ? 'Edit in Obsidian' : 'Open in Obsidian'}
-          </Button>
-          {source.path.startsWith('00 Human/') && source.path.endsWith('.md') &&
-            <Button variant="outline" onClick={() => onPlan(source.path)}>Plan a follow-up</Button>}
+          {note && note.path.startsWith('00 Human/') && /\.md$/i.test(note.path)
+            ? <EditActions key={`${snapshot.vaultId}:${note.path}`} note={note} snapshot={snapshot}
+                onOpenSource={onOpenSource} onRefresh={onRefresh} onPlan={onPlan} />
+            : <Button variant="primary" onClick={() => onOpenSource(source.path)}>
+                <ExternalLink /> Open in Obsidian
+              </Button>}
+          {(task || note) && /^01 Machine\/Projects\/[^/]+\/.+\.md$/i.test(source.path) &&
+            <Button onClick={() => onPlan(source.path)}>Plan a follow-up</Button>}
         </div>
         {fields.some(([, value]) => value) && (
           <dl className="detail-fields">

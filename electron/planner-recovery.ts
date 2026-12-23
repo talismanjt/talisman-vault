@@ -2,7 +2,10 @@ import { createHash, randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
 import { link, lstat, mkdir, open, readdir, realpath, rename, unlink } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import type { ArchivedCard, PlanningWorkspace } from '../shared/contracts.js'
+import {
+  planningStatuses, type ArchivedCard, type PlanningBatchChange, type PlanningBatchItem,
+  type PlanningBatchReceipt, type PlanningRecord, type PlanningWorkspace,
+} from '../shared/contracts.js'
 
 export const planningRoot = '01 Machine/Planner'
 export const planningWorkspaces = ['Human', 'Machine'] as const
@@ -14,8 +17,8 @@ const maxBytes = 512 * 1024
 const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT'
 
 // One pending operation per workspace, under the main process's vault lock.
-// Only a committed removal has a receipt; legacy and displaced edit backups
-// are intentionally never inferred to be removals from file names or dates.
+// Removal and batch receipts are distinct; legacy and displaced edit backups
+// are never inferred to be removals from file names or dates.
 type Intent = {
   version: 1
   workspace: PlanningWorkspace
@@ -26,6 +29,20 @@ type Intent = {
   before: string | null
   after: string | null
 }
+
+type BatchRow = { id: string; before: string; after: string }
+type Batch = {
+  version: 2
+  workspace: PlanningWorkspace
+  batchId: string
+  undoId: string | null
+  at: number
+  change: PlanningBatchChange
+  rows: BatchRow[]
+}
+const batchBytes = 32 * 1024
+const hash = (value: unknown) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
+const uuid = (value: unknown): value is string => typeof value === 'string' && planningId.test(value)
 
 async function checkFolder(path: string) {
   if (!(await lstat(path)).isDirectory() || await realpath(path) !== path) {
@@ -153,18 +170,32 @@ async function locked<T>(dir: string, run: () => Promise<T>): Promise<T> {
   throw new Error('Planner locking is unavailable on this platform.')
 }
 
-async function readIntent(path: string, workspace: PlanningWorkspace): Promise<Intent> {
-  const text = await read(path, 1024)
-  let tx: Intent
+function parseIntent(text: string, workspace: PlanningWorkspace): Intent | Batch {
+  let tx: Intent | Batch
   try { tx = JSON.parse(text) } catch { throw invalid() }
-  const hash = (value: unknown) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
-  if (tx?.version !== 1 || JSON.stringify(tx) !== text || Object.keys(tx).length !== 8
+  if (!tx || tx.workspace !== workspace || JSON.stringify(tx) !== text) throw invalid()
+  if (tx.version === 2) {
+    if (Object.keys(tx).length !== 7 || !uuid(tx.batchId) || !Number.isSafeInteger(tx.at) || tx.at < 0
+      || (tx.undoId !== null && (!uuid(tx.undoId) || tx.undoId === tx.batchId))
+      || !validChange(tx.change) || !Array.isArray(tx.rows) || !tx.rows.length || tx.rows.length > 100
+      || tx.rows.some(row => !row || Object.keys(row).length !== 3 || !uuid(row.id) ||
+        !hash(row.before) || !hash(row.after) || row.before === row.after)
+      || new Set(tx.rows.map(row => row.id)).size !== tx.rows.length) throw invalid()
+    return tx
+  }
+  if (tx.version !== 1 || Object.keys(tx).length !== 8
     || tx.workspace !== workspace || typeof tx.id !== 'string' || !planningId.test(tx.id)
     || typeof tx.archiveId !== 'string' || !planningId.test(tx.archiveId) || !Number.isSafeInteger(tx.at)
     || !((tx.operation === 'create' && tx.before === null && hash(tx.after))
       || (tx.operation === 'edit' && hash(tx.before) && hash(tx.after))
       || (tx.operation === 'remove' && hash(tx.before) && tx.after === null)
       || (tx.operation === 'restore' && hash(tx.before) && tx.before === tx.after))) throw invalid()
+  return tx
+}
+
+async function readIntent(path: string, workspace: PlanningWorkspace): Promise<Intent> {
+  const tx = parseIntent(await read(path, 1024), workspace)
+  if (tx.version !== 1) throw invalid()
   return tx
 }
 
@@ -181,7 +212,7 @@ async function receipts(dir: string, workspace: PlanningWorkspace) {
   return byArchive
 }
 
-async function publishPending(dir: string, pending: string, tx: Intent) {
+async function publishPending(dir: string, pending: string, tx: Intent | Batch) {
   const prepared = join(dir, `${randomUUID()}.json.tmp`)
   await write(prepared, JSON.stringify(tx))
   await checkFolder(dir)
@@ -222,15 +253,16 @@ function paths(root: string, dir: string, tx: Intent) {
 }
 type Paths = ReturnType<typeof paths>
 
-async function finish(path: string, tx: Intent) {
-  if (await read(path, 1024) !== JSON.stringify(tx)) throw invalid()
+async function finish(path: string, tx: Intent | Batch) {
+  if (await read(path, batchBytes) !== JSON.stringify(tx)) throw invalid()
   await unlink(path)
   await syncFolder(dirname(path))
 }
 
 // The only publication primitive for active cards is a no-replace link.
 // After a crash between link and unlink, detach only our own staging alias.
-async function detach({ stage, active }: Paths, ...revisions: Array<string | null>) {
+type Publication = Pick<Paths, 'stage' | 'active'>
+async function detach({ stage, active }: Publication, ...revisions: Array<string | null>) {
   const temp = await exists(stage)
   if (!temp) return
   const target = await exists(active)
@@ -241,7 +273,7 @@ async function detach({ stage, active }: Paths, ...revisions: Array<string | nul
   await syncFolder(dirname(stage))
 }
 
-async function publish(files: Paths, revision: string) {
+async function publish(files: Publication, revision: string) {
   if (planningRevision(await read(files.stage)) !== revision) throw invalid()
   await checkFolder(dirname(files.active))
   await link(files.stage, files.active)
@@ -249,7 +281,7 @@ async function publish(files: Paths, revision: string) {
   if (planningRevision(await read(files.active)) !== revision) throw conflict()
 }
 
-async function rollback(files: Paths, text: string) {
+async function rollback(files: Publication, text: string) {
   // An interruption while writing this copy must not leave a half-written
   // stage that prevents a second recovery attempt.
   const copy = join(dirname(files.stage), `${randomUUID()}.tmp`)
@@ -266,7 +298,13 @@ async function recoverLocked(root: string, workspace: PlanningWorkspace, dir: st
   const path = join(dir, 'pending.json')
   if (!await exists(path)) return
   await detachPrepared(dir, path)
-  const tx = await readIntent(path, workspace)
+  const tx = parseIntent(await read(path, batchBytes), workspace)
+  if (tx.version === 2) {
+    if (!validate) throw invalid()
+    // Load the same transform used for edits only after planning has initialized.
+    const { patchCard } = await import('./planner-batch.js')
+    return recoverBatch(root, dir, tx, patchCard)
+  }
   const files = paths(root, dir, tx)
   const { pending, receipt, active, archive } = files
   // Removal commits by renaming pending to its receipt. Both cannot exist
@@ -419,5 +457,243 @@ export async function restoreArchived(root: string, workspace: PlanningWorkspace
       return { id: tx.id, record: { revision: tx.before } }
     }
     throw unavailable()
+  })
+}
+
+// Version 2 uses the same workspace lock, exclusive pending.json and
+// no-replace publication as a single edit. The commit point is ONE rename
+// from pending to a receipt, never the publication of an individual card.
+function validChange(change: PlanningBatchChange) {
+  if (!change || typeof change !== 'object' || Object.keys(change).length !== 1) return false
+  if (Object.hasOwn(change, 'status') && 'status' in change) return planningStatuses.includes(change.status)
+  if (!Object.hasOwn(change, 'scheduledDay') || !('scheduledDay' in change)) return false
+  const day = change.scheduledDay
+  return typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)
+    && new Date(`${day}T00:00:00Z`).toJSON()?.slice(0, 10) === day
+}
+
+function batchFiles(root: string, dir: string, tx: Batch, row: BatchRow) {
+  const { workspace, batchId, undoId } = tx
+  const name = `${row.id}-${undoId ?? batchId}`
+  const archive = join(root, planningRoot, 'Archive', workspace)
+  return {
+    active: join(root, planningRoot, workspace, `${row.id}.md`),
+    stage: join(dir, `${name}.tmp`),
+    original: join(archive, `${row.id}-${batchId}.md`),
+    archive: join(archive, `${name}.md`),
+    aborted: join(archive, `${name}-aborted.md`),
+    removal: join(dir, `${row.id}.removed.json`),
+    before: undoId ? row.after : row.before,
+    after: undoId ? row.before : row.after,
+  }
+}
+
+async function readBatch(dir: string, workspace: PlanningWorkspace, batchId: string, undo = false) {
+  if (!uuid(batchId)) throw invalid()
+  const path = join(dir, `${batchId}.${undo ? 'undo' : 'batch'}.json`)
+  const tx = parseIntent(await read(path, batchBytes), workspace)
+  if (tx.version !== 2 || tx.batchId !== batchId || !!tx.undoId !== undo) throw invalid()
+  return tx
+}
+
+// parseIntent rejects non-canonical JSON, so these are the exact receipt bytes.
+const receiptRevision = (tx: Batch) => planningRevision(JSON.stringify(tx))
+
+async function checkBatchReceipts(dir: string, tx: Batch) {
+  if (await exists(join(dir, `${tx.batchId}.undo.json`))) throw invalid()
+  if (tx.undoId) {
+    const saved = await readBatch(dir, tx.workspace, tx.batchId)
+    if (JSON.stringify(saved) !== JSON.stringify({ ...tx, undoId: null })) throw invalid()
+  } else if (await exists(join(dir, `${tx.batchId}.batch.json`))) throw invalid()
+}
+
+export async function readBatchHistory(root: string, workspace: PlanningWorkspace): Promise<PlanningBatchReceipt[]> {
+  const dir = await journal(root, workspace)
+  if (!dir) return []
+  return locked(dir, async () => {
+    if (await exists(join(dir, 'pending.json'))) throw invalid()
+    const history: PlanningBatchReceipt[] = []
+    for (const name of await readdir(dir)) {
+      if (!name.endsWith('.batch.json')) continue
+      const batchId = name.slice(0, -'.batch.json'.length)
+      const tx = await readBatch(dir, workspace, batchId)
+      const undone = !!await exists(join(dir, `${batchId}.undo.json`))
+      if (undone) {
+        const undo = await readBatch(dir, workspace, batchId, true)
+        if (JSON.stringify(tx) !== JSON.stringify({ ...undo, undoId: null })) throw invalid()
+      }
+      const label = 'status' in tx.change ? `Status: ${tx.change.status}` : `Scheduled: ${tx.change.scheduledDay}`
+      history.push({ batchId, revision: receiptRevision(tx), at: tx.at, label, ids: tx.rows.map(row => row.id), undone })
+    }
+    return history.sort((a, b) => b.at - a.at).slice(0, 100)
+  })
+}
+
+async function checkPending(dir: string, tx: Batch) {
+  if (await read(join(dir, 'pending.json'), batchBytes) !== JSON.stringify(tx)) throw invalid()
+}
+
+// Never replace a concurrent writer. If it won the race between the last
+// revision check and rename, put its bytes back and keep the journal for review.
+async function displace(files: ReturnType<typeof batchFiles>, target: string, expected: string) {
+  if (planningRevision(await read(files.active)) !== expected) throw conflict()
+  await move(files.active, target)
+  const displaced = await read(target)
+  if (planningRevision(displaced) !== expected) {
+    await detach(files, files.after)
+    await rollback(files, displaced)
+    throw conflict()
+  }
+}
+
+async function recoverBatch(root: string, dir: string, tx: Batch, patch: PatchCard) {
+  await checkBatchReceipts(dir, tx)
+  const restore = []
+  for (const row of tx.rows) {
+    const files = batchFiles(root, dir, tx, row)
+    const { active, archive, before, after } = files
+    if (await exists(files.removal)) throw invalid()
+    const prior = await exists(archive) ? await read(archive) : null
+    if (prior !== null && planningRevision(prior) !== before) throw invalid()
+    // Hashes in a journal can be changed together. Reconstruct the permitted
+    // edit from the original note, including for Undo where the displaced
+    // file is the *result* of that edit, not its input.
+    const original = tx.undoId ? await read(files.original) : prior ?? await read(active)
+    if (!tx.undoId && prior === null && planningRevision(original) !== row.before) {
+      // An untouched later card can have an intervening edit. Never move it.
+      if (planningRevision(original) === row.after) throw invalid()
+      await detach(files, before, after)
+      continue
+    }
+    if (planningRevision(original) !== row.before) throw invalid()
+    const changed = patch(original, tx.change)
+    if (planningRevision(changed) !== row.after || (tx.undoId && prior !== null && prior !== changed)) throw invalid()
+    await detach(files, before, after)
+    const current = await exists(active) ? planningRevision(await read(active)) : null
+    if (prior === null) {
+      if (current === null || current === after) throw invalid()
+      continue
+    }
+    if (current === before) continue
+    if (current !== null && current !== after) throw invalid()
+    restore.push({ files, prior, current })
+  }
+  // Preflight the entire rollback before touching any active file. A second
+  // interruption can leave an absent card or a linked stage; both are resumable.
+  for (const { files, prior, current } of restore) {
+    await checkPending(dir, tx)
+    if (current) await displace(files, files.aborted, current)
+    await rollback(files, prior)
+  }
+  await finish(join(dir, 'pending.json'), tx)
+}
+
+type UndoRequest = { batchId: string; receiptRevision: string; records: readonly PlanningRecord[] }
+type BatchRequest = { items: PlanningBatchItem[]; change: PlanningBatchChange } | UndoRequest
+type PatchCard = (text: string, change: PlanningBatchChange) => string
+
+async function prepareUndo(dir: string, workspace: PlanningWorkspace, request: UndoRequest): Promise<Batch> {
+  const receipt = await readBatch(dir, workspace, request.batchId)
+  if (receiptRevision(receipt) !== request.receiptRevision) throw conflict()
+  const expected = new Map(receipt.rows.map(row => [row.id, row.after]))
+  const indexed = new Set<string>()
+  for (const record of request.records) {
+    if (!expected.has(record.id)) continue
+    if (indexed.has(record.id) || expected.get(record.id) !== record.revision) throw conflict()
+    indexed.add(record.id)
+  }
+  if (indexed.size !== expected.size) throw conflict()
+  return { ...receipt, undoId: randomUUID() }
+}
+
+async function prepareBatch(root: string, dir: string, workspace: PlanningWorkspace, request: BatchRequest, patch: PatchCard) {
+  const tx: Batch = 'batchId' in request
+    ? await prepareUndo(dir, workspace, request)
+    : { version: 2, workspace, batchId: randomUUID(), undoId: null, at: Date.now(), change: request.change, rows: [] }
+  await checkBatchReceipts(dir, tx)
+  const items = 'items' in request ? request.items : tx.rows.map(row => ({ id: row.id, revision: row.after }))
+  const writes = []
+  const result = []
+  for (const [index, { id, revision }] of items.entries()) {
+    await checkActive(root, workspace, id)
+    const row = tx.undoId ? tx.rows[index] : { id, before: revision, after: '' }
+    const files = batchFiles(root, dir, tx, row)
+    if (await exists(files.removal)) throw conflict()
+    const current = await read(files.active)
+    if (planningRevision(current) !== revision) throw conflict()
+    let next: string
+    if (tx.undoId) {
+      next = await read(files.original)
+      // A receipt alone must not grant permission to install unrelated YAML.
+      if (planningRevision(next) !== row.before || patch(next, tx.change) !== current) throw conflict()
+    } else {
+      next = patch(current, tx.change)
+      row.after = planningRevision(next)
+      if (next !== current) tx.rows.push(row)
+    }
+    result.push({ id, revision: planningRevision(next) })
+    if (next === current) continue
+    if (Buffer.byteLength(next) > maxBytes) throw new Error('The planner record is too large.')
+    writes.push({ files: batchFiles(root, dir, tx, row), next })
+  }
+  return { tx, writes, result }
+}
+
+export async function storeBatch(root: string, workspace: PlanningWorkspace, request: BatchRequest, patch: PatchCard) {
+  if ('items' in request) {
+    const { items, change } = request
+    if (!Array.isArray(items) || !items.length || items.length > 100 || !validChange(change)
+      || items.some(item => !item || !uuid(item.id) || !hash(item.revision))
+      || new Set(items.map(item => item.id)).size !== items.length) throw new Error('Invalid planner selection or change.')
+    request = { items: items.map(({ id, revision }) => ({ id, revision })), change: { ...change } }
+  } else if (!uuid(request.batchId) || !hash(request.receiptRevision) || !Array.isArray(request.records)) {
+    throw new Error('Invalid batch.')
+  }
+  let dir = await journal(root, workspace)
+  if (!dir && 'items' in request) {
+    // Legacy cards can predate the journal. Repeat these checks after locking.
+    for (const { id, revision } of request.items) {
+      await checkActive(root, workspace, id)
+      const current = await read(join(root, planningRoot, workspace, `${id}.md`))
+      if (planningRevision(current) !== revision) throw conflict()
+      patch(current, request.change)
+    }
+    dir = await journal(root, workspace, true)
+  }
+  if (!dir) throw invalid()
+  return locked(dir, async () => {
+    const pending = join(dir, 'pending.json')
+    if (await exists(pending)) throw invalid()
+    const { tx, writes, result } = await prepareBatch(root, dir, workspace, request, patch)
+    if (!writes.length) return result
+    await folder(root, `${planningRoot}/Archive/${workspace}`, true)
+    for (const { files } of writes) {
+      if (await exists(files.archive) || await exists(files.aborted) || await exists(files.stage)) throw invalid()
+    }
+    await checkBatchReceipts(dir, tx)
+    for (const { files, next } of writes) await write(files.stage, next)
+    await publishPending(dir, pending, tx)
+    try {
+      await checkBatchReceipts(dir, tx)
+      for (const { files } of writes) {
+        await checkPending(dir, tx)
+        await displace(files, files.archive, files.before)
+        await publish(files, files.after)
+      }
+      for (const { id, revision } of result) {
+        if (planningRevision(await read(join(root, planningRoot, workspace, `${id}.md`))) !== revision) throw conflict()
+      }
+      for (const { files } of writes) if (planningRevision(await read(files.archive)) !== files.before) throw conflict()
+      await checkBatchReceipts(dir, tx)
+      await checkPending(dir, tx)
+      await move(pending, join(dir, `${tx.batchId}.${tx.undoId ? 'undo' : 'batch'}.json`))
+      return result
+    } catch (error) {
+      if (await exists(pending)) {
+        await checkPending(dir, tx)
+        await recoverBatch(root, dir, tx, patch)
+      }
+      throw error
+    }
   })
 }

@@ -32,4 +32,18 @@ The compact board derives lane counts from the same filtered cards as the wide b
 
 Video bookmarks use a vault-specific local storage key. The old profile-wide list has no vault identity. Only an explicit import copies IDs that match indexed videos; this preserves the original list and existing bookmarks.
 
+## Planner and recovery
+
+Following a card’s same-workspace link opens the reader beside the existing board. Closing it returns focus to the source button. A book with a unique title can show notes from its matching Reading Logs subfolder. The reader only loads images on request. Main requires a literal indexed embed, a same-owner path and a supported static PNG, JPEG or WebP header. Limits are 4 MiB, 8,192 pixels on either axis and 16 megapixels total.
+
+`scheduledDay` is a civil date. A timed card adds `scheduledTime` and an IANA `timeZone`. A time must resolve to exactly one instant. Deadlines and goal dates remain independent. A repeating card has one UUID. Its original occurrence dates identify exceptions across moves; scheduled and completion-relative rules expand in bounded windows. Week and Month project those dates back to the original card for edits. Use Repeating work for individual dates. Scheduled notifications are opt-in, grouped and checked while running, including a roughly month-long lookback for repeated alerts on return.
+
+`planningDetails` version 1 holds steps, goal and dependency IDs, milestones, next actions, blockers, comparisons and reminders. Cycles are rejected. Bulk status and rollover changes cover 1–100 cards. Undo checks the previewed receipt revision, active index and disk revisions under the workspace lock. Interrupted operations verify the allowed transformation before restoring prior bytes. A conflicting journal pauses writes. Bulk rollover excludes series.
+
+## Watch history and backups
+
+On macOS, `watch-files`, `watch-records` and `watch-recovery` use the importer lock, validated dated records and the hidden YouTube Import recovery directory. The application reads compatibility markers and never runs vault scripts. A pending transaction is reconciled before scanning. An interrupted uncommitted removal rolls back; interrupted Undo finishes forward. Active receipts suppress exactly the removed Manila date and ID. A later watch is independent. Only a completed metadata intake updates the optional `.last-intake.json` evidence. A revisit records a request to open a video.
+
+Backup history and schedules are local to a vault and destination. Automatic copies default off and require a confirmed prior destination. The app keeps ten history entries per vault. It leaves cleanup to the owner. Local Planner and watch locks coordinate cooperating processes on a single Mac. They cannot arbitrate iCloud edits from other devices.
+
 The scheduler checks public stable release metadata anonymously and shares the settings operation lock. Legacy `install` preferences become `check`. A manual update requires native consent for sync and again for build and installation. The published tag must resolve to an ancestor of the clean, synchronized main branch with a matching package version. Build a fresh detached copy of that tag, then check the remote tag again. Before swapping, verify the staged code signature, bundle ID, product, versions, clean flag and embedded commit. Ad hoc signing alone cannot identify a publisher. Keep displaced bundles for recovery.

@@ -4,6 +4,9 @@ import { useId, useMemo, useRef, useState } from 'react'
 import type { VideoRecord } from '../../shared/contracts.js'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
+import { validYouTubeId } from './videos/preferences'
+import { LocalVideoLists, SummaryRequest, Thumbnail, useVideoActivity } from './videos/preferences-ui'
+import { useWatchSelection, WatchActions } from './videos/watch-actions'
 import './video-library.css'
 
 const filters = [
@@ -22,10 +25,6 @@ const textSections = [
   ['practice', 'Practice', 'No practice was recorded.'],
   ['coverage', 'Source coverage', 'No source coverage was recorded.'],
 ] as const
-
-function validYouTubeId(id: string) {
-  return id.length === 11 && /^[A-Za-z0-9_-]+$/.test(id)
-}
 
 function readBookmarks(bookmarkKey: string): Set<string> {
   try {
@@ -65,31 +64,6 @@ function summaryPreview(summary: string) {
   if (text.length <= length) return text
   const boundary = text.lastIndexOf(' ', length)
   return text.slice(0, boundary > length / 2 ? boundary : length).replace(/[\uD800-\uDBFF]$/, '') + '…'
-}
-
-function Thumbnail({ id, recorded }: { id: string; recorded: boolean }) {
-  const [failed, setFailed] = useState(false)
-  return (
-    <div className="video-thumbnail" aria-hidden="true">
-      {recorded && validYouTubeId(id) && !failed ? (
-        <img
-          src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`}
-          alt=""
-          width={320}
-          height={180}
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <span className="video-thumbnail-fallback">
-          <Clapperboard size={24} />
-          <span>{recorded ? 'No thumbnail' : 'Local note'}</span>
-        </span>
-      )}
-    </div>
-  )
 }
 
 function VideoStatus({ summarized }: { summarized: boolean }) {
@@ -134,9 +108,10 @@ interface VideoEntryProps {
   onToggleBookmark?: () => void
   selected?: boolean
   onToggleSelected?: () => void
+  selectionDisabled?: boolean
 }
 
-function VideoEntry({ video, day, onRead, saved = false, onToggleBookmark, selected, onToggleSelected }: VideoEntryProps) {
+function VideoEntry({ video, day, onRead, saved = false, onToggleBookmark, selected, onToggleSelected, selectionDisabled }: VideoEntryProps) {
   const titleId = useId()
   const actionId = useId()
   const summarized = hasSummary(video)
@@ -153,7 +128,7 @@ function VideoEntry({ video, day, onRead, saved = false, onToggleBookmark, selec
           <VideoStatus summarized={summarized} />
           {day !== undefined && <span className="video-card-date mono"><WatchDate day={day} /></span>}
           {onToggleSelected && <label className="video-select">
-            <input type="checkbox" checked={!!selected} onChange={onToggleSelected}
+            <input type="checkbox" checked={!!selected} disabled={selectionDisabled} onChange={onToggleSelected}
               aria-label={`Select ${title}${day ? ` watched ${watchedFormat.format(new Date(`${day}T00:00:00.000Z`))}` : ''}`} />
             <span aria-hidden="true">Select</span>
           </label>}
@@ -186,12 +161,14 @@ export function VideoCard({ video, day, onRead }: VideoCardProps) {
 }
 
 interface VideoLibraryProps {
+  lastIntake?: import('../../shared/contracts').VaultSnapshot['lastIntake']
   vaultId: string
   videos: VideoRecord[]
   initialId?: string
   initialDay?: string
   onOpenSource: (path: string) => void
   onWatch: (id: string) => void
+  onRefresh: () => Promise<unknown>
 }
 
 function prepareRecords(videos: VideoRecord[]) {
@@ -214,7 +191,7 @@ function filterOptions(labels: string[]) {
   return new Map([...options].sort(([, a], [, b]) => a.localeCompare(b)))
 }
 
-export function VideoLibrary({ vaultId, videos, initialId, initialDay, onOpenSource, onWatch }: VideoLibraryProps) {
+export function VideoLibrary({ vaultId, videos, initialId, initialDay, onOpenSource, onWatch, onRefresh, lastIntake }: VideoLibraryProps) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>(initialDay ? 'history' : 'all')
   const [creator, setCreator] = useState('')
@@ -230,9 +207,8 @@ export function VideoLibrary({ vaultId, videos, initialId, initialDay, onOpenSou
   const [legacyAvailable] = useState(() => readBookmarks(legacyBookmarkKey).size > 0)
   const [imported, setImported] = useState<number | null>(null)
   const [bookmarkStorageError, setBookmarkStorageError] = useState(false)
-  const [checked, setChecked] = useState<Map<string, { video: VideoRecord; day: string }>>(new Map())
-  const [previewOpen, setPreviewOpen] = useState(false)
-  const cancelRemoval = useRef<HTMLButtonElement>(null)
+  const watches = useWatchSelection()
+  const activity = useVideoActivity(vaultId)
   const [reader, setReader] = useState(() => ({
     initialId,
     activeId: initialId ?? null,
@@ -323,30 +299,10 @@ export function VideoLibrary({ vaultId, videos, initialId, initialDay, onOpenSou
   }, [records, query, filter, bookmarks, activeCreator, selectedTopics, untagged, topicMode, summaryFilter, from, to])
   const emptySaved = filter === 'saved' && !hasFilters
 
-  function toggleRecord(video: VideoRecord, day: string) {
-    const key = `${day}\0${video.id}`
-    setChecked((current) => {
-      const next = new Map(current)
-      if (!next.delete(key)) next.set(key, { video, day })
-      return next
-    })
-  }
-
-  function selectMatching() {
-    setChecked((current) => {
-      const next = new Map(current)
-      for (const [day, group] of groups.byDate) for (const video of group) next.set(`${day}\0${video.id}`, { video, day })
-      return next
-    })
-  }
-
-  const checkedRecords = [...checked.values()].sort((left, right) =>
-    right.day.localeCompare(left.day) || left.video.title.localeCompare(right.video.title))
-
   return (
     <div className="video-library">
-      {videos.length > 0 && (
-        <div className="video-library-tools">
+      <div className="video-library-tools">
+        {videos.length > 0 && (
           <div className="video-toolbar">
             <div className="video-search">
               <Search size={17} aria-hidden="true" />
@@ -380,7 +336,9 @@ export function VideoLibrary({ vaultId, videos, initialId, initialDay, onOpenSou
               </div>
             </div>
           </div>
-          <details className="video-filters">
+        )}
+        <div className="video-options">
+          {videos.length > 0 && <details className="video-filters">
             <summary>Filters</summary>
             <div className="video-facets">
               {creators.size > 0 && (
@@ -406,48 +364,21 @@ export function VideoLibrary({ vaultId, videos, initialId, initialDay, onOpenSou
               {[...topics].map(([value, label]) => <Button key={value} variant="outline" aria-pressed={selectedTopics.includes(value)}
                 onClick={() => toggleTopic(value)}>{label} <span className="mono">{topicCounts.get(value)}</span></Button>)}
             </div>
-          </details>
+          </details>}
+          <LocalVideoLists activity={activity} videos={videos}
+            onRead={(activeId, trigger) => setReader({ initialId, activeId, day: undefined, trigger })} />
+        </div>
+        {videos.length > 0 && <>
           {hasFilters && <Button variant="ghost" onClick={() => { clearFilters(); searchRef.current?.focus() }}>Clear all filters</Button>}
           <p className="video-result-count mono" role="status">
             {groups.count} {filter === 'history' ? (groups.count === 1 ? 'watch record' : 'watch records') : (groups.count === 1 ? 'video' : 'videos')}
           </p>
-          {filter === 'history' && (groups.count > 0 || checked.size > 0) && <div className="video-selection-bar">
-            {groups.count > 0 && <Button variant="outline" onClick={selectMatching}>Select all {groups.count} matching</Button>}
-            {checked.size > 0 && <>
-              <span className="mono" role="status">{checked.size} selected</span>
-              <Button variant="ghost" onClick={() => setChecked(new Map())}>Clear selection</Button>
-              <Dialog.Root open={previewOpen} onOpenChange={setPreviewOpen}>
-                <Dialog.Trigger asChild><Button variant="primary">Preview removal</Button></Dialog.Trigger>
-                <Dialog.Portal>
-                  <Dialog.Overlay className="video-reader-overlay" />
-                  <Dialog.Content className="video-removal" aria-describedby={undefined}
-                    onOpenAutoFocus={(event) => { event.preventDefault(); cancelRemoval.current?.focus() }}>
-                    <Dialog.Title>Removal preview</Dialog.Title>
-                    <p className="muted">
-                      {checkedRecords.length} Machine watch {checkedRecords.length === 1 ? 'record' : 'records'} would be archived.
-                      Human video notes, summaries and your YouTube account history are not changed.
-                    </p>
-                    <ul className="video-removal-list" aria-label="Watch records in this preview">
-                      {checkedRecords.map(({ video, day }) => <li key={`${day}\0${video.id}`}>
-                        <strong>{video.title.trim() || 'Untitled video'}</strong>
-                        {' · '}<WatchDate day={day} />
-                      </li>)}
-                    </ul>
-                    <p className="muted">
-                      Removal is not enabled yet. Before it is, affected records will be archived inside 01 Machine so the action
-                      can be undone, and a later scheduled import must not recreate them.
-                    </p>
-                    <div className="video-removal-actions">
-                      <Dialog.Close asChild><Button ref={cancelRemoval}>Cancel</Button></Dialog.Close>
-                      <Button variant="primary" disabled title="Removal will be enabled after archive and Undo are verified.">
-                        Remove records
-                      </Button>
-                    </div>
-                  </Dialog.Content>
-                </Dialog.Portal>
-              </Dialog.Root>
-            </>}
-          </div>}
+          {filter === 'history' && <p className="video-import-status">
+            At most one record per video per Manila day. {lastIntake
+              ? <>Last recorded intake: <time dateTime={lastIntake.at}>{new Date(lastIntake.at).toLocaleString()}</time> local.
+                {' '}{lastIntake.day} Manila · {lastIntake.entries} records at intake · {lastIntake.pending} pending metadata.</>
+              : 'Last import: unverified.'}
+          </p>}
           {filter === 'saved' && legacyAvailable && <details className="video-filters">
             <summary>Bookmarks from earlier versions</summary>
             <p>Older bookmarks were shared across vaults. Copy only videos found in this vault. The original list stays on this Mac.</p>
@@ -457,8 +388,11 @@ export function VideoLibrary({ vaultId, videos, initialId, initialDay, onOpenSou
           <p className="video-bookmark-feedback" role="status">
             {bookmarkStorageError && 'Bookmarks could not be stored. Changes only apply to this view.'}
           </p>
-        </div>
-      )}
+        </>}
+      </div>
+
+      <WatchActions vaultId={vaultId} videos={videos} selection={watches} onRefresh={onRefresh}
+        groups={filter === 'history' || !videos.length ? groups.byDate : null} />
 
       {groups.count === 0 ? (
         <section className="video-empty">
@@ -489,8 +423,9 @@ export function VideoLibrary({ vaultId, videos, initialId, initialDay, onOpenSou
                     if (filter === 'saved') savedFilterRef.current?.focus()
                     toggleBookmark(video.id)
                   } : undefined}
-                  selected={filter === 'history' && checked.has(`${day}\0${video.id}`)}
-                  onToggleSelected={filter === 'history' ? () => toggleRecord(video, day) : undefined}
+                  selected={filter === 'history' && watches.has(video.id, day)}
+                  selectionDisabled={watches.busy}
+                  onToggleSelected={filter === 'history' ? () => watches.toggle(video, day) : undefined}
                 />
               </li>
             ))}
@@ -541,7 +476,7 @@ export function VideoLibrary({ vaultId, videos, initialId, initialDay, onOpenSou
                 )}
                 {validYouTubeId(selected.id) && (
                   <>
-                    <Button onClick={() => onWatch(selected.id)}>
+                    <Button onClick={() => { onWatch(selected.id); activity.open(selected.id) }}>
                       <Play aria-hidden="true" /> Watch on YouTube <ExternalLink aria-hidden="true" />
                     </Button>
                     <BookmarkButton
@@ -553,6 +488,7 @@ export function VideoLibrary({ vaultId, videos, initialId, initialDay, onOpenSou
                   </>
                 )}
               </div>
+              {activity.error && <p role="alert">Could not save video activity. Changes only apply to this view.</p>}
               {selected.topics.length > 0 && (
                 <ul className="video-topics" role="list" aria-label="Video topics">
                   {selected.topics.map(topic => <li key={topic}><Button variant="outline" onClick={() => {
@@ -573,6 +509,8 @@ export function VideoLibrary({ vaultId, videos, initialId, initialDay, onOpenSou
                   {selected[key].trim()
                     ? <p className="video-reader-text">{selected[key].trim()}</p>
                     : <p className="video-reader-no-text">{empty}</p>}
+                  {key === 'summary' && !hasSummary(selected) && validYouTubeId(selected.id) &&
+                    <SummaryRequest activity={activity} video={selected} />}
                 </section>
               ))}
             </Dialog.Content>

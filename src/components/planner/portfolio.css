@@ -1,0 +1,91 @@
+.planner-lanes, .planner-portfolio {
+  min-width: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.planner-lanes > p, .planner-portfolio > p {
+  margin-block: 6px;
+  color: var(--muted);
+}
+.planner-lane-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 172px), 1fr));
+  gap: 8px;
+  margin-block: 10px;
+}
+.planner-lane-settings > div {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  background: var(--raised);
+  border: 1px solid var(--planner-rim, var(--line));
+  border-radius: 10px;
+}
+.planner-lane-settings label {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr minmax(0, 80px);
+  gap: 4px;
+}
+.planner-lane-settings :is(input, select), .portfolio-groups .button, .planner-lanes .button {
+  min-height: 32px;
+  height: auto;
+  padding: 4px 7px;
+  font-size: inherit;
+}
+.portfolio-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.portfolio-groups .button[aria-pressed="true"] {
+  color: var(--primary);
+  background: var(--selection);
+  border-color: var(--primary);
+}
+.portfolio-list, .portfolio-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.portfolio-list > li {
+  display: grid;
+  align-items: baseline;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 0 12px;
+  padding-block: 5px;
+  border-top: 1px solid var(--line);
+}
+.portfolio-list ul { padding-inline-start: 16px; }
+.portfolio-edit {
+  min-height: 30px;
+  text-align: start;
+  color: var(--primary);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.portfolio-edit:hover { text-decoration: underline; text-underline-offset: 3px; }
+.portfolio-overdue { color: var(--blocked); }
+.portfolio-comparison {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.portfolio-comparison table {
+  width: 100%;
+  min-width: 570px;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.portfolio-comparison :is(th, td) {
+  text-align: start;
+  vertical-align: top;
+  padding: 8px;
+}
+.portfolio-comparison thead { background: var(--raised); }
+.portfolio-comparison tbody tr { border-top: 1px solid var(--line); }
+.portfolio-comparison tbody th { font-weight: 400; }
+@container workspace (width < 640px) {
+  .portfolio-list > li { grid-template-columns: minmax(0, 1fr); }
+}

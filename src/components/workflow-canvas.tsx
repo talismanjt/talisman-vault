@@ -1,7 +1,10 @@
-import { Cable, ChevronRight, Clock3, ExternalLink, FileText, LockKeyhole, Search, Workflow } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { Cable, ChevronRight, Clock3, ExternalLink, FileText, History, LockKeyhole, ScrollText, Search, Workflow } from 'lucide-react'
+import { Tabs } from 'radix-ui'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { VaultSnapshot, WorkflowSummary } from '../../shared/contracts.js'
 import type { Selection } from '../lib/workspace'
+import { RecordPanel } from './operations/record-panel'
+import { isRunReport, noteField } from './operations/records'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
@@ -22,19 +25,12 @@ const stages = [
 
 type Stage = (typeof stages)[number]['id']
 
-const runNotesFolder = '01 Machine/Projects/Machine Intelligence/Runs/'
-
 function findRunNote(snapshot: VaultSnapshot, workflow: WorkflowSummary) {
-  // Other health checks are not workflow runs. Only this reader-owned folder
-  // supplies separate run reports; README evidence already lives in lastRun.
-  return snapshot.health.filter(check => check.name === workflow.title && check.path.startsWith(runNotesFolder)
-    && !check.path.slice(runNotesFolder.length).includes('/'))
+  // A shared title is not enough to attribute a report to a particular workflow.
+  if (snapshot.workflows.some(item => item.path !== workflow.path && item.title === workflow.title)) return
+  return snapshot.health.filter(check => isRunReport(check) && check.name === workflow.title && check.name === workflow.project)
     .reduce<VaultSnapshot['health'][number] | undefined>((latest, check) =>
       !latest || check.date > latest.date ? check : latest, undefined)
-}
-
-function noteField(value: string | null) {
-  return value?.trim().replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1') || undefined
 }
 
 interface WorkflowWorkspaceProps {
@@ -94,6 +90,7 @@ function WorkflowWorkspace({ id, workflow, runNote, onOpenSource }: WorkflowWork
         </div>
         <footer className="wc-map-footer">
           <span><LockKeyhole size={14} aria-hidden="true" /> Read-only map of vault records</span>
+          <span>Agent not connected</span>
           {(!schedule || !evidence) && <span><i aria-hidden="true" /> Dashed link: record not indexed</span>}
         </footer>
       </div>
@@ -153,7 +150,39 @@ function WorkflowWorkspace({ id, workflow, runNote, onOpenSource }: WorkflowWork
   )
 }
 
-export function WorkflowCanvas({ snapshot, selectedPath, onSelect, onOpenSource }: WorkflowCanvasProps) {
+const views = [
+  ['canvas', 'Canvas', Workflow],
+  ['scripts', 'Scripts', ScrollText],
+  ['schedules', 'Schedules', Clock3],
+  ['history', 'Run History', History],
+] as const
+
+export function WorkflowCanvas(props: WorkflowCanvasProps) {
+  const [view, setView] = useState('canvas')
+  // A workflow chosen in global search must reveal the canvas, not a report.
+  useEffect(() => setView('canvas'), [props.selectedPath, props.snapshot.vaultId])
+  return (
+    <Tabs.Root key={props.snapshot.vaultId} value={view} onValueChange={setView} className="wc-container">
+      <Tabs.List className="wc-tabs" aria-label="Operations views">
+        {views.map(([view, label, Icon]) => (
+          <Tabs.Trigger key={view} value={view} className="button button-ghost">
+            <Icon aria-hidden="true" />{label}
+          </Tabs.Trigger>
+        ))}
+      </Tabs.List>
+      <Tabs.Content value="canvas" forceMount hidden={view !== 'canvas'}>
+        <Canvas {...props} />
+      </Tabs.Content>
+      {views.map(([view]) => view !== 'canvas' && (
+        <Tabs.Content key={view} value={view}>
+          <RecordPanel view={view} snapshot={props.snapshot} onOpenSource={props.onOpenSource} />
+        </Tabs.Content>
+      ))}
+    </Tabs.Root>
+  )
+}
+
+function Canvas({ snapshot, selectedPath, onSelect, onOpenSource }: WorkflowCanvasProps) {
   const [filter, setFilter] = useState('')
   const filterInput = useRef<HTMLInputElement>(null)
   const id = useId()
@@ -173,7 +202,7 @@ export function WorkflowCanvas({ snapshot, selectedPath, onSelect, onOpenSource 
   }
 
   return (
-    <div className="wc-container">
+    <div>
       <div className="wc-layout">
         <section className="wc-picker" aria-labelledby={`${id}-workflows`}>
           <header className="wc-picker-header">

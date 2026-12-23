@@ -4,7 +4,7 @@
 
 **A local Mac workspace for your Obsidian vault.** See what to work on today, browse Human notes, and follow Machine tasks and workflows back to the records that explain them.
 
-[GitHub releases](https://github.com/talismanjt/talisman-vault/releases) · [v2.5.1 release notes](docs/releases/v2.5.1.md) · [Development](docs/Development.md) · [MIT license](LICENSE)
+[GitHub releases](https://github.com/talismanjt/talisman-vault/releases) · [v2.6.0 release notes](docs/releases/v2.6.0.md) · [Development](docs/Development.md) · [MIT license](LICENSE)
 
 ![Talisman Vault Today dashboard with a recommended task and the latest brief, using synthetic vault data](docs/screenshots/today.png)
 
@@ -12,16 +12,18 @@
 
 | Workspace | What you can do |
 | --- | --- |
-| **Today & Health** | Start with an overview of Human’s daily goals, refreshable tidbits from tagged notes, today’s recorded watches and a suggested reading shelf with online book covers; switch to Machine for current project work and dated health evidence. |
+| **Today & Health** | Choose a daily focus, grade a review or revisit a book. Pin topics and map tags to them. In Machine, choose a date to inspect tasks, activity and health evidence. |
 | **Kanban** | Filter **Next**, **Now**, **Blocked**, and **Done** by project. Inspect a task, see its project workflow, and open the original note in Obsidian. |
-| **Library** | Filter Human or Machine notes, follow links and backlinks, and read supported Markdown and Base tables. Use **New Library entry** to locate a note you create yourself in Obsidian. |
-| **Planner** | Plan a follow-up from a Human note, optionally name a heading or block, and set a work day separately from its deadline. Search, complete, reopen or archive a card. **Recently removed** can restore the original card after restart. Project context remains read-only. |
-| **Human → Videos** | Browse Human video notes and Machine’s dated watch records. Filter by Obsidian tags, creator, date range or summary, bookmark a video, open the source, and preview removing selected watch records. |
-| **Operations** | Explore a workflow’s trigger, definition and reported run evidence on a node canvas. |
+| **Library** | Browse collections as cards or a table. Save searches, revisit recent notes, bookmark sources and follow links through Markdown and supported Base tables. Create or edit your notes in Obsidian and check for changes on return. |
+| **Planner** | Capture with ⌘N. Use Board, List, Agenda, Week, Month, Timeline or Review. Schedule recurring work, set estimates and reminders, compare needs and wants and review dependencies. Preview batch changes and undo them from history. |
+| **Human → Videos** | Keep local revisit and summary requests separate from recorded watches. Preview removal by Manila day. Compatible importers support **Removed watches → Undo removal** after restart. |
+| **Operations** | Inspect a workflow on the canvas, browse scripts and documented schedules, and check dated run evidence. |
 | **Knowledge graph** | Explore each workspace’s indexed notes, including isolates. Focus on a note to inspect direct links, shared neighbors and separate Graphify evidence. |
 | **Settings** | Configure appearance, notifications, backups, recovery and updates. **Profile** shows the GitHub CLI account or a blank profile when signed out. **Update** supports automatic checks. Syncing the source and installing a new build require confirmation. About shows the running build, offline help, release notes and licensing. Open with `⌘,`. |
 
-Book covers and video thumbnails load from the internet when available and always fall back to local placeholders; no images are added to the vault. Obsidian Markdown remains the source of truth. Planner changes are restricted to `01 Machine/Planner`; remove archives a copy outside the active boards. `00 Human` stays read-only. The project Kanban and scheduler integration still use recorded evidence; they do not run scripts or modify schedules.
+Choose **Solid** in Appearance for an opaque window. Desktop Glass can reveal colors from other windows. Six light/dark wallpaper pairs work offline. Book covers and video thumbnails can contact external services. You can disable thumbnails in Videos.
+
+`00 Human` stays read-only. Planner cards live under `01 Machine/Planner`. Watch removal changes Machine history, generated logs, the YouTube index and the importer's private recovery records. Keep recovery folders when moving a vault. The app never removes a watch from YouTube. Project Kanban and Operations are read-only. Optional daily or weekly backups require explicit confirmation; ZIP files are unencrypted.
 
 ## Install on macOS
 

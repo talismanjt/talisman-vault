@@ -9,6 +9,11 @@
 .note-reading h3[data-depth="1"] { font-size: 1.45em; }
 .note-reading :is(ul, ol) { padding-left: 1.5em; list-style: revert; }
 .note-reading button { text-align: left; color: var(--primary); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.reader-image { display: block; min-width: 0; }
+.reader-image button { min-height: 36px; max-width: 100%; overflow-wrap: anywhere; }
+.reader-image button[aria-disabled="true"] { cursor: progress; }
+.reader-image :is(img, [role="status"]) { display: block; margin-block: .35em; }
+.reader-image img { max-width: 100%; max-height: 40vh; object-fit: contain; border-radius: 6px; }
 .note-reading summary { color: var(--saddle); cursor: pointer; padding-block: 6px; }
 .note-reading :is(blockquote, .reader-inset, pre) { background: var(--inset); border-radius: 6px; padding: 12px; }
 .note-reading blockquote { border-inline-start: 3px solid var(--saddle); }
@@ -24,4 +29,47 @@
 }
 @media (max-width: 1119px) {
   .library-area.has-inspector .inspector { grid-row: 1; }
+}
+
+.shell:not([data-surface="solid"]) .inspector:has(.reader) {
+  border-radius: 18px;
+  border-color: color-mix(in srgb, var(--border-control) 40%, var(--line));
+  background: linear-gradient(145deg, var(--shine), transparent 38%),
+    color-mix(in srgb, var(--panel) 55%, var(--pane-base));
+  backdrop-filter: blur(var(--glass-blur));
+
+  .inspector-heading h2 {
+    font-size: clamp(22px, 2vw, 27px);
+    font-weight: 760;
+    line-height: 1.18;
+    letter-spacing: -.024em;
+  }
+  .reader .button[aria-pressed] { border-color: var(--border-control); }
+  .reader .button[aria-pressed="true"] {
+    background: var(--selection);
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+  .note-reading {
+    margin-top: 12px;
+    background: var(--card-solid);
+    box-shadow: inset 0 1px var(--shine);
+    scroll-padding: 8px;
+  }
+  .note-reading > :first-child { margin-top: 0; }
+  .note-reading > :last-child { margin-bottom: 0; }
+  .note-reading h3 { letter-spacing: -.024em; font-weight: 760; }
+  .note-reading :is(blockquote, .reader-inset, pre) { border-radius: 10px; }
+  .note-reading blockquote { border-inline-start-color: var(--primary); }
+  .note-reading details { border-top: 1px solid var(--line); padding-top: 8px; }
+  .note-reading summary { font-size: 14px; font-weight: 600; }
+  .reader-inset select {
+    min-height: 36px;
+    border: 1px solid var(--border-control);
+    border-radius: 8px;
+    background: var(--raised);
+  }
+  .reader-table { scroll-padding: 6px; }
+  .reader-table th { background: var(--panel-solid); }
+  .reader-table tr:focus-within { background: var(--selection); }
 }

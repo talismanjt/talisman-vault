@@ -1,21 +1,23 @@
 import {
-  ArrowLeft, ArrowRight, ChevronDown, Clapperboard, ExternalLink, Eye, EyeOff,
-  FileText, FolderOpen, ListTodo, Network, NotebookPen,
+  ArrowRight, ChevronDown, ExternalLink, FileText, FolderOpen, Network, Target,
 } from 'lucide-react'
-import { useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import type { VaultNote, VaultSnapshot } from '../../shared/contracts.js'
-import { markdownProse } from '../../shared/markdown.js'
+import { useId, useMemo, useSyncExternalStore } from 'react'
+import type { PlanningRecord, VaultNote, VaultSnapshot } from '../../shared/contracts.js'
+import { createLinkResolver, linkedTargets } from '../../shared/graph.js'
 import { Button } from './ui/button'
-import keeper from '../assets/vault-keeper.svg'
 import { HumanTodayMedia } from './human-today-media'
-import { BookCover, ReadingShelf } from './reading-shelf'
+import { ReadingShelf } from './reading-shelf'
+import { Headland } from './today/headland'
+import { ReviewQueue } from './today/learning-review'
+import { cardDates, dailyPlan, dayLabel, excerpt } from './today/records'
 import { useCalendarDay } from '../hooks/use-calendar-day'
 import { useOnline } from '../hooks/use-online'
 import { parsePins, pinKey, starterTopics, subscribePins } from '../lib/tidbit-pins'
 import './human-dashboard.css'
 
 interface HumanDashboardProps {
-  onReadNote: (path: string) => void
+  onReadNote: (path: string, fragment?: string) => void
+  onOpenCard?: (id: string) => void
   snapshot: VaultSnapshot
   onOpenSource: (path: string) => void
   onShowLibrary: () => void
@@ -25,68 +27,44 @@ interface HumanDashboardProps {
 }
 
 type OpenSource = HumanDashboardProps['onOpenSource']
-type Review = VaultSnapshot['reviews'][number]
 type Topic = { note: VaultNote; sources: VaultNote[] }
 
-const pathTitle = (path: string) => (path.split('/').at(-1) ?? path).replace(/\.md$/i, '')
 const topicFolder = '00 Human/3 - Tags/Topics/'
 const tagsFolder = '00 Human/3 - Tags/'
 const mainFolder = '00 Human/6 - Main Notes/'
 
-function excerpt(body: string) {
-  const firstParagraph = markdownProse(body)
-    .slice(0, 8_000)
-    .split(/\r?\n/)
-    .map(line => line.trim())
-    .filter(line => line && !/^(?:#|%%|[-*_]{3,}$|(?:- )?(?:tags?|links?|source|status)\s*::?)/i.test(line))
-    .slice(0, 3)
-    .join(' ')
-    .replace(/!\[\[[^\]]*]]|!\[[^\]]*]\([^)]*\)/g, '')
-    .replace(/\[\[([^|\]]+)(?:\|([^\]]+))?]]/g, (_, target: string, label?: string) =>
-      label ?? pathTitle(target.split('#')[0]))
-    .replace(/\[([^\]]+)]\([^)]*\)/g, '$1')
-    .replace(/[*_`]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-  return firstParagraph.length > 152 ? `${firstParagraph.slice(0, 152).trimEnd()}…` : firstParagraph
-}
-
-function organizeNotes(notes: VaultNote[]) {
-  const references = new Map<string, VaultNote | null>()
+function organizeNotes(human: VaultNote[], machine: VaultNote[] = []) {
+  const notes = human.filter(note => /\.md$/i.test(note.path))
   const topics = new Map<string, Topic>()
   const readingNotes = notes.filter(note => !note.path.startsWith(tagsFolder))
 
   for (const note of notes) {
-    const segments = note.path.toLowerCase().replace(/\.md$/i, '').split('/')
-    for (let index = 0; index < segments.length; index++) {
-      const suffix = segments.slice(index).join('/')
-      references.set(suffix, references.has(suffix) ? null : note)
-    }
     if (note.path.startsWith(topicFolder)) topics.set(note.path, { note, sources: [] })
   }
 
-  for (const note of readingNotes) {
-    const linked = new Set<Topic>()
-    for (const [, link] of note.body.matchAll(/(?<!!)\[\[([^|\]#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?]]/g)) {
-      const target = references.get(link.trim().replace(/\.md$/i, '').toLowerCase())
-      const topic = target ? topics.get(target.path) : undefined
-      if (topic) linked.add(topic)
+  if (topics.size) {
+    const resolve = createLinkResolver([...human, ...machine])
+    for (const note of readingNotes) {
+      const linked = new Set<Topic>()
+      for (const link of linkedTargets(note.body)) {
+        const target = resolve(note.path, link)
+        const topic = target.status === 'resolved' && topics.get(target.path)
+        if (topic) linked.add(topic)
+      }
+      for (const topic of linked) topic.sources.push(note)
     }
-    for (const topic of linked) topic.sources.push(note)
   }
 
-  const mostLinked = [...topics.values()]
-    .filter(topic => topic.sources.length > 0)
+  const ranked = [...topics.values()]
     .sort((a, b) => b.sources.length - a.sources.length || a.note.title.localeCompare(b.note.title))
-    .slice(0, 3)
+  const mostLinked = ranked.slice(0, 3).filter(topic => topic.sources.length > 0)
 
   // Prefer written notes to source material, without implying reading history.
   const suggested = (pool: VaultNote[]) => pool.find(note => note.path.startsWith(mainFolder) && excerpt(note.body))
     ?? pool.find(note => excerpt(note.body))
     ?? pool[0]
 
-  const featured = suggested(readingNotes) ?? notes[0]
-  const shown = new Set(featured ? [featured.path] : [])
+  const shown = new Set<string>()
   const topicCards = mostLinked.map((topic) => {
     const preview = suggested(topic.sources.filter(note => !shown.has(note.path))) ?? topic.sources[0]
     shown.add(preview.path)
@@ -94,7 +72,7 @@ function organizeNotes(notes: VaultNote[]) {
   })
   const alternatives = readingNotes.filter(note => !shown.has(note.path)).slice(0, 3)
 
-  return { featured, topicCards, alternatives }
+  return { topicCards, alternatives, otherTopics: ranked.slice(topicCards.length) }
 }
 
 function NotePreview({ note, onOpenSource }: { note: VaultNote; onOpenSource: OpenSource }) {
@@ -111,113 +89,28 @@ function NotePreview({ note, onOpenSource }: { note: VaultNote; onOpenSource: Op
   )
 }
 
-function ReviewPrompt({ card, heading, sources, onOpenSource }: {
-  card: Review
-  heading: React.RefObject<HTMLHeadingElement | null>
-  sources: ReadonlyMap<string, string>
-  onOpenSource: OpenSource
+function topicSummary(topic: Topic) {
+  if (!topic.sources.length) return 'No links from indexed Human notes outside Tags'
+  const captures = topic.sources.filter(note => note.path.startsWith('00 Human/2 - Source Material/')).length
+  const main = topic.sources.filter(note => note.path.startsWith(mainFolder)).length
+  return [captures && `${captures} source ${captures === 1 ? 'note' : 'notes'}`,
+    main ? `${main} main ${main === 1 ? 'note' : 'notes'}` : 'No main note linked'].filter(Boolean).join(' · ')
+}
+
+function TopicCard({ topic, preview, onOpenSource, onReadNote }: {
+  topic: Topic; preview: VaultNote; onOpenSource: OpenSource; onReadNote: HumanDashboardProps['onReadNote']
 }) {
-  const [revealed, setRevealed] = useState(false)
-  const answerId = useId()
-  const evidence = [...new Set(card.evidence.filter(item => item.trim()))]
-
-  return (
-    <>
-      <h3 className="human-question" ref={heading} tabIndex={-1}>{card.question}</h3>
-      <div className="human-actions">
-        <Button variant={revealed ? 'outline' : 'primary'} aria-controls={answerId} aria-expanded={revealed}
-          onClick={() => setRevealed(!revealed)}>
-          {revealed ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
-          {revealed ? 'Hide answer' : 'Reveal answer'}
-        </Button>
-        <Button variant="ghost" onClick={() => onOpenSource(card.path)}>
-          <ExternalLink aria-hidden="true" /> Open card in Obsidian
-        </Button>
-      </div>
-      <div className="human-answer" id={answerId} hidden={!revealed}>
-        <h4>Answer</h4>
-        <p>{card.answer}</p>
-        <h4>Evidence</h4>
-        {evidence.length > 0 ? (
-          <ul>
-            {evidence.map(item => sources.has(item) ? (
-              <li key={item}>
-                <Button variant="ghost" className="human-evidence-link" onClick={() => onOpenSource(item)}>
-                  <ExternalLink aria-hidden="true" />
-                  <span>{sources.get(item)}<span className="sr-only"> (open in Obsidian)</span></span>
-                </Button>
-              </li>
-            ) : <li key={item}><span className="human-evidence-text">{item}</span></li>)}
-          </ul>
-        ) : <p className="muted">No evidence is listed on this card.</p>}
-      </div>
-    </>
-  )
-}
-
-function ReviewQueue({ snapshot, onOpenSource }: Pick<HumanDashboardProps, 'snapshot' | 'onOpenSource'>) {
-  const [selectedPath, setSelectedPath] = useState('')
-  const heading = useRef<HTMLHeadingElement>(null)
-  const headingId = useId()
-  const cards = snapshot.reviews
-  const index = Math.max(0, cards.findIndex(card => card.path === selectedPath))
-  const card = cards[index]
-  const brief = snapshot.brief
-  const fromBrief = brief && card && brief.reviews.some(note => note.path === card.path)
-  const sources = useMemo(() => {
-    const known = [
-      ...snapshot.humanNotes, ...snapshot.tasks, ...snapshot.workflows,
-      ...(snapshot.brief ? [snapshot.brief, ...snapshot.brief.reviews, ...snapshot.brief.connections] : []),
-    ]
-    return new Map(known.map(note => [note.path, note.title]))
-  }, [snapshot])
-
-  function move(offset: number) {
-    const next = cards[index + offset]
-    if (!next) return
-    setSelectedPath(next.path)
-    requestAnimationFrame(() => heading.current?.focus())
-  }
-
-  return (
-    <section className="human-review human-surface" aria-labelledby={headingId}>
-      <div className="human-section-heading">
-        <h2 id={headingId}><NotebookPen aria-hidden="true" /> Review due</h2>
-        <span className="human-count mono">{cards.length} due</span>
-      </div>
-      {card ? (
-        <>
-          <p className="human-review-intro">Try to recall the answer before revealing it.</p>
-          <ReviewPrompt key={card.path} card={card} heading={heading} sources={sources} onOpenSource={onOpenSource} />
-          <div className="human-review-footer">
-            <div className="human-review-meta mono">
-              <span>Card {index + 1} of {cards.length}</span>
-              {fromBrief && <span>Listed in brief <time dateTime={brief.date}>{brief.date}</time></span>}
-            </div>
-            {cards.length > 1 && (
-              <div className="human-actions" aria-label="Browse review cards" role="group">
-                <Button variant="outline" size="icon" aria-label="Previous card"
-                  disabled={index === 0} onClick={() => move(-1)}><ArrowLeft aria-hidden="true" /></Button>
-                <Button variant="outline" size="icon" aria-label="Next card"
-                  disabled={index === cards.length - 1} onClick={() => move(1)}><ArrowRight aria-hidden="true" /></Button>
-              </div>
-            )}
-          </div>
-        </>
-      ) : <p className="muted">No due cards were found in this scan.</p>}
-    </section>
-  )
-}
-
-function TopicCard({ topic, preview, onOpenSource }: { topic: Topic; preview: VaultNote; onOpenSource: OpenSource }) {
-  const remaining = topic.sources.filter(note => note.path !== preview.path).slice(0, 5)
+  const remaining = topic.sources.filter(note => note.path !== preview.path)
   return (
     <article className="human-surface human-topic">
       <div className="human-topic-heading">
-        <h3>{topic.note.title}</h3>
+        <h3><Button className="topic-reader" variant="ghost" onClick={() => onReadNote(topic.note.path)}>
+          {topic.note.title} <ArrowRight aria-hidden="true" />
+        </Button></h3>
         <span className="human-topic-count mono">
           {topic.sources.length} linked {topic.sources.length === 1 ? 'note' : 'notes'}
         </span>
+        <p className="muted">{topicSummary(topic)}</p>
       </div>
       <NotePreview note={preview} onOpenSource={onOpenSource} />
       {remaining.length > 0 && (
@@ -250,78 +143,123 @@ function usePinnedCount(vaultId: string) {
   }, () => starterTopics.length)
 }
 
-function HeroThumb({ id }: { id: string }) {
-  const [failed, setFailed] = useState(false)
-  const valid = id.length === 11 && /^[A-Za-z0-9_-]+$/.test(id)
-  return <span className="overview-tile overview-thumb" aria-hidden="true">
-    {valid && !failed
-      ? <img src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`} alt="" loading="lazy" decoding="async"
-        referrerPolicy="no-referrer" onError={() => setFailed(true)} />
-      : <Clapperboard />}
-  </span>
+function DailyFocus({ snapshot, onShowPlanner, onReadNote, onOpenCard, today }: HumanDashboardProps & { today: string }) {
+  const { goals, focus, missed, overdue, dueToday, upcoming } = dailyPlan(snapshot.planning.Human, today)
+  const heading = useId()
+  const sources = useMemo(() => new Set([...snapshot.humanNotes, ...snapshot.machineNotes ?? []].map(note => note.path)), [snapshot])
+  const blocked = snapshot.planningBlocked?.Human
+  const reading = snapshot.books.find(book => book.status === 'Reading')
+  const groups = [
+    ['Goals today', goals], ['Missed goals', missed], ['Overdue', overdue], ['Due today', dueToday], ['Upcoming', upcoming],
+  ] as const
+  const reason = focus
+    ? [focus.status === 'Waiting' && 'Waiting', overdue.includes(focus) && 'Overdue', missed.includes(focus) && 'Missed goal',
+      focus.priority && `${focus.priority} priority`, cardDates(focus)].filter(Boolean).join(' · ')
+    : goals.length ? 'All of today’s goals are complete.' : 'No planner cards are marked as today’s goals.'
+
+  function sourceLink(card: PlanningRecord) {
+    if (!card.source) return null
+    return sources.has(card.source)
+      ? <Button variant="ghost" onClick={() => onReadNote(card.source, card.sourceFragment)}><FileText />Read source</Button>
+      : <span className="muted">Source unavailable</span>
+  }
+
+  return <section className="daily-focus" aria-labelledby={heading}>
+    <div className="daily-banner">
+      <Headland />
+      <div className="daily-copy">
+        <div className="daily-kicker">
+          <h2 id={heading}><Target size={16} aria-hidden="true" />Today’s goals</h2>
+          <time dateTime={today}>{dayLabel(today)}</time>
+        </div>
+        <h3 title={focus?.title}>{focus?.title ?? (reading ? `Continue reading: ${reading.title}` : 'Choose a focus for today')}</h3>
+        <p>{reason}</p>
+        {focus && focus.body && <p className="daily-excerpt">{excerpt(focus.body)}</p>}
+        <div className="human-actions">
+          {!focus && reading && <Button variant="primary" onClick={() => onReadNote(reading.path)}>Read in Library <ArrowRight /></Button>}
+          <Button variant={!focus && reading ? 'outline' : 'primary'}
+            onClick={() => focus && onOpenCard ? onOpenCard(focus.id) : onShowPlanner()}>Open planner <ArrowRight /></Button>
+          {focus && sourceLink(focus)}
+        </div>
+      </div>
+    </div>
+    {blocked && <p className="daily-warning" role="status">{blocked}</p>}
+    <div className="daily-groups">
+      {groups.map(([label, records]) => {
+        if (!records.length && (label === 'Overdue' || label === 'Due today')) return null
+        return <details key={label} name={heading}>
+          <summary>
+            <span>{label}</span> <strong>{records.length}</strong>
+            {label === 'Goals today' && <span className="muted">· {goals.filter(card => card.status === 'Done').length} completed</span>}
+            <ChevronDown size={14} aria-hidden="true" />
+          </summary>
+          {records.length ? <ul>
+            {records.map(card => <li key={card.id}>
+              <div>
+                <strong>{card.title}</strong>
+                <p>{[card.horizon, card.status, cardDates(card)].filter(Boolean).join(' · ')}</p>
+              </div>
+              {sourceLink(card)}
+              {onOpenCard && <Button aria-label={`Open card: ${card.title}`} onClick={() => onOpenCard(card.id)}>Open card <ArrowRight /></Button>}
+            </li>)}
+          </ul> : <p className="muted">No matching cards in this scan.</p>}
+        </details>
+      })}
+      <Button variant="ghost" onClick={onShowPlanner}>All goals today <ArrowRight /></Button>
+    </div>
+  </section>
 }
 
-function HumanOverview({ snapshot, goals }: { snapshot: VaultSnapshot; goals: number }) {
+function HumanOverview({ snapshot, onShowVideos, onShowLibrary, watchDay }: HumanDashboardProps & { watchDay: string }) {
   const online = useOnline()
   const pinned = usePinnedCount(snapshot.vaultId)
-  const watchDay = useCalendarDay('Asia/Manila')
   const watched = snapshot.videos.filter(video => video.watchDates.includes(watchDay))
   const reading = snapshot.books.filter(book => book.status === 'Reading').length
-  const now = new Date()
-  const hour = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Manila' }).format(now))
-  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
-  const date = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'Asia/Manila' }).format(now)
-  const stats = [['Goals today', goals], ['Watches today', watched.length], ['Books reading', reading], ['Pinned topics', pinned]] as const
-  const covers = snapshot.books.filter(book => book.status !== 'Unknown').slice(0, 3)
+  function managePins() {
+    const pins = document.querySelector<HTMLDetailsElement>('.human-overview .video-filters')
+    if (!pins) return
+    pins.open = true
+    pins.querySelector('summary')?.focus()
+  }
   return (
-    <section className="human-surface overview-hero" aria-label="Today overview">
-      <div className="overview-copy">
-        <p className="overview-greeting">{greeting}</p>
-        <p className="overview-date"><time dateTime={watchDay}>{date}</time> · Asia/Manila</p>
-        <dl className="overview-stats">
-          {stats.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-        </dl>
-        {!online && <p className="muted">Offline · imagery is unavailable, everything else still works.</p>}
-      </div>
-      <div className="overview-mosaic" aria-hidden="true">
-        {covers.map(book => <span className="overview-tile overview-cover" key={book.path}><BookCover book={book} online={online} /></span>)}
-        {watched.slice(0, 2).map(video => <HeroThumb key={video.id} id={video.id} />)}
-        <span className="overview-tile overview-mark"><img src={keeper} alt="" /></span>
-      </div>
+    <section className="human-actions daily-shortcuts" aria-label="Today overview">
+      <Button variant="ghost" onClick={onShowLibrary}><span>Books reading</span>{reading}</Button>
+      <Button variant="ghost" onClick={managePins}><span>Pinned topics</span>{pinned}</Button>
+      <Button variant="ghost" onClick={() => onShowVideos(undefined, watchDay)}><span>Watches today</span>{watched.length} · Manila</Button>
+      {!online && <p className="muted">Offline · imagery is unavailable. Indexed notes are still readable.</p>}
     </section>
   )
 }
 
-export function HumanDashboard({ snapshot, onOpenSource, onShowLibrary, onShowGraph, onShowPlanner, onShowVideos, onReadNote }: HumanDashboardProps) {
-  const { topicCards, alternatives } = useMemo(() => organizeNotes(snapshot.humanNotes.filter(note => /\.md$/i.test(note.path))), [snapshot.humanNotes])
+export function HumanDashboard(props: HumanDashboardProps) {
+  const { snapshot, onOpenSource, onShowLibrary, onShowGraph, onShowVideos, onReadNote } = props
+  const { topicCards, alternatives, otherTopics } = useMemo(() => organizeNotes(snapshot.humanNotes, snapshot.machineNotes),
+    [snapshot.humanNotes, snapshot.machineNotes])
   const topicsId = useId()
-  const planId = useId()
   const today = useCalendarDay()
-  const goals = snapshot.planning.Human.filter(record => record.goalDate === today || record.scheduledDay === today)
+  const watchDay = useCalendarDay('Asia/Manila')
+  const recent = useMemo(() => snapshot.videos.flatMap(video => {
+    const date = video.watchDates.filter(day => day < watchDay).sort().at(-1)
+    return date ? [{ video, date }] : []
+  }).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3), [snapshot.videos, watchDay])
 
   return (
     <div className="human-dashboard">
-      <HumanOverview snapshot={snapshot} goals={goals.length} />
-      <section className="human-surface" aria-labelledby={planId}>
-        <div className="machine-section-header">
-          <div><h2 id={planId}><ListTodo aria-hidden="true" size={20} />Today’s goals</h2>
-            <p>{goals.filter(item => item.status === 'Done').length} completed · {goals.length} planned</p></div>
-          <Button variant="primary" onClick={onShowPlanner}>Open planner <ArrowRight /></Button>
-        </div>
-        {goals.length > 0 ? <ul className="check-list">{goals.map(record => (
-          <li key={record.id}><div><strong>{record.title}</strong><p>{record.horizon ? `${record.horizon} · ` : ''}{record.status}</p></div>
-            {record.due && <time dateTime={record.due}>Due {record.due}</time>}
-            {record.source && <Button onClick={() => onReadNote(record.source)}>Read source</Button>}
-          </li>
-        ))}</ul> : <p className="muted">No planner cards are marked as today’s goals.</p>}
-      </section>
-      <HumanTodayMedia key={snapshot.vaultId} snapshot={snapshot} onOpenSource={onOpenSource} onShowVideos={onShowVideos} />
+      <DailyFocus key={snapshot.vaultId} {...props} today={today} />
+      <HumanOverview {...props} watchDay={watchDay} />
       <div className="human-overview">
-        <ReviewQueue key={snapshot.vaultId} snapshot={snapshot} onOpenSource={onOpenSource} />
         <ReadingShelf books={snapshot.books} onOpenSource={onOpenSource} onReadNote={onReadNote} footer={<>
           <Button variant="outline" onClick={onShowLibrary}><FolderOpen aria-hidden="true" /> Browse library</Button>
           <Button variant="outline" onClick={onShowGraph}><Network aria-hidden="true" /> Open graph</Button>
         </>} />
+        <ReviewQueue key={snapshot.vaultId} snapshot={snapshot} today={today} onOpenSource={onOpenSource} />
+        <HumanTodayMedia key={`media:${snapshot.vaultId}`} snapshot={snapshot} onOpenSource={onOpenSource} onShowVideos={onShowVideos} />
+        {recent.length > 0 && <section className="human-surface recent-watches" aria-label="Recent watches">
+          <h2>Recent watches · Manila</h2>
+          {recent.map(({ video, date }) => <Button key={video.id} variant="ghost" onClick={() => onShowVideos(video.id, date)}>
+            <time className="mono" dateTime={date}>{date}</time><span>{video.title}</span><ArrowRight />
+          </Button>)}
+        </section>}
       </div>
       <section className="human-explore" aria-labelledby={topicsId}>
         <div className="human-section-heading">
@@ -330,7 +268,8 @@ export function HumanDashboard({ snapshot, onOpenSource, onShowLibrary, onShowGr
         </div>
         {topicCards.length > 0 ? (
           <div className="human-topic-grid">
-            {topicCards.map(topic => <TopicCard key={topic.note.path} topic={topic} preview={topic.preview} onOpenSource={onOpenSource} />)}
+            {topicCards.map(topic => <TopicCard key={topic.note.path} topic={topic} preview={topic.preview}
+              onOpenSource={onOpenSource} onReadNote={onReadNote} />)}
           </div>
         ) : alternatives.length > 0 ? (
           <ul className="human-topic-grid">
@@ -339,6 +278,15 @@ export function HumanDashboard({ snapshot, onOpenSource, onShowLibrary, onShowGr
             ))}
           </ul>
         ) : <p className="human-surface human-empty muted">No linked topics were found in your Human notes.</p>}
+        {otherTopics.length > 0 && <details className="human-related human-surface">
+          <summary><ChevronDown size={15} aria-hidden="true" />{topicCards.length ? 'More topics' : 'Topic notes'} · {otherTopics.length}</summary>
+          <ul>{otherTopics.map(topic => <li key={topic.note.path}>
+            <Button variant="ghost" className="human-evidence-link" onClick={() => onReadNote(topic.note.path)}>
+              {topic.note.title} <ArrowRight aria-hidden="true" />
+            </Button>
+            <span className="muted">{topicSummary(topic)}</span>
+          </li>)}</ul>
+        </details>}
       </section>
     </div>
   )

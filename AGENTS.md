@@ -15,4 +15,7 @@ Owning Machine project: `01 Machine/Projects/Talisman Vault/` in `~/Library/Mobi
 - Use bounded agency design, implementation and verification assignments. Record actual tests and remaining gaps.
 - Keep app docs current. Commit verified slices and run `graphify update .` in this repository after scaffolding and milestones. Keep its graph separate from the Obsidian project graph. Do not push without approval.
 - Check the first actionable Planner card at minimum window size. Verify keyboard moves across compact lanes and drag controls on wider boards.
+- Test calendar projections against the original series. Keep receipt hashes and active revisions bound to Undo. Never pass a projected occurrence to a whole-card write.
+- Watch removal requires both compatible importer markers and the existing macOS importer lock. Use synthetic fixtures for recovery tests; never execute code from a connected vault. Do not delete suppression receipts or real backup ZIPs.
+- Check native materials with synthetic content only. Keep explicit Solid, reduced-motion and transparency preferences. Never capture the desktop for visual tests.
 - Update the Machine project, daily note and project graph after substantive work.

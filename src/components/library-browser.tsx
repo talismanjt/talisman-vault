@@ -1,13 +1,18 @@
-import { BookOpen, ExternalLink, Plus, X } from 'lucide-react'
+import { BookOpen, ExternalLink, LayoutList, Plus, Table2, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { VaultNote, VaultSnapshot } from '../../shared/contracts.js'
 import type { Selection, Workspace } from '../lib/workspace'
+import { collections, defaults, facets, filterRows, indexNotes, normalize, noteType, sorts, type Filters } from './library/catalog'
+import { queryLimit, recentLimit, scopes, useLibraryPreferences } from './library/preferences'
+import { Results } from './library/results'
+import { SavedSearches } from './library/saved-searches'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
 import './library-browser.css'
 
 interface LibraryProps {
+  vaultId: string
   notes: VaultNote[]
   workspace: Workspace
   selectedPath?: string
@@ -16,124 +21,97 @@ interface LibraryProps {
   onOpenVault: () => Promise<void>
 }
 
-const sources = '00 Human/2 - Source Material'
-const collections = [
-  ['Books', 'Book', 'Book', `${sources}/Books`],
-  ['Articles', 'Article', 'Article Note', `${sources}/Articles`],
-  ['Papers', 'Paper', 'Research Paper', `${sources}/Papers`],
-  ['Movies', 'Movie', 'Movie Review', `${sources}/Movies`],
-  ['Series', 'Series', 'Series Review', `${sources}/Series`],
-  ['Videos', 'Video', 'Video Note', `${sources}/Videos`],
-  ['Scanned Notes', 'Scanned note', 'Scanned Note', `${sources}/Scanned Notes`],
-  ['Main Notes', 'Main note', 'Full Note', '00 Human/6 - Main Notes'],
-]
-const normalize = (value: string) => value.normalize('NFC').trim().toLowerCase()
-const compare = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare
 const pageSize = 50
-const defaults = { query: '', folder: '', type: '', topic: '', sort: 'Title A–Z', page: 0 }
-// Remember a visit only while this snapshot remains in memory, never across vaults.
-const visits = new WeakMap<VaultNote[], { view: typeof defaults; scroll: number }>()
+const allLabels = { folder: 'All folders', type: 'All types', topic: 'All topics', tag: 'All tags', status: 'All statuses' }
 
-function noteType(path: string) {
-  if (/\.base$/i.test(path)) return 'Base'
-  if (path.startsWith(`${sources}/Books/Reading Logs/`)) return 'Reading log'
-  return collections.find(([, , , folder]) => path.startsWith(`${folder}/`))?.[1] ?? 'Note'
-}
-
-function indexNotes(notes: VaultNote[]) {
-  const folders = new Set<string>()
-  const types = new Set<string>()
-  const topics = new Map<string, string>()
-  const rows = notes.map(note => {
-    const type = noteType(note.path)
-    types.add(type)
-    const segments = note.path.split('/').slice(1, -1)
-    for (let i = 1; i <= segments.length; i++) folders.add(segments.slice(0, i).join('/'))
-    const tags = (note.tags ?? []).map(tag => {
-      const key = normalize(tag)
-      if (key && !topics.has(key)) topics.set(key, tag)
-      return key
-    })
-    return { note, type, tags, folder: segments.join('/'), text: normalize(`${note.title} ${note.path} ${type} ${tags.join(' ')}`) }
-  })
-  return { rows, folder: [...folders].sort(compare), type: [...types].sort(compare), topic: [...topics.values()].sort(compare) }
-}
-
-export function LibraryBrowser(props: LibraryProps) {
-  return <Browser key={props.workspace} {...props} />
-}
-
-function Browser({ notes, workspace, selectedPath, onSelect, onRefresh, onOpenVault }: LibraryProps) {
-  const [view, setView] = useState(() => visits.get(notes)?.view ?? defaults)
-  const list = useRef<HTMLUListElement>(null)
+export function LibraryBrowser({ vaultId, notes, workspace, selectedPath, onSelect, onRefresh, onOpenVault }: LibraryProps) {
+  const { preferences, setPreferences, list, unavailable } = useLibraryPreferences(vaultId, workspace)
   const search = useRef<HTMLInputElement>(null)
-  const focusNewPage = useRef(false)
+  const focusRow = useRef<number | null>(null)
   const revealed = useRef<string | undefined>(undefined)
   const index = useMemo(() => indexNotes(notes), [notes])
-  const { query, folder, type, topic, sort } = view
-  const results = useMemo(() => {
-    const terms = normalize(query).split(/\s+/)
-    return index.rows.filter(row => (!folder || row.folder === folder || row.folder.startsWith(`${folder}/`))
-      && (!type || type === row.type) && (!topic || row.tags.includes(normalize(topic)))
-      && terms.every(term => row.text.includes(term)))
-      .sort((a, b) => (sort === 'Folder' ? compare(a.folder, b.folder) : sort === 'Type' ? compare(a.type, b.type) : 0)
-        || compare(a.note.title, b.note.title) * (sort === 'Title Z–A' ? -1 : 1) || compare(a.note.path, b.note.path))
-  }, [index, query, folder, type, topic, sort])
+  const { filters, table, recent, saved } = preferences
+  const { query, scope, sort } = filters
+  const bookmarks = useMemo(() => new Set(preferences.bookmarks.filter(path => index.paths.has(path))), [index, preferences.bookmarks])
+  const recentCount = recent.filter(path => index.paths.has(path)).length
+  const filtered = query || scope !== defaults.scope || facets.some(key => filters[key])
+  const results = useMemo(() => filterRows(index.rows, filters, bookmarks, recent), [index, filters, bookmarks, recent])
   const pages = Math.ceil(results.length / pageSize)
-  const page = Math.max(0, Math.min(view.page, pages - 1))
+  const page = Math.max(0, Math.min(preferences.page, pages - 1))
   const shown = results.slice(page * pageSize, (page + 1) * pageSize)
+  const selection = selectedPath && index.paths.has(selectedPath) ? selectedPath : undefined
+  const position = selection ? results.findIndex(row => row.note.path === selection) : -1
+  const outside = selection && position < 0 ? index.rows.find(row => row.note.path === selection) : undefined
 
-  function change(patch: Partial<typeof view>) {
-    setView({ ...view, page: 0, ...patch })
+  function change(patch: Partial<Filters>) {
+    setPreferences(current => ({ ...current, filters: { ...current.filters, ...patch }, page: 0 }))
     list.current?.scrollTo(0, 0)
   }
 
   function turnPage(next: number) {
-    focusNewPage.current = true
-    change({ page: next })
+    focusRow.current = 0
+    setPreferences(current => ({ ...current, page: next }))
+    list.current?.scrollTo(0, 0)
   }
 
-  // Automatic reveals must not steal focus from the reader or the filter controls.
+  function toggleBookmark(path: string, row: number) {
+    if (scope === 'Bookmarks') focusRow.current = row
+    setPreferences(current => ({
+      ...current, page: scope === 'Bookmarks' && page && shown.length === 1 ? page - 1 : page,
+      bookmarks: bookmarks.has(path) ? current.bookmarks.filter(item => item !== path) : [...current.bookmarks, path],
+    }))
+  }
+
+  // Only explicit pagination or removal moves focus. Re-indexing and automatic
+  // reveals leave typing and the reader's keyboard return path alone.
   useLayoutEffect(() => {
-    if (!focusNewPage.current) return
-    focusNewPage.current = false
-    const target = list.current?.querySelector('button') ?? search.current
+    if (focusRow.current === null) return
+    const buttons = list.current?.querySelectorAll<HTMLButtonElement>('.note-row')
+    const target = buttons?.[Math.min(focusRow.current, buttons.length - 1)] ?? search.current
+    focusRow.current = null
     target?.focus()
-  }, [view.page])
+  }, [preferences, list])
+
+  // Record actual opens, including links from Today, the reader and search.
+  useLayoutEffect(() => {
+    if (!selection) return
+    setPreferences(current => current.recent[0] === selection ? current : {
+      ...current, recent: [selection, ...current.recent.filter(path => path !== selection)].slice(0, recentLimit),
+    })
+  }, [selection, setPreferences])
 
   useLayoutEffect(() => {
-    const node = list.current
-    node?.scrollTo(0, visits.get(notes)?.scroll ?? 0)
-  }, [])
-  useLayoutEffect(() => {
-    const node = list.current
-    return () => { visits.set(notes, { view, scroll: node?.scrollTop ?? 0 }) }
-  }, [notes, view])
-  // A global search or a newly verified entry may be outside the current page.
-  useLayoutEffect(() => {
-    if (!selectedPath) {
+    if (!selection) {
       revealed.current = undefined
       return
     }
-    if (revealed.current === selectedPath) return
-    const position = results.findIndex(row => row.note.path === selectedPath)
-    if (position < 0) {
-      if (notes.some(note => note.path === selectedPath)) setView(defaults)
+    if (revealed.current === selection || (scope === 'Recents' && recent[0] !== selection)) return
+    const next = Math.floor(position / pageSize)
+    if (position >= 0 && next !== page) {
+      setPreferences(current => ({ ...current, page: next }))
       return
     }
-    if (Math.floor(position / pageSize) !== page) return change({ page: Math.floor(position / pageSize) })
-    list.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' })
-    revealed.current = selectedPath
-  }, [selectedPath, results, page, notes])
+    list.current?.querySelector('.note-row[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' })
+    revealed.current = selection
+  }, [selection, position, page, scope, recent, list, setPreferences])
 
   return (
     <section className="panel library-browser" aria-label={`${workspace} library`}>
       <div className="panel-header">
         <h2><BookOpen size={16} aria-hidden="true" />Vault notes</h2>
-        {workspace === 'Human' && <NewEntry notes={notes} onRefresh={onRefresh} onOpenVault={onOpenVault} onSelect={onSelect} />}
+        <div className="library-tools">
+          <SavedSearches saved={saved} filters={filters} onApply={change}
+            onChange={saved => setPreferences(current => ({ ...current, saved }))} />
+          <Button size="icon" aria-label="Compact table" title={table ? 'Show cards' : 'Compact table'} aria-pressed={table}
+            onClick={() => setPreferences(current => ({ ...current, table: !current.table }))}>
+            {table ? <LayoutList /> : <Table2 />}
+          </Button>
+          {workspace === 'Human' && <NewEntry notes={notes} onRefresh={onRefresh} onOpenVault={onOpenVault} onSelect={onSelect} />}
+        </div>
       </div>
+      {unavailable && <p className="library-warning" role="status">Library preferences could not be saved on this Mac.</p>}
       <div className="library-filters">
-        <Input ref={search} type="search" aria-label="Search library" placeholder="Search title, path, type or topic…" value={query}
+        <Input ref={search} type="search" aria-label="Search library" placeholder="Search notes and metadata…" value={query} maxLength={queryLimit}
           onChange={event => change({ query: event.target.value })}
           onKeyDown={event => {
             if (!event.nativeEvent.isComposing && (event.key === 'ArrowDown' || event.key === 'Enter')) {
@@ -141,42 +119,40 @@ function Browser({ notes, workspace, selectedPath, onSelect, onRefresh, onOpenVa
               list.current?.querySelector('button')?.focus()
             }
           }} />
-        {(['folder', 'type', 'topic'] as const).map(key => (
-          <select key={key} aria-label={`Filter by ${key}`} value={view[key]} onChange={event => change({ [key]: event.target.value })}>
-            <option value="">All {key}s</option>
-            {view[key] && !index[key].includes(view[key]) && <option value={view[key]}>{view[key]} (missing)</option>}
+        <select aria-label="Browse library" value={scope} onChange={event => change({ scope: event.target.value })}>
+          {scopes.map((label, i) => <option value={label} key={label}>{label} · {[notes.length, recentCount, bookmarks.size][i]}</option>)}
+        </select>
+        {facets.map(key => (
+          <select key={key} aria-label={`Filter by ${key}`} value={filters[key]} onChange={event => change({ [key]: event.target.value })}>
+            <option value="">{allLabels[key]}</option>
+            {filters[key] && !index[key].includes(filters[key]) && <option value={filters[key]}>{filters[key]} (missing)</option>}
             {index[key].map(value => <option key={value}>{value}</option>)}
           </select>
         ))}
       </div>
+      {outside && <button type="button" className="note-row library-outside" aria-pressed="true"
+        onClick={() => onSelect({ kind: 'note', path: outside.note.path })}>
+        Outside filters · {outside.note.title}
+      </button>}
       <div className="library-actions">
         <span className="mono muted" role="status">{results.length} of {notes.length} indexed</span>
-        <select aria-label="Sort library" value={sort} onChange={event => change({ sort: event.target.value })}>
-          {['Title A–Z', 'Title Z–A', 'Folder', 'Type'].map(label => <option key={label}>{label}</option>)}
-        </select>
-        <Button variant="ghost" disabled={!query && !folder && !type && !topic} onClick={() => {
-          change({ query: '', folder: '', type: '', topic: '' })
+        {scope === 'Recents' ? <span className="muted">Last opened first</span> :
+          <select aria-label="Sort library" value={sort} onChange={event => change({ sort: event.target.value })}>
+            {sorts.map(label => <option key={label}>{label}</option>)}
+          </select>}
+        <Button variant="ghost" disabled={!filtered} onClick={() => {
+          change({ ...defaults, sort })
           search.current?.focus()
         }}>
           Clear filters
         </Button>
       </div>
-      <ul className="note-list" aria-label="Library results" ref={list}>
-        {shown.map(({ note, type }) => (
-          <li key={note.path}>
-            <button className="note-row" type="button" aria-pressed={selectedPath === note.path}
-              aria-label={`${note.title} · ${type} · ${note.path}`}
-              onClick={() => onSelect({ kind: 'note', path: note.path })}>
-              <span className="row-label">
-                <strong>{note.title}</strong>
-                <small className="mono muted">{type} · {note.path}</small>
-                <span className="library-excerpt muted">{note.body.slice(0, 240).replace(/^# [^\n]*\n?/, '')}</span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {!results.length && <p className="empty-copy">{notes.length ? 'No notes match these filters.' : `No ${workspace} notes indexed.`}</p>}
+      <Results list={list} rows={shown} table={table} selectedPath={selection} bookmarks={bookmarks}
+        onOpen={path => onSelect({ kind: 'note', path })} onBookmark={toggleBookmark} />
+      {!results.length && <p className="empty-copy">{!notes.length ? `No ${workspace} notes indexed.`
+        : scope === 'Bookmarks' && !bookmarks.size ? 'No indexed bookmarks. Use the bookmark beside a note to save it here.'
+        : scope === 'Recents' && !recentCount ? 'Open a note to see it here.'
+        : 'No notes match these filters.'}</p>}
       {pages > 1 && <div className="library-actions">
         <Button disabled={!page} onClick={() => turnPage(page - 1)}>Previous</Button>
         <span className="mono" role="status">Page {page + 1} of {pages}</span>

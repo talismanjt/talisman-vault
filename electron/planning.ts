@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { Document, parseDocument } from 'yaml'
+import { resolveWallTime } from '../shared/scheduling.js'
+import { parseDetails } from '../shared/planning-details.js'
+import { parseRecurrence } from '../shared/recurrence.js'
 import {
   cleanPlanningTag, maxPlanningTags, planningHorizons, planningKinds, planningStatuses, uniquePlanningTags,
   type PlanningDraft, type PlanningWorkspace,
@@ -23,7 +26,19 @@ function isPlanningDate(value: string) {
 export function parsePlanningDraft(value: unknown): PlanningDraft {
   if (!value || typeof value !== 'object') throw new Error('Invalid planning record.')
   const { title, body, due, scheduledDay, source, sourceFragment, kind, status, priority, horizon, goalDate, topicTags } = value as PlanningDraft
-  const { linkedProject } = value as PlanningDraft
+  const { linkedProject, scheduledTime, timeZone, estimateMinutes } = value as PlanningDraft
+  if (estimateMinutes !== undefined && (!Number.isInteger(estimateMinutes) || estimateMinutes < 1 || estimateMinutes > 1440)) {
+    throw new Error('Enter an estimate of 1 to 1,440 minutes.')
+  }
+  if (scheduledTime !== undefined || timeZone !== undefined) {
+    if (!scheduledDay || typeof scheduledTime !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(scheduledTime) ||
+        typeof timeZone !== 'string' || !/^[A-Za-z][A-Za-z0-9_+/-]{0,99}$/.test(timeZone)) {
+      throw new Error('A timed card needs a day, a 24-hour time and a time zone.')
+    }
+    if (typeof scheduledDay !== 'string' || resolveWallTime(scheduledDay, scheduledTime, timeZone).length !== 1) {
+      throw new Error('Choose a valid time zone and a time that occurs exactly once that day.')
+    }
+  }
   if (linkedProject !== undefined && (typeof linkedProject !== 'string' || linkedProject.length > 1024 ||
       !/^01 Machine\/Projects\/(?!\.)[^/\\:\p{Cc}\p{Bidi_Control}]+$/u.test(linkedProject))) {
     throw new Error('Check the linked project folder.')
@@ -34,7 +49,7 @@ export function parsePlanningDraft(value: unknown): PlanningDraft {
     || (scheduledDay !== undefined && (typeof scheduledDay !== 'string' || !isPlanningDate(scheduledDay)))
     || (sourceFragment !== undefined && (!source || typeof sourceFragment !== 'string' || !sourceFragment.trim()
       || sourceFragment.length > 512 || /[\p{Cc}\p{Bidi_Control}]/u.test(sourceFragment)))
-    || typeof source !== 'string' || (source && (source.length > 1024 || !/^00 Human\/.+\.md$/u.test(source)
+    || typeof source !== 'string' || (source && (source.length > 1024 || !/^(?:00 Human|01 Machine\/Projects\/[^/]+)\/.+\.md$/iu.test(source)
       || source.split('/').some(part => !part || part.startsWith('.')) || /[\r\n]/u.test(source) || source.includes('\0')))
     || !planningKinds.includes(kind) || !planningStatuses.includes(status)
     || !['', 'Low', 'Medium', 'High'].includes(priority)) throw new Error('Check the title, date, and planning fields.')
@@ -45,9 +60,19 @@ export function parsePlanningDraft(value: unknown): PlanningDraft {
     throw new Error('Check the goal horizon, goal date and topic tags.')
   }
   const tags = uniquePlanningTags(topicTags ?? [])
+  const extra = value as PlanningDraft
+  const planningDetails = parseDetails(extra.planningDetails, !!scheduledTime)
+  const recurrence = extra.recurrence === undefined ? undefined : parseRecurrence(extra.recurrence)
+  if (recurrence && !scheduledDay) throw new Error('A recurring card needs a scheduled day.')
+  if (recurrence?.until && typeof scheduledDay === 'string' && recurrence.until < scheduledDay)
+    throw new Error('The last repeat cannot be before the scheduled day.')
   return {
     title: title.trim(), body, due, source, kind, status, priority,
     ...(scheduledDay ? { scheduledDay } : {}),
+    ...(scheduledTime ? { scheduledTime, timeZone } : {}),
+    ...(estimateMinutes ? { estimateMinutes } : {}),
+    ...(recurrence ? { recurrence } : {}),
+    ...(planningDetails ? { planningDetails } : {}),
     ...(sourceFragment ? { sourceFragment } : {}),
     ...(linkedProject ? { linkedProject } : {}),
     ...(horizon ? { horizon } : {}),
@@ -114,6 +139,13 @@ export async function changePlanning(root: string, workspace: PlanningWorkspace,
   const { body, horizon, goalDate, topicTags, ...properties } = draft
   for (const [key, value] of Object.entries({ ...properties, planner: true })) document.set(key, value)
   if (!properties.scheduledDay) document.delete('scheduledDay')
+  if (!properties.scheduledTime) {
+    document.delete('scheduledTime')
+    document.delete('timeZone')
+  }
+  if (!properties.estimateMinutes) document.delete('estimateMinutes')
+  if (!properties.planningDetails) document.delete('planningDetails')
+  if (!properties.recurrence) document.delete('recurrence')
   if (!properties.sourceFragment) document.delete('sourceFragment')
   if (!properties.linkedProject) document.delete('linkedProject')
   if (workspace === 'Human') {

@@ -105,6 +105,11 @@ export interface PlanningDraft {
   due: string
   /** Planned work day, independent of the deadline and personal goal. */
   scheduledDay?: string
+  scheduledTime?: string
+  timeZone?: string
+  estimateMinutes?: number
+  recurrence?: import('./recurrence.js').Recurrence
+  planningDetails?: import('./planning-details.js').PlanningDetails
   priority: 'Low' | 'Medium' | 'High' | ''
   source: string
   /** Heading or block within the linked note. Kept out of its canonical path. */
@@ -123,6 +128,17 @@ export interface PlanningRecord extends PlanningDraft {
   id: string
   revision: string
   path: string
+}
+
+export type PlanningBatchChange = { status: PlanningStatus } | { scheduledDay: string }
+export type PlanningBatchItem = Pick<PlanningRecord, 'id' | 'revision'>
+export interface PlanningBatchReceipt {
+  revision: string
+  batchId: string
+  at: number
+  label: string
+  ids: string[]
+  undone: boolean
 }
 
 export interface PlanningSource {
@@ -174,6 +190,7 @@ export function matchesPlanningTopics(cardTags: readonly string[], sourceTags: r
 }
 
 export interface VaultSnapshot {
+  lastIntake?: { at: string; day: string; entries: number; pending: number }
   vaultId: string
   vaultName: string
   scannedAt: string
@@ -228,7 +245,27 @@ export interface ArchivedCard {
   title: string
 }
 
+export interface WatchSelection {
+  id: string
+  day: string
+  revision: string
+}
+
+export interface WatchState {
+  entries: (WatchSelection & { title: string })[]
+  removed: { archiveId: string; entries: { id: string; day: string; title: string }[] }[]
+}
+
 export interface VaultApi {
+  attachment: (vaultId: string, sourcePath: string, target: string) => Promise<string>
+  batchHistory: (workspace: PlanningWorkspace, vaultId: string) => Promise<PlanningBatchReceipt[]>
+  changeBatch: (workspace: PlanningWorkspace, vaultId: string, items: PlanningBatchItem[], change: PlanningBatchChange) => Promise<VaultSnapshot>
+  undoBatch: (workspace: PlanningWorkspace, vaultId: string, batchId: string, revision: string) => Promise<VaultSnapshot>
+  watchState: (vaultId: string) => Promise<WatchState>
+  removeWatches: (vaultId: string, entries: WatchSelection[]) => Promise<void>
+  undoWatches: (vaultId: string, archiveId: string) => Promise<void>
+  setDesktopGlass: (enabled: boolean) => Promise<MaterialState>
+  onMaterialChange: (handler: (state: MaterialState) => void) => () => void
   snapshot(): Promise<VaultSnapshot | null>
   chooseVault(): Promise<VaultSnapshot | null>
   refresh(): Promise<VaultSnapshot | null>
@@ -243,12 +280,30 @@ export interface VaultApi {
   utilities: UtilitiesApi
 }
 
+export interface MaterialState {
+  desktop: boolean
+  reduceTransparency: boolean
+  onBattery: boolean
+}
+
+export const wallpapers = {
+  emerald: 'Emerald Peaks', observatory: 'Midnight Observatory', coast: 'Golden Coast',
+  sanctuary: 'Floating Sanctuary', garden: 'Crystal Garden', cosmic: 'Cosmic Vault',
+} as const
+
 export interface AppearancePreferences {
   layout: 'sidebar' | 'island'
-  surface: 'solid' | 'glass'
+  surface: 'solid' | 'desktop' | 'illustrated' | 'layered'
+  wallpaper: keyof typeof wallpapers | 'custom'
+  tint: number
+  intensity: number
+  saturation: number
+  depth: number
+  blur: number
+  lowPower: boolean
   opacity: number
   theme: 'system' | 'light' | 'dark'
-  motion: 'system' | 'full' | 'reduced'
+  motion: 'system' | 'cinematic' | 'balanced' | 'minimal' | 'off'
 }
 
 export interface StorageReport {
@@ -267,6 +322,19 @@ export interface BackupResult {
   createdAt: string
   contents?: { name: string; bytes: number; files: number; markdown: number }[]
   excludedEntries?: number
+}
+
+export type BackupFrequency = 'off' | 'daily' | 'weekly'
+export interface BackupReference { vaultId: string; createdAt: string }
+export interface BackupStatus {
+  vaultId?: string
+  history: BackupResult[]
+  legacy: boolean
+  retention: number
+  destination?: string
+  frequency: BackupFrequency
+  nextAt?: string
+  failedAt?: string
 }
 
 export interface RecoveryResult {
@@ -340,10 +408,13 @@ export type AboutLink = 'repository' | 'latest-release' | 'github-cli' | 'depend
 export interface UtilitiesApi {
   storage(): Promise<StorageReport>
   memory(): Promise<{ name: string; bytes: number }[]>
-  backup(): Promise<BackupResult | null>
+  backup(vaultId: string): Promise<BackupResult | null>
   lastBackup(): Promise<BackupResult | null>
-  revealBackup(): Promise<void>
-  recoverBackup(): Promise<RecoveryResult | null>
+  backupStatus(): Promise<BackupStatus>
+  setBackupSchedule(request: BackupReference & { frequency: BackupFrequency }): Promise<BackupStatus | null>
+  onBackupChanged(change: () => void): () => void
+  revealBackup(reference: BackupReference): Promise<void>
+  recoverBackup(reference: BackupReference): Promise<RecoveryResult | null>
   repository(): Promise<RepositoryStatus | null>
   chooseRepository(): Promise<RepositoryStatus | null>
   update(): Promise<UpdateResult | null>
@@ -361,7 +432,7 @@ export interface UtilitiesApi {
   openGitHubProfile(login: string): Promise<void>
   appInfo(): Promise<AppInfo>
   openAboutLink(link: AboutLink): Promise<void>
-  notify(kind: 'test' | 'due' | 'health'): Promise<boolean>
+  notify(kind: 'test' | 'due' | 'health' | 'schedule'): Promise<boolean>
 }
 
 declare global {

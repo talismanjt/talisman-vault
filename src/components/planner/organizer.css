@@ -1,0 +1,208 @@
+.personal-planner .organizer {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  align-content: start;
+  padding: 12px;
+  gap: 9px;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.organizer-actions, .organizer-controls, .organizer-controls label,
+.organizer-queues, .organizer-history-row, .organizer summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.organizer-controls > h3 { margin-inline-end: auto; }
+.organizer-controls label, .organizer summary { font-weight: 600; }
+.organizer-actions, .organizer-history-row { justify-content: space-between; }
+.organizer-actions > .organizer-controls:empty { display: none; }
+.organizer-actions { border-block-start: 1px solid var(--line); padding-top: 8px; }
+.organizer-actions:has(> .organizer-controls:empty) { border: 0; padding: 0; }
+.organizer summary {
+  color: var(--primary);
+  cursor: pointer;
+  min-height: 30px;
+  width: fit-content;
+  border-radius: 7px;
+  padding-inline: 5px;
+}
+.organizer summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg) translateY(-2px);
+  margin-inline: 2px;
+}
+.organizer details[open] summary::after { transform: rotate(225deg) translateY(-1px); }
+.organizer summary:hover, .organizer details[open] summary { background: var(--selection); }
+.organizer details[open], .organizer-bulk { flex: 1 0 100%; min-width: 0; }
+.organizer details[open] > :not(summary) { margin-top: 6px; }
+.organizer input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+.organizer input:disabled { cursor: not-allowed; }
+.organizer-controls :is(select, input[type="date"]) {
+  min-height: 32px;
+  max-width: 100%;
+  padding: 4px 7px;
+  color: var(--foreground);
+  background: var(--card-solid);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius);
+}
+.organizer .button { min-height: 32px; padding: 5px 8px; }
+.organizer .button[aria-pressed=true] {
+  background: var(--selection);
+  color: var(--primary);
+  border-color: var(--primary);
+}
+.organizer-columns label { min-height: 32px; margin-inline-end: 6px; }
+.organizer-bulk, .organizer-queues {
+  background: var(--card);
+  border: 1px solid var(--planner-rim, var(--line));
+  border-radius: 11px;
+  padding: 6px;
+}
+.organizer-history-row {
+  border-block-start: 1px solid var(--line);
+  padding-top: 6px;
+}
+.organizer-history-row p, .organizer-load > p { color: var(--muted); }
+.organizer-queues { gap: 2px; padding: 3px; }
+.organizer-queues .button { flex: auto; gap: 5px; }
+.organizer-load dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 5px;
+}
+.organizer-load dl > div { background: var(--raised); border-radius: 8px; padding: 6px; }
+.organizer-load dd { margin: 0; font-weight: 650; }
+.organizer-warning, .organizer-preview [role="alert"] { color: var(--blocked); }
+
+.organizer-table {
+  min-width: 0;
+  overflow-x: auto;
+  background: var(--card);
+  border: 1px solid var(--planner-rim, var(--line));
+  border-radius: 12px;
+}
+.organizer-table table { width: 100%; border-collapse: collapse; text-align: start; }
+.organizer-table :is(th, td) { text-align: start; padding: 7px; }
+.organizer-table thead, .organizer-group, .organizer-table tbody tr:hover { background: var(--raised); }
+.organizer-table thead { color: var(--muted); }
+.organizer-table tbody tr { border-block-start: 1px solid var(--line); }
+.organizer-table tbody tr[data-selected=true] { background: var(--selection); }
+.organizer-table tbody tr:focus-within { box-shadow: inset 3px 0 var(--primary); }
+.organizer-table tr:not(.organizer-group) > :first-child { width: 38px; padding: 2px 4px; }
+.organizer-check { display: grid; place-items: center; width: 30px; min-height: 32px; cursor: pointer; }
+.organizer-key { display: none; }
+.organizer-title {
+  display: block;
+  text-align: start;
+  min-height: 30px;
+  font: 740 16px/1.25 var(--heading-font);
+  letter-spacing: -.018em;
+  overflow-wrap: anywhere;
+}
+.organizer-title:hover { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.organizer-table [data-status="Done"] .organizer-title { color: var(--muted); }
+.organizer-table .planner-status-chip { white-space: nowrap; }
+.organizer-table th[scope="rowgroup"] { padding-inline-start: 12px; color: var(--saddle); }
+.organizer :is(ul, ol), .organizer-preview ul { margin: 0; padding: 0; list-style: none; }
+.organizer-track { min-width: 0; }
+.organizer-track h3 { margin-block: 6px; color: var(--saddle); }
+.organizer-track li {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr) minmax(0, auto);
+  column-gap: 20px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding-block: 7px;
+}
+.organizer-track li > :last-child { text-align: end; max-width: 200px; }
+.organizer-track [aria-current] { color: var(--primary); font-weight: 700; }
+.organizer-day {
+  position: relative;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  margin-block: -7px;
+  padding-inline-end: 12px;
+  border-inline-end: 1px solid var(--border-control);
+}
+.organizer-day::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: -5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.organizer-track [data-kind="Deadline"] .organizer-day::after { background: var(--saddle); border-radius: 1px; }
+.organizer-track [data-kind="Goal date"] .organizer-day::after { transform: rotate(45deg); border-radius: 1px; }
+.organizer-track [data-kind="Undated"] .organizer-day::after { background: var(--border-control); }
+.organizer-repeat { color: var(--muted); }
+
+.planner-dialog.organizer-preview { width: min(620px, calc(100% - 24px)); background: var(--panel-solid); }
+.organizer-preview ul {
+  overflow-y: auto;
+  max-height: 40dvh;
+  margin-block: 8px;
+  background: var(--card-solid);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.organizer-preview li { padding: 9px 12px; }
+.organizer-preview li + li { border-top: 1px solid var(--line); }
+.organizer-preview .planner-actions { padding-top: 6px; }
+
+@container workspace (min-width: 900px) {
+  .personal-planner .organizer { padding: 16px; gap: 12px; }
+  .organizer-controls { gap: 10px; }
+  .organizer-table th[scope="row"] { min-width: 160px; }
+  .organizer-table td:not(:first-child) { min-width: 86px; }
+  .organizer-table time { white-space: nowrap; }
+}
+
+@container workspace (width < 900px) {
+  .personal-planner .organizer { padding: 9px; gap: 6px; }
+  .organizer-table table, .organizer-table tbody { display: block; }
+  .organizer-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .organizer-table tbody tr {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 12px;
+    padding: 5px 10px 9px 42px;
+    align-items: baseline;
+  }
+  .organizer-table tbody .organizer-group { padding: 7px 0; }
+  .organizer-table tbody:first-of-type tr:first-child { border: 0; }
+  .organizer-table :is(th, td) { min-width: 0; padding: 0; }
+  .organizer-table th[scope="row"] { flex-basis: 100%; }
+  .organizer-table td:first-child { position: absolute; left: 2px; top: 3px; }
+  .organizer-key { display: inline; color: var(--muted); }
+  .organizer-table .planner-status-chip { display: inline-block; }
+}
+@container workspace (width < 600px) {
+  .organizer-track li { grid-template-columns: 98px minmax(0, 1fr); column-gap: 13px; }
+  .organizer-day { grid-row: span 2; }
+  .organizer-track li > :last-child { text-align: start; max-width: none; }
+  .organizer .button, .organizer-controls :is(select, input[type="date"]) { padding-inline: 5px; }
+}

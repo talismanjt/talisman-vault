@@ -1,19 +1,19 @@
 import { app, BrowserWindow, dialog, ipcMain, Notification, shell } from 'electron'
 import { lstat, readFile, realpath, rename, writeFile } from 'node:fs/promises'
-import { basename, dirname, join, sep } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 import {
-  autoUpdatePreferences, type AppInfo, type AutoUpdatePreference, type BackupResult, type ReleaseInfo, type UpdateEvent,
+  autoUpdatePreferences, type AppInfo, type AutoUpdatePreference, type ReleaseInfo, type UpdateEvent,
 } from '../shared/contracts.js'
 import { newerVersion } from '../shared/version.js'
 import { shouldCheck, updatePreference } from './auto-update.js'
 import { devicePage, githubAccount, signIn } from './github.js'
 import { connectSource, latestRelease, releaseInfo, repositoryStatus, syncRepository, verifyReleaseSource, withReleaseBuild } from './repository.js'
-import { createBackup, recoverBackup, storageReport } from './storage.js'
+import { registerBackupControls, type BackupSettings } from './backup-controls.js'
+import { storageReport } from './storage.js'
 import { buildPackage, installBundle, installTarget, packagedApp, runningBundle } from './updates.js'
 
-interface LocalSettings {
+interface LocalSettings extends BackupSettings {
   repository?: string
-  lastBackup?: BackupResult
   autoUpdate?: AutoUpdatePreference
   lastUpdateCheck?: number
   lastRelease?: ReleaseInfo
@@ -125,42 +125,8 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
     name: process.type === 'Browser' ? 'Main' : process.type,
     bytes: process.memory.workingSetSize * 1024,
   })))
-  handlers('backup', window => exclusive(async () => {
-    const root = connectedVault()
-    const result = await dialog.showOpenDialog(window, {
-      title: 'Choose a destination outside the vault', properties: ['openDirectory'],
-    })
-    if (result.canceled || !result.filePaths[0]) return null
-    const destination = await externalFolder(result.filePaths[0])
-    if (vaultRoot() !== root) throw new Error('The connected vault changed. Try again.')
-    const backup = await createBackup(root, destination)
-    await saveSettings({ ...await readSettings(), lastBackup: backup }).catch(() => undefined)
-    return backup
-  }))
-  handlers('last-backup', async () => (await readSettings()).lastBackup ?? null)
-  handlers('reveal-backup', async () => {
-    const backup = (await readSettings()).lastBackup
-    if (backup) shell.showItemInFolder(await externalFolder(backup.path))
-  })
-  handlers('recover-backup', window => exclusive(async () => {
-    const root = connectedVault()
-    const backup = (await readSettings()).lastBackup
-    if (!backup) throw new Error('Create a backup first.')
-    const result = await dialog.showOpenDialog(window, {
-      title: 'Choose a recovery folder outside the vault', properties: ['openDirectory'],
-    })
-    if (result.canceled || !result.filePaths[0]) return null
-    const destination = await externalFolder(result.filePaths[0])
-    if (vaultRoot() !== root) throw new Error('The connected vault changed. Try again.')
-    const decision = await dialog.showMessageBox(window, {
-      type: 'question',
-      message: 'Recover the last backup?',
-      detail: `${basename(backup.path)}\nInto: ${destination}\n\nA new folder is created there and the connected vault is not changed.`,
-      buttons: ['Cancel', 'Recover backup'], cancelId: 0, defaultId: 0,
-    })
-    if (decision.response !== 1) return null
-    return recoverBackup(root, backup, destination)
-  }))
+  registerBackupControls(handlers, vaultRoot, exclusive, readSettings,
+    async patch => saveSettings({ ...await readSettings(), ...patch }))
   handlers('repository', async () => {
     const repo = (await readSettings()).repository
     if (!repo) return null
@@ -324,8 +290,9 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
       test: 'Desktop notifications are available.',
       due: 'You have planner items due. Open Talisman Vault to review them.',
       health: 'A recorded health check needs attention. Open Talisman Vault to review it.',
+      schedule: 'You have a scheduled Planner reminder. Open Talisman Vault to review it.',
     }
-    if (kind !== 'test' && kind !== 'due' && kind !== 'health') return false
+    if (kind !== 'test' && kind !== 'due' && kind !== 'health' && kind !== 'schedule') return false
     lastNotification = Date.now()
     new Notification({ title: 'Talisman Vault', body: messages[kind] }).show()
     return true

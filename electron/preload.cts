@@ -2,6 +2,19 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { VaultApi } from '../shared/contracts.js' with { 'resolution-mode': 'import' }
 
 const vault: VaultApi = {
+  attachment: (vaultId, sourcePath, target) => ipcRenderer.invoke('vault:attachment', vaultId, sourcePath, target),
+  batchHistory: (workspace, vaultId) => ipcRenderer.invoke('vault:batch-history', workspace, vaultId),
+  changeBatch: (workspace, vaultId, items, change) => ipcRenderer.invoke('vault:change-batch', workspace, vaultId, items, change),
+  undoBatch: (workspace, vaultId, batchId, revision) => ipcRenderer.invoke('vault:undo-batch', workspace, vaultId, batchId, revision),
+  watchState: vaultId => ipcRenderer.invoke('vault:watch-state', vaultId),
+  removeWatches: (vaultId, entries) => ipcRenderer.invoke('vault:remove-watches', vaultId, entries),
+  undoWatches: (vaultId, archiveId) => ipcRenderer.invoke('vault:undo-watches', vaultId, archiveId),
+  setDesktopGlass: enabled => ipcRenderer.invoke('window:glass', enabled),
+  onMaterialChange: handler => {
+    const listener = (_event: Electron.IpcRendererEvent, state: Parameters<typeof handler>[0]) => handler(state)
+    ipcRenderer.on('window:material', listener)
+    return () => ipcRenderer.removeListener('window:material', listener)
+  },
   snapshot: () => ipcRenderer.invoke('vault:snapshot'),
   chooseVault: () => ipcRenderer.invoke('vault:choose'),
   refresh: () => ipcRenderer.invoke('vault:refresh'),
@@ -16,10 +29,17 @@ const vault: VaultApi = {
   utilities: {
     storage: () => ipcRenderer.invoke('settings:storage'),
     memory: () => ipcRenderer.invoke('settings:memory'),
-    backup: () => ipcRenderer.invoke('settings:backup'),
+    backup: vaultId => ipcRenderer.invoke('settings:backup', vaultId),
     lastBackup: () => ipcRenderer.invoke('settings:last-backup'),
-    revealBackup: () => ipcRenderer.invoke('settings:reveal-backup'),
-    recoverBackup: () => ipcRenderer.invoke('settings:recover-backup'),
+    backupStatus: () => ipcRenderer.invoke('settings:backup-status'),
+    setBackupSchedule: request => ipcRenderer.invoke('settings:set-backup-schedule', request),
+    onBackupChanged: change => {
+      const listener = () => change()
+      ipcRenderer.on('settings:backup-changed', listener)
+      return () => ipcRenderer.removeListener('settings:backup-changed', listener)
+    },
+    revealBackup: reference => ipcRenderer.invoke('settings:reveal-backup', reference),
+    recoverBackup: reference => ipcRenderer.invoke('settings:recover-backup', reference),
     repository: () => ipcRenderer.invoke('settings:repository'),
     chooseRepository: () => ipcRenderer.invoke('settings:choose-repository'),
     update: () => ipcRenderer.invoke('settings:update'),

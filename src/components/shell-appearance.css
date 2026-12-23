@@ -11,6 +11,11 @@
 .shell-navigation .shell-nav-item[aria-current="page"] {
   background: var(--selection);
   color: var(--primary);
+  border-color: var(--primary);
+}
+@media (forced-colors: active) {
+  .shell .workspace-switch .button[aria-pressed="true"],
+  .shell .shell-navigation .shell-nav-item[aria-current="page"] { border-color: Highlight; outline: 2px double Highlight; }
 }
 
 .shell-navigation {
@@ -117,18 +122,83 @@
 .shell[data-layout="island"] .shell-navigation .button > span { display: none; }
 .shell[data-layout="island"] .shell-navigation .button svg { width: 18px; height: 18px; }
 .shell[data-layout="island"] .shell-nav-item[aria-current="page"] { border-color: var(--primary); }
-
-.shell[data-surface="glass"] {
-  --panel: color-mix(in srgb, var(--panel-solid) var(--glass-opacity), transparent);
-  --card: color-mix(in srgb, var(--card-solid) var(--glass-opacity), transparent);
-  background-image: radial-gradient(circle at center, color-mix(in srgb, var(--line), transparent 52%) 0.7px, transparent 1px);
-  background-size: 20px 20px;
+@media (max-height: 330px) {
+  .shell[data-layout="island"] .shell-navigation {
+    position: static;
+    grid-area: auto / 1;
+    translate: none;
+    margin: 8px auto;
+  }
+  .shell[data-layout="island"] .command-bar { position: static; }
+  .shell[data-layout="island"] .page { padding-block-end: var(--page-inset); }
+  :root:has(.shell[data-layout="island"]) { scroll-padding-block-end: 0; }
 }
 
-/* Blur only overlapping chrome; tinted content panels share the dot-grid backdrop. */
-.shell[data-surface="glass"] :is(.command-bar, .shell-navigation) {
-  background: var(--panel);
-  backdrop-filter: blur(14px);
+body:has(.shell:is([data-surface="desktop"], [data-surface="layered"])) { background: transparent; }
+.shell:not([data-surface="solid"]) {
+  isolation: isolate;
+  --radius: 13px;
+  --pane-base: color-mix(in srgb, var(--panel-solid), light-dark(#cbd8b0, #394526) var(--glass-tint));
+  --panel: color-mix(in srgb, var(--pane-base) max(83%, var(--glass-opacity)), transparent);
+  --card: color-mix(in srgb, var(--card-solid) max(96%, var(--glass-opacity)), transparent);
+  --shine: light-dark(#ffffffcf, #ffffff15);
+  --shadow: 0 calc(14px * var(--glass-depth)) 26px -10px light-dark(#251d113d, #0008);
+  --muted: light-dark(#414336, #d5d8c8);
+  --primary: light-dark(#3f5015, #c6dd88);
+}
+.vault-landscape, .shell:not([data-surface="solid"])::before {
+  position: fixed;
+  pointer-events: none;
+  inset: 0;
+  z-index: -1;
+}
+.vault-landscape {
+  z-index: -2;
+  inset: -14px;
+  width: calc(100% + 28px);
+  height: calc(100% + 28px);
+  max-width: none;
+  object-fit: cover;
+  opacity: var(--art-opacity);
+  filter: saturate(var(--art-saturation));
+  transition: translate 350ms ease-out;
+}
+/* The native window supplies the desktop blur. Keep a steady tint under page text. */
+.shell:not([data-surface="solid"])::before {
+  content: "";
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--pane-base) 85%, transparent),
+    color-mix(in srgb, var(--pane-base) 72%, transparent) 310px,
+    color-mix(in srgb, var(--pane-base) 62%, transparent));
+}
+.shell:not([data-surface="solid"]) :is(.command-bar, .shell-navigation) {
+  background: color-mix(in srgb, var(--pane-base) var(--glass-opacity), transparent);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--art-saturation));
+  box-shadow: inset 0 1px var(--shine), var(--shadow);
+}
+.shell:not([data-surface="solid"]) :is(.settings-panel, .settings-tabs, .machine-surface, .video-card, .planner-lane, .inspector, .planner-surface) {
+  box-shadow: inset 0 1px var(--shine), var(--shadow);
+}
+.shell:not([data-surface="solid"]) :is(.button, .workspace-switch) { border-radius: 9px; }
+.shell:not([data-surface="solid"]) :is(.button-primary, .shell-nav-item[aria-current="page"]) {
+  box-shadow: inset 0 1px var(--shine), 0 3px 8px -4px #18180655;
+}
+.shell:not([data-surface="solid"]) .page-footer { color: var(--foreground); }
+.shell .brand-mark img {
+  filter: drop-shadow(0 3px 3px #100b0460);
+  transition: transform var(--motion-enter) var(--motion-ease-in);
+}
+:root:is([data-motion="balanced"], [data-motion="cinematic"]) .shell[data-inactive="false"] .brand-mark:hover img {
+  transform: perspective(140px) rotateY(-14deg) rotateX(7deg) scale(1.07);
+}
+.shell[data-inactive="true"] *, .shell[data-economy="true"] * { animation-play-state: paused; }
+:root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after {
+  transition: none !important;
+  animation: none !important;
+}
+@media (prefers-reduced-transparency: reduce) {
+  body:has(.shell) { background: var(--background); }
+  .shell .vault-landscape, .shell::before { display: none; }
 }
 
 @media (max-width: 800px) {

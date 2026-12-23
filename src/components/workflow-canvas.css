@@ -7,6 +7,66 @@
 }
 
 .wc-container { container: workflow-layout / inline-size; min-width: 0; }
+.wc-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  margin-block-end: 12px;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--wc-panel);
+}
+.wc-tabs .button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; }
+.wc-tabs .button[aria-selected="true"] {
+  color: var(--primary);
+  background: var(--selection);
+  border-color: var(--primary);
+}
+.wc-records {
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--wc-panel);
+}
+.wc-records header,
+.wc-records li,
+.wc-records footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 12px 16px;
+}
+.wc-records header > div,
+.wc-records li > div { flex: 1 1 22rem; min-width: 0; }
+.wc-records h2 { font-size: 18px; }
+.wc-records h3 { font-size: 16px; }
+.wc-records header p,
+.wc-records footer,
+.wc-record-empty,
+.wc-record-path { color: var(--muted); }
+.wc-record-empty { padding: 16px; }
+.wc-records li { border-block-start: 1px solid var(--line); }
+.wc-records li .button { min-height: 44px; color: var(--primary); }
+.wc-record-path { margin-block-start: 4px; }
+.wc-records code { display: inline-block; max-width: 100%; margin: 4px 6px 0 0; background: var(--wc-node); padding: 3px 6px; border-radius: 4px; }
+.wc-connections,
+.wc-connections span,
+.wc-record-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); font-size: 12px; }
+.wc-connections { background: var(--wc-canvas); padding: 8px 16px; column-gap: 16px; }
+.wc-record-meta [data-result="failed"],
+.wc-record-meta [data-result="warning"] { color: var(--blocked); }
+.wc-record-meta [data-result="passed"] { color: var(--done); }
+
+@container workflow-layout (max-width: 470px) {
+  .wc-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .wc-tabs .button { padding-inline: 4px; }
+}
+
 .wc-layout,
 .wc-workspace { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); min-width: 0; align-items: start; }
 
@@ -244,6 +304,7 @@
 }
 
 @media (forced-colors: active) {
+  .wc-tabs .button[aria-selected="true"],
   .wc-stage .wc-node[aria-pressed="true"],
   .wc-picker-row[aria-current="true"] { border-color: Highlight; color: Highlight; }
 }

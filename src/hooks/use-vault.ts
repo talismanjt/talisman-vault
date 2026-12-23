@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { PlanningDraft, PlanningRecord, PlanningWorkspace, VaultSnapshot } from '../../shared/contracts.js'
+import type { PlanningBatchChange, PlanningBatchItem, PlanningDraft, PlanningRecord, PlanningWorkspace, VaultSnapshot } from '../../shared/contracts.js'
 
 type Operation = 'snapshot' | 'chooseVault' | 'refresh'
 const errors: Record<Operation, string> = {
@@ -84,5 +84,13 @@ export function useVault() {
     return next
   }
 
-  return { snapshot, operation, error, load, openNote, openVideo, savePlanning, removePlanning, restorePlanning }
+  async function changeBatch(workspace: PlanningWorkspace, items: PlanningBatchItem[], change: PlanningBatchChange) {
+    setSnapshot(await window.vault.changeBatch(workspace, snapshot?.vaultId ?? '', items, change))
+  }
+
+  async function undoBatch(workspace: PlanningWorkspace, id: string, revision: string) {
+    setSnapshot(await window.vault.undoBatch(workspace, snapshot?.vaultId ?? '', id, revision))
+  }
+
+  return { snapshot, operation, error, load, openNote, openVideo, savePlanning, removePlanning, restorePlanning, changeBatch, undoBatch }
 }

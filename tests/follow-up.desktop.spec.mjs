@@ -32,6 +32,7 @@ test('first Planner card fits and the compact lane follows keyboard moves', asyn
       await page.evaluate(() => document.fonts.ready)
       await expect(page.locator('.planner-card')).toBeInViewport({ ratio: 1 })
       await expect(move).toBeInViewport({ ratio: 1 })
+      expect(await page.getByRole('searchbox', { name: 'Find a card' }).evaluate(field => field.offsetWidth)).toBeGreaterThanOrEqual(150)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     }
     await expect(lane).toHaveValue('Inbox')
@@ -179,6 +180,9 @@ test('schedule from Library, finish, remove, relaunch and recover the exact link
     const preview = next.getByRole('region', { name: 'Note preview' })
     await expect(preview).toContainText('Use the left hand.')
     await expect(preview).not.toContainText('Stop.')
+    await next.getByRole('button', { name: 'Close details' }).press('Enter')
+    await expect(next.getByRole('button', { name: 'Read source · Rehearsal' })).toBeFocused()
+    await expect(next.getByRole('button', { name: 'Reopen Run through the score' })).toBeVisible()
     expect(await readFile(join(root, humanPath), 'utf8')).toEqual(note)
     const index = '01 Machine/Projects/Notebook/Tasks.md'
     expect(await readFile(join(root, index), 'utf8')).toBe(fixtureNotes[index])
