@@ -15,7 +15,7 @@
 | **Today & Health** | Start with an overview of Human’s daily goals, refreshable tidbits from tagged notes, today’s recorded watches and a suggested reading shelf with online book covers; switch to Machine for current project work and dated health evidence. |
 | **Kanban** | Filter **Next**, **Now**, **Blocked**, and **Done** by project. Inspect a task, see its project workflow, and open the original note in Obsidian. |
 | **Human Library** | Browse read-only personal Markdown notes and use `⌘K` to find sources. |
-| **Planner** | Create, edit, move and archive tasks, goals, projects, needs, wants and things. Link Human notes or create separate cards from source checkboxes. |
+| **Planner** | Create, edit, move and archive tasks, goals, projects, needs, wants and things. Link Human notes or create separate cards from source checkboxes. A project selector shows each Machine project's purpose and Now/Next/Blocked/Done groups, read-only. |
 | **Human → Videos** | Browse Human video notes and Machine’s dated watch records. Filter by Obsidian tags, creator, date range or summary, bookmark a video, open the source, and preview removing selected watch records. |
 | **Operations** | Explore a workflow’s trigger, definition and reported run evidence on a node canvas. |
 | **Knowledge graph** | Explore links among indexed notes in each workspace. |
