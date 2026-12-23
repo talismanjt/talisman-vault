@@ -86,9 +86,9 @@ test('read and search the bundled guide and release history offline without a va
     await expect(title).toBeFocused()
 
     const version = await desktop.evaluate(({ app }) => app.getVersion())
-    // The immutable 2.7.0 ZIP predates its own publication entry in the changelog.
-    const originalZip = packaged && version === '2.7.0'
-    const latestAtBuild = originalZip ? '2.4.0' : '2.7.0'
+    // Published ZIPs retain the changelog from before their release.
+    const archiveHistory = new Map([['2.7.0', '2.4.0'], ['2.10.2', '2.7.0']])
+    const latestAtBuild = (packaged && archiveHistory.get(version)) || '2.10.2'
     const availability = version === latestAtBuild ? 'Published' : 'Release candidate'
     await expect(about.getByText(`v${latestAtBuild}`, { exact: true })).toBeVisible()
     await expect(about.getByText(`v${version} · ${availability} · Running`, { exact: true })).toBeVisible()

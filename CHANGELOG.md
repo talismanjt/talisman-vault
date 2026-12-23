@@ -10,13 +10,17 @@ Check **Settings → About** for the version you run. Bundled notes include loca
 
 The 2.7.0 download includes the changes in every local build since 2.4.0. Follow the [illustrated tour](docs/Tour.md) to turn a note into a scheduled task. See the [upgrade notes](docs/releases/v2.7.0.md#upgrading-from-the-public-240-release) for video bookmarks, backups and update settings.
 
-The original 2.7.0 ZIP records the public releases known when it was built. About can show “Release candidate” offline. Check for updates to see the live release status.
+## From 2.7.0 to 2.10.2
+
+The [2.10.2 download](https://github.com/talismanjt/talisman-vault/releases/tag/v2.10.2) includes the Layered Glass fix, [shared controls](docs/releases/v2.8.0.md), [full-workspace knowledge maps](docs/releases/v2.9.0.md), and [Library and Learning](docs/releases/v2.10.0.md). Compact maps keep paths visible while you explore, and returning from Library restores the selected graph result.
+
+Original release ZIPs record the public releases known when they were built. About can show “Release candidate” offline. Check for updates to see the live release status.
 
 ## Build history
 
 | Version and notes | Availability | Highlights |
 | --- | --- | --- |
-| [2.10.2](docs/releases/v2.10.2.md) | Local build | Keep paths highlighted while exploring a compact map and restore keyboard focus after reading a note from List. |
+| [2.10.2](docs/releases/v2.10.2.md) | [Published Dec 23, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.10.2) | Keep paths highlighted while exploring a compact map and restore keyboard focus after reading a note from List. |
 | [2.10.1](docs/releases/v2.10.1.md) | Local build | Package Library, Learning and the full-workspace maps from the same reviewed source. |
 | [2.10.0](docs/releases/v2.10.0.md) | Superseded | Browse source materials, preview formatted notes and revisit each book’s reading logs in Learning. |
 | [2.9.0](docs/releases/v2.9.0.md) | Local build | Explore a full-workspace graph, follow source-backed paths, discover related reading and trace project work. |

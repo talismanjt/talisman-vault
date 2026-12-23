@@ -4,7 +4,7 @@
 
 ![Talisman Vault on macOS with the illustrated Field Guide workspace](marketing/feature.png)
 
-**Product tour · [Talisman Vault 2.7.0](https://github.com/talismanjt/talisman-vault/releases/tag/v2.7.0).** These screens show the app running on Apple silicon. The notes, books, schedule and project below are fictional.
+**Product tour · Screens captured in Talisman Vault 2.7.0.** The notes, books, schedule and project below are fictional. [Download the latest Apple silicon release](https://github.com/talismanjt/talisman-vault/releases/latest).
 
 ## Start with one decision
 
@@ -54,4 +54,4 @@ On a larger display, compare the same board in light and dark. These examples us
 
 Start with a note you already care about. Choose one small follow-up, give it a time, then close the card. When you return, the link takes you back to the reason you made it.
 
-[Quick start](../README.md#quick-start) · [Read the guide](Help.md) · [What’s new](releases/v2.7.0.md) · [Social preview](marketing/social.png)
+[Quick start](../README.md#quick-start) · [Read the guide](Help.md) · [What’s new](https://github.com/talismanjt/talisman-vault/releases/tag/v2.10.2) · [Social preview](marketing/social.png)
