@@ -200,6 +200,23 @@
 .human-related summary svg { flex: none; color: var(--primary); }
 .human-related[open] summary svg { transform: rotate(180deg); }
 
+.human-tidbit {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.human-tidbit h3 {
+  color: var(--primary);
+  margin-block-end: 6px;
+}
+
+.human-tidbit .human-evidence-link {
+  margin-block-start: 6px;
+}
+
 @container workspace (min-width: 530px) {
   .human-dashboard .human-topic-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

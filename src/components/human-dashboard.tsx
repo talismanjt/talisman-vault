@@ -4,7 +4,10 @@ import {
 } from 'lucide-react'
 import { useId, useMemo, useRef, useState } from 'react'
 import type { VaultNote, VaultSnapshot } from '../../shared/contracts.js'
+import { markdownProse } from '../../shared/markdown.js'
 import { Button } from './ui/button'
+import { HumanTodayMedia } from './human-today-media'
+import { useCalendarDay } from '../hooks/use-calendar-day'
 import './human-dashboard.css'
 
 interface HumanDashboardProps {
@@ -13,6 +16,7 @@ interface HumanDashboardProps {
   onShowLibrary: () => void
   onShowGraph: () => void
   onShowPlanner: () => void
+  onShowVideos: (id?: string, day?: string) => void
 }
 
 type OpenSource = HumanDashboardProps['onOpenSource']
@@ -25,9 +29,8 @@ const tagsFolder = '00 Human/3 - Tags/'
 const mainFolder = '00 Human/6 - Main Notes/'
 
 function excerpt(body: string) {
-  const firstParagraph = body
+  const firstParagraph = markdownProse(body)
     .slice(0, 8_000)
-    .replace(/^[ \t]*(?:```|~~~)[^\n]*[\s\S]*?(?:^[ \t]*(?:```|~~~)[^\n]*$|$)/gm, '')
     .split(/\r?\n/)
     .map(line => line.trim())
     .filter(line => line && !/^(?:#|%%|[-*_]{3,}$|(?:- )?(?:tags?|links?|source|status)\s*::?)/i.test(line))
@@ -231,28 +234,29 @@ function TopicCard({ topic, preview, onOpenSource }: { topic: Topic; preview: Va
   )
 }
 
-export function HumanDashboard({ snapshot, onOpenSource, onShowLibrary, onShowGraph, onShowPlanner }: HumanDashboardProps) {
+export function HumanDashboard({ snapshot, onOpenSource, onShowLibrary, onShowGraph, onShowPlanner, onShowVideos }: HumanDashboardProps) {
   const { featured, topicCards, alternatives } = useMemo(() => organizeNotes(snapshot.humanNotes), [snapshot.humanNotes])
   const readingId = useId()
   const topicsId = useId()
   const planId = useId()
-  const priorities = snapshot.planning.Human.filter(record => record.status === 'Active' || record.priority === 'High' &&
-    record.status !== 'Done').slice(0, 3)
+  const today = useCalendarDay()
+  const goals = snapshot.planning.Human.filter(record => record.goalDate === today)
 
   return (
     <div className="human-dashboard">
       <section className="human-surface" aria-labelledby={planId}>
         <div className="machine-section-header">
-          <div><h2 id={planId}><ListTodo aria-hidden="true" size={20} />Your priorities</h2>
-            <p>{snapshot.planning.Human.filter(item => item.status !== 'Done').length} open planner items</p></div>
+          <div><h2 id={planId}><ListTodo aria-hidden="true" size={20} />Today’s goals</h2>
+            <p>{goals.filter(item => item.status === 'Done').length} completed · {goals.length} planned</p></div>
           <Button variant="primary" onClick={onShowPlanner}>Open planner <ArrowRight /></Button>
         </div>
-        {priorities.length > 0 && <ul className="check-list">{priorities.map(record => (
-          <li key={record.id}><div><strong>{record.title}</strong><p>{record.kind} · {record.status}</p></div>
+        {goals.length > 0 ? <ul className="check-list">{goals.map(record => (
+          <li key={record.id}><div><strong>{record.title}</strong><p>{record.horizon ? `${record.horizon} · ` : ''}{record.status}</p></div>
             {record.due && <time dateTime={record.due}>Due {record.due}</time>}
           </li>
-        ))}</ul>}
+        ))}</ul> : <p className="muted">No planner cards are marked as today’s goals.</p>}
       </section>
+      <HumanTodayMedia key={snapshot.vaultId} snapshot={snapshot} onOpenSource={onOpenSource} onShowVideos={onShowVideos} />
       <div className="human-overview">
         <ReviewQueue key={`${snapshot.vaultName}:${snapshot.scannedAt}`} snapshot={snapshot} onOpenSource={onOpenSource} />
         <section className="human-reading human-surface" aria-labelledby={readingId}>

@@ -20,7 +20,8 @@ const vault: VaultApi = {
     syncRepository: apply => ipcRenderer.invoke('settings:sync-repository', apply),
     release: () => ipcRenderer.invoke('settings:release'),
     openReleases: () => ipcRenderer.invoke('settings:open-releases'),
-    version: () => ipcRenderer.invoke('settings:version'),
+    appInfo: () => ipcRenderer.invoke('settings:app-info'),
+    openAboutLink: link => ipcRenderer.invoke('settings:open-about-link', link),
     notify: kind => ipcRenderer.invoke('settings:notify', kind),
   },
 }

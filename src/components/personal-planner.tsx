@@ -1,11 +1,14 @@
 import {
   Archive, ArrowRight, ArrowUpRight, CalendarDays, CheckCircle2, CircleAlert, Clock3,
-  FileText, Flag, GripVertical, Inbox, Link2, ListChecks, Pencil, Plus, Trash2, X,
+  FileText, Flag, GripVertical, Inbox, Link2, ListChecks, Pencil, Plus, Tag, Trash2, X,
 } from 'lucide-react'
 import { AlertDialog, Dialog, Tabs } from 'radix-ui'
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent } from 'react'
 import {
-  planningKinds, planningStatuses, type PlanningDraft, type PlanningKind, type PlanningRecord, type PlanningSource,
+  cleanPlanningTag, isMissedPlanningGoal, matchesPlanningPreset, matchesPlanningTopics, maxPlanningTags,
+  planningHorizons, planningKinds, planningPresets, planningStatuses, planningTagKey, uniquePlanningTags,
+  type PlanningDraft, type PlanningKind, type PlanningPreset, type PlanningRecord,
+  type PlanningSource, type PlanningSourceTags,
 } from '../../shared/contracts'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
@@ -14,10 +17,14 @@ import './personal-planner.css'
 type PlanningStatus = PlanningDraft['status']
 type Filter = 'All' | PlanningKind
 type PlannerView = 'Board' | 'Agenda'
+type EditField = 'horizon' | 'goalDate' | 'topics'
 
 interface PersonalPlannerProps {
   records: PlanningRecord[]
   sourceItems: PlanningSource[]
+  sourceTagsByPath?: PlanningSourceTags
+  topicSuggestions?: readonly string[]
+  initialPreset?: PlanningPreset
   onSave: (input: PlanningDraft, previous?: PlanningRecord) => Promise<void>
   onRemove: (record: PlanningRecord) => Promise<void>
   onOpenSource: (path: string) => void
@@ -47,10 +54,25 @@ const priorities = ['Low', 'Medium', 'High'] as const
 const priorityOrder: Record<PlanningDraft['priority'], number> = { High: 0, Medium: 1, Low: 2, '': 3 }
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 const sourcePageSize = 8
-const agendaGroups = ['Overdue', 'Due today', 'Upcoming'] as const
+const agendaGroups = ['Overdue', 'Due today', 'Upcoming', 'No due date', 'Done'] as const
+const savedViewKey = 'talisman-human-planner-view'
+const emptySourceTags: PlanningSourceTags = {}
+const noTags: readonly string[] = []
 
-function toDraft({ kind, status, title, body, due, priority, source }: PlanningDraft): PlanningDraft {
-  return { kind, status, title, body, due, priority, source }
+function readSavedView(): { view: PlannerView; preset: PlanningPreset } {
+  try {
+    const stored = JSON.parse(localStorage.getItem(savedViewKey) ?? '{}')
+    return {
+      view: stored?.view === 'Agenda' ? 'Agenda' : 'Board',
+      preset: planningPresets.find((value) => value === stored?.preset) ?? 'All cards',
+    }
+  } catch {
+    return { view: 'Board', preset: 'All cards' }
+  }
+}
+
+function toDraft({ kind, status, title, body, due, priority, source, horizon, goalDate, topicTags }: PlanningDraft): PlanningDraft {
+  return { kind, status, title, body, due, priority, source, horizon, goalDate, topicTags }
 }
 
 function makeDraft(kind: PlanningKind, status: PlanningStatus, source?: PlanningSource): PlanningDraft {
@@ -65,6 +87,29 @@ function displayDate(value: string) {
 function localDate() {
   const date = new Date()
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+export function usePlanningDay() {
+  const [today, setToday] = useState(localDate)
+  useEffect(() => {
+    let timeout: number
+    function update() {
+      window.clearTimeout(timeout)
+      setToday(localDate())
+      const now = new Date()
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+      timeout = window.setTimeout(update, Math.min(60_000, midnight.getTime() - now.getTime()))
+    }
+    update()
+    window.addEventListener('focus', update)
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      window.clearTimeout(timeout)
+      window.removeEventListener('focus', update)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [])
+  return today
 }
 
 function dueGroup(due: string, today: string) {
@@ -89,6 +134,41 @@ function PlannerError({ children, id }: { children: string; id?: string }) {
   return <p id={id} className="planner-error" role="alert"><CircleAlert size={16} aria-hidden="true" /> {children}</p>
 }
 
+function PlanningProperties({ record, today, sourceTags, busy, onEdit }: {
+  record: PlanningRecord
+  today: string
+  sourceTags: readonly string[]
+  busy: boolean
+  onEdit: (trigger: HTMLElement, field: EditField) => void
+}) {
+  const cardTags = record.topicTags ?? noTags
+  const inherited = uniquePlanningTags(sourceTags).filter((tag) =>
+    !cardTags.some((own) => planningTagKey(own) === planningTagKey(tag)))
+  if (!record.horizon && !record.goalDate && !cardTags.length && !inherited.length) return null
+  const missed = isMissedPlanningGoal(record, today)
+  return (
+    <div className="planner-property-chips">
+      {record.horizon && <Button type="button" variant="outline" className="planner-chip" data-property={record.horizon}
+        aria-label={`Edit goal horizon for ${record.title}: ${record.horizon}`} disabled={busy}
+        onClick={(event) => onEdit(event.currentTarget, 'horizon')}>{record.horizon}</Button>}
+      {record.goalDate && <Button type="button" variant="outline" className="planner-chip" data-property={missed ? 'missed' : 'goal'}
+        aria-label={`Edit goal date for ${record.title}: ${displayDate(record.goalDate)}`} disabled={busy}
+        onClick={(event) => onEdit(event.currentTarget, 'goalDate')}>
+        <CalendarDays aria-hidden="true" />
+        {record.goalDate === today ? 'Today’s goal' : `Goal · ${displayDate(record.goalDate)}`}
+      </Button>}
+      {cardTags.map((tag) => <Button key={tag} type="button" variant="outline" className="planner-chip" data-property="topics"
+        aria-label={`Edit topic tags for ${record.title}: ${tag}`} disabled={busy}
+        onClick={(event) => onEdit(event.currentTarget, 'topics')}>
+        <Tag aria-hidden="true" /> {tag}
+      </Button>)}
+      {inherited.map((tag) => <span key={tag} className="planner-chip planner-source-chip" title="From the linked Obsidian note">
+        <Link2 aria-hidden="true" /> <span className="sr-only">Source topic: </span>{tag}
+      </span>)}
+    </div>
+  )
+}
+
 interface PlannerCardProps {
   record: PlanningRecord
   sourceTitle?: string
@@ -96,16 +176,17 @@ interface PlannerCardProps {
   busy: boolean
   moving: boolean
   error?: string
-  onEdit: (trigger: HTMLElement) => void
+  onEdit: (trigger: HTMLElement, field?: EditField) => void
   onRemove: (trigger: HTMLElement) => void
   onOpenSource: (path: string) => void
   onMove: (status: PlanningStatus, trigger: HTMLElement) => void
   registerStatus: (element: HTMLSelectElement | null) => void
   dragging: boolean
   onDragStart: (event: PointerEvent<HTMLSpanElement>) => void
+  sourceTags?: readonly string[]
 }
 
-function PlannerCard({ record, sourceTitle, today, busy, moving, error, onEdit, onRemove, onOpenSource, onMove, registerStatus, dragging, onDragStart }: PlannerCardProps) {
+function PlannerCard({ record, sourceTitle, today, busy, moving, error, onEdit, onRemove, onOpenSource, onMove, registerStatus, dragging, onDragStart, sourceTags }: PlannerCardProps) {
   const [choice, setChoice] = useState({ revision: record.revision, value: record.status })
   const targetStatus = choice.revision === record.revision ? choice.value : record.status
   const timing = record.due && record.status !== 'Done' ? dueGroup(record.due, today) : undefined
@@ -151,6 +232,7 @@ function PlannerCard({ record, sourceTitle, today, busy, moving, error, onEdit, 
           )}
         </div>
       )}
+      {sourceTags && <PlanningProperties record={record} today={today} sourceTags={sourceTags} busy={busy} onEdit={onEdit} />}
       {record.source && (
         <Button
           variant="ghost" className="planner-linked" title={record.source}
@@ -159,7 +241,7 @@ function PlannerCard({ record, sourceTitle, today, busy, moving, error, onEdit, 
       )}
       <form className="planner-card-status" aria-label={`Change status for ${record.title}`} onSubmit={move}>
         <select
-          ref={registerStatus} className="planner-select" aria-label={`Status for ${record.title}`}
+          ref={registerStatus} className="planner-select" aria-label={`Status for ${record.title}`} data-status={targetStatus}
           value={targetStatus} disabled={busy && !moving}
           aria-disabled={moving || undefined}
           onChange={(event) => {
@@ -176,7 +258,7 @@ function PlannerCard({ record, sourceTitle, today, busy, moving, error, onEdit, 
   )
 }
 
-type Editor = { draft: PlanningDraft; previous?: PlanningRecord; imported: boolean }
+type Editor = { draft: PlanningDraft; previous?: PlanningRecord; imported: boolean; focus?: EditField }
 type Operation = { kind: 'save' | 'remove' | 'restore' | 'move'; id?: string }
 type CardDrag = { pointerId: number; handle: HTMLSpanElement; record: PlanningRecord; trigger?: HTMLElement }
 
@@ -191,9 +273,19 @@ export function PersonalPlanner(props: PersonalPlannerProps) {
   return <PlannerWorkspace key={props.workspace} {...props} />
 }
 
-function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource, workspace }: PersonalPlannerProps) {
+function PlannerWorkspace({
+  records, sourceItems, sourceTagsByPath = emptySourceTags, topicSuggestions = noTags, initialPreset,
+  onSave, onRemove, onOpenSource, workspace,
+}: PersonalPlannerProps) {
+  const isHuman = workspace === 'Human'
   const [filter, setFilter] = useState<Filter>('All')
-  const [view, setView] = useState<PlannerView>('Board')
+  const [{ view, preset }, setSavedView] = useState<{ view: PlannerView; preset: PlanningPreset }>(() => {
+    if (!isHuman) return { view: 'Board', preset: 'All cards' }
+    const saved = readSavedView()
+    return { ...saved, preset: initialPreset ?? saved.preset }
+  })
+  const [topicFilters, setTopicFilters] = useState<string[]>([])
+  const [topicInput, setTopicInput] = useState('')
   const [editor, setEditor] = useState<Editor | null>(null)
   const [removing, setRemoving] = useState<PlanningRecord | null>(null)
   const [removed, setRemoved] = useState<PlanningRecord[]>([])
@@ -209,17 +301,29 @@ function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource
   const dragRef = useRef<CardDrag | null>(null)
   const writeLock = useRef(false)
   const titleInput = useRef<HTMLInputElement>(null)
+  const horizonInput = useRef<HTMLSelectElement>(null)
+  const goalDateInput = useRef<HTMLInputElement>(null)
+  const tagInput = useRef<HTMLInputElement>(null)
+  const topicFilterInput = useRef<HTMLSelectElement>(null)
   const addButton = useRef<HTMLButtonElement>(null)
   const dialogTrigger = useRef<HTMLElement>(null)
   const statusFields = useRef(new Map<string, HTMLSelectElement>())
   const headingId = useId()
   const sourcesId = useId()
   const editorLabelId = useId()
-  const today = localDate()
-
-  const visible = records.filter((record) => filter === 'All' || record.kind === filter)
+  const today = usePlanningDay()
+  const suggestions = useMemo(() => !isHuman ? [] : uniquePlanningTags([
+    ...topicSuggestions, ...Object.values(sourceTagsByPath).flat(), ...records.flatMap(record => record.topicTags ?? []),
+  ]).sort((a, b) => a.localeCompare(b)), [isHuman, records, sourceTagsByPath, topicSuggestions])
+  const hasTopicFilter = (tag: string) => topicFilters.some((selected) => planningTagKey(selected) === planningTagKey(tag))
+  const tagsFor = (path: string) => Object.hasOwn(sourceTagsByPath, path) ? sourceTagsByPath[path] : noTags
+  const visible = records.filter((record) => (filter === 'All' || record.kind === filter)
+    && (!isHuman || (matchesPlanningPreset(record, preset, today)
+      && matchesPlanningTopics(record.topicTags ?? noTags, tagsFor(record.source), topicFilters))))
   const done = visible.filter((record) => record.status === 'Done').length
-  const agenda = view === 'Agenda' ? visible.filter((record) => record.status !== 'Done' && record.due).sort(compareCards) : []
+  const agenda = view === 'Agenda' ? visible.filter((record) => isHuman || (record.status !== 'Done' && record.due)).sort(compareCards) : []
+  const missed = isHuman ? records.filter((record) => isMissedPlanningGoal(record, today))
+    .sort((a, b) => (a.goalDate ?? '').localeCompare(b.goalDate ?? '') || a.title.localeCompare(b.title)) : []
   const hiddenMoveError = boardError?.kind === 'move' && (view === 'Agenda' || !visible.some((record) => record.id === boardError.id))
   const visibleSources = sourceItems.filter((source) => filter === 'All' || source.kind === filter)
   const sourceTitles = new Map<string, string>()
@@ -229,6 +333,15 @@ function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource
     else if (!sourceTitles.has(source.path)) sourceTitles.set(source.path, source.path.split('/').at(-1)?.replace(/\.md$/i, '') || source.path)
   }
   const busy = operation !== null
+
+  useEffect(() => {
+    if (!isHuman) return
+    try {
+      localStorage.setItem(savedViewKey, JSON.stringify({ view, preset }))
+    } catch {
+      // The views still work for this session if local preference storage is unavailable.
+    }
+  }, [isHuman, preset, view])
 
   useLayoutEffect(() => {
     if (!moveFocus || (document.activeElement !== moveFocus.trigger && document.activeElement !== document.body)) return
@@ -317,15 +430,20 @@ function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource
     stopDrag()
     dialogTrigger.current = trigger
     setEditorError('')
+    setTopicInput('')
     const kind = source?.kind ?? (filter === 'All' ? 'Task' : filter)
-    setEditor({ draft: makeDraft(kind, status, source), imported: source !== undefined })
+    const draft = makeDraft(kind, status, source)
+    if (isHuman && preset === 'Today') draft.goalDate = today
+    if (isHuman && preset !== 'All cards' && preset !== 'Today') draft.horizon = preset
+    setEditor({ draft, imported: source !== undefined })
   }
 
-  function editCard(record: PlanningRecord, trigger: HTMLElement) {
+  function editCard(record: PlanningRecord, trigger: HTMLElement, focus?: EditField) {
     stopDrag()
     dialogTrigger.current = trigger
     setEditorError('')
-    setEditor({ draft: toDraft(record), previous: record, imported: false })
+    setTopicInput('')
+    setEditor({ draft: toDraft(record), previous: record, imported: false, focus })
   }
 
   function askRemove(record: PlanningRecord, trigger: HTMLElement) {
@@ -340,6 +458,31 @@ function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource
     if (editorError) setEditorError('')
   }
 
+  function addTopicTag(draft: PlanningDraft) {
+    const tag = cleanPlanningTag(topicInput)
+    if (!tag) {
+      setEditorError('Enter a topic tag of 1–96 characters.')
+      tagInput.current?.focus()
+      return null
+    }
+    const tags = uniquePlanningTags([...(draft.topicTags ?? []), tag])
+    if (tags.length > maxPlanningTags) {
+      setEditorError(`Use up to ${maxPlanningTags} topic tags on a card.`)
+      tagInput.current?.focus()
+      return null
+    }
+    return tags
+  }
+
+  function commitTopicTag() {
+    if (!editor || !topicInput.trim()) return
+    const tags = addTopicTag(editor.draft)
+    if (!tags) return
+    changeField('topicTags', tags)
+    setTopicInput('')
+    tagInput.current?.focus()
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!editor || writeLock.current) return
@@ -348,6 +491,11 @@ function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource
       setEditorError('Enter a title for this card.')
       titleInput.current?.focus()
       return
+    }
+    if (isHuman && topicInput.trim()) {
+      const tags = addTopicTag(draft)
+      if (!tags) return
+      draft.topicTags = tags
     }
     if (!startWrite({ kind: 'save' })) return
     setEditorError('')
@@ -409,7 +557,7 @@ function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource
   }
 
   return (
-    <section className="personal-planner" aria-labelledby={headingId}>
+    <section className="personal-planner" data-workspace={workspace} aria-labelledby={headingId}>
       <div className="planner-heading">
         <div>
           <h2 id={headingId}>{view === 'Board' ? 'Planning board' : 'Planning agenda'}</h2>
@@ -427,12 +575,64 @@ function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource
 
       <div className="planner-view-switch" role="group" aria-label="Planner view">
         {(['Board', 'Agenda'] as const).map((option) => (
-          <Button key={option} variant="ghost" aria-pressed={view === option} onClick={() => { stopDrag(); setView(option) }}>
+          <Button key={option} variant="ghost" aria-pressed={view === option}
+            onClick={() => { stopDrag(); setSavedView((current) => ({ ...current, view: option })) }}>
             {option === 'Board' ? <ListChecks aria-hidden="true" /> : <CalendarDays aria-hidden="true" />}
             {option}
           </Button>
         ))}
       </div>
+
+      {isHuman && (
+        <>
+          <div className="planner-saved-views">
+            <div className="planner-view-switch" role="group" aria-label="Saved planner views">
+              {planningPresets.map((option) => (
+                <Button key={option} variant="ghost" aria-pressed={preset === option}
+                  onClick={() => { stopDrag(); setSavedView((current) => ({ ...current, preset: option })) }}>
+                  {option}
+                </Button>
+              ))}
+            </div>
+            {(suggestions.length > 0 || topicFilters.length > 0) && (
+              <div className="planner-topic-filter" role="group" aria-label="Topic filters (matches all selected topics)">
+                <label className="planner-field">
+                  Topic tags
+                  <select className="planner-select" ref={topicFilterInput} value=""
+                    onChange={(event) => {
+                      const tag = event.target.value
+                      if (tag) { stopDrag(); setTopicFilters((current) => [...current, tag]) }
+                    }}>
+                    <option value="">Add topic filter</option>
+                    {suggestions.filter((tag) => !hasTopicFilter(tag)).map((tag) => <option key={tag}>{tag}</option>)}
+                  </select>
+                </label>
+                {topicFilters.map((tag) => <Button key={tag} variant="outline" className="planner-chip" aria-label={`Remove ${tag} topic filter`}
+                  onClick={() => { stopDrag(); setTopicFilters((current) => current.filter((item) => item !== tag)); topicFilterInput.current?.focus() }}>
+                  {tag}<X aria-hidden="true" />
+                </Button>)}
+                {topicFilters.length > 1 && <Button variant="ghost" className="planner-chip"
+                  onClick={() => { stopDrag(); setTopicFilters([]); topicFilterInput.current?.focus() }}>Clear topics</Button>}
+              </div>
+            )}
+          </div>
+          {missed.length > 0 && (
+            <section className="planner-surface planner-missed" aria-labelledby={`${headingId}-missed`}>
+              <h3 id={`${headingId}-missed`}><Clock3 aria-hidden="true" /> Goals to reschedule</h3>
+              <p>These goals weren’t finished on their planned day. Their goal dates and deadlines haven’t changed.</p>
+              <ul className="planner-recovery-list">
+                {missed.map((record) => record.goalDate && (
+                  <li key={record.id}>
+                    <span><strong>{record.title}</strong> · <time dateTime={record.goalDate}>{displayDate(record.goalDate)}</time></span>
+                    <Button variant="outline" aria-label={`Reschedule ${record.title}`} disabled={busy}
+                      onClick={(event) => editCard(record, event.currentTarget, 'goalDate')}>Reschedule</Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
+      )}
 
       <Tabs.Root value={filter} onValueChange={(value) => { stopDrag(); setFilter(value as Filter); setSourceLimit(sourcePageSize) }}>
         <Tabs.List className="planner-filters" aria-label="Filter planning cards by type">
@@ -445,8 +645,10 @@ function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource
         {filters.filter((kind) => kind !== filter).map((kind) => <Tabs.Content key={kind} value={kind} />)}
         <Tabs.Content value={filter} className="planner-filter-content">
           <div className="planner-summary">
-            <p>{view === 'Board' ? filterCopy[filter].description : 'Open cards with a due date, ordered by date.'}</p>
-            <span className="mono">{view === 'Board' ? `${visible.length - done} open · ${done} done` : `${agenda.length} dated`}</span>
+            <p>{preset === 'Today' ? 'Goals scheduled for today. Their due dates are separate.'
+              : view === 'Board' ? filterCopy[filter].description
+                : isHuman ? 'Cards grouped by due date, with undated and done cards shown separately.' : 'Open cards with a due date, ordered by date.'}</p>
+            <span className="mono" role="status">{view === 'Board' || isHuman ? `${visible.length - done} open · ${done} done` : `${agenda.length} dated`}</span>
           </div>
           {view === 'Board' ? (
             <>
@@ -471,9 +673,10 @@ function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource
                             <PlannerCard key={record.id} record={record} today={today} sourceTitle={sourceTitles.get(record.source)}
                               busy={busy} moving={operation?.kind === 'move' && operation.id === record.id}
                               error={boardError?.kind === 'move' && boardError.id === record.id ? boardError.text : undefined}
-                              onEdit={(trigger) => editCard(record, trigger)} onRemove={(trigger) => askRemove(record, trigger)}
+                              onEdit={(trigger, field) => editCard(record, trigger, field)} onRemove={(trigger) => askRemove(record, trigger)}
                               onOpenSource={onOpenSource} onMove={(next, trigger) => { void move(record, next, trigger) }}
                               dragging={draggingId === record.id} onDragStart={(event) => startDrag(event, record)}
+                              sourceTags={isHuman ? tagsFor(record.source) : undefined}
                               registerStatus={(element) => {
                                 if (element) statusFields.current.set(record.id, element)
                                 else statusFields.current.delete(record.id)
@@ -493,21 +696,28 @@ function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource
           ) : agenda.length ? (
             <div className="planner-agenda">
               {agendaGroups.map((group) => {
-                const cards = agenda.filter((record) => dueGroup(record.due, today) === group)
-                const groupId = `${headingId}-${group.replace(' ', '-')}`
+                const cards = agenda.filter((record) => (
+                  record.status === 'Done' ? 'Done' : record.due ? dueGroup(record.due, today) : 'No due date'
+                ) === group)
+                const groupId = `${headingId}-${group.replaceAll(' ', '-')}`
                 return cards.length > 0 && (
                   <section key={group} className="planner-surface planner-agenda-group" aria-labelledby={groupId} data-timing={group}>
                     <h3 id={groupId}>{group}</h3>
                     <ul className="planner-agenda-list">
                       {cards.map((record) => (
                         <li key={record.id}>
-                          <time dateTime={record.due}>{displayDate(record.due)}</time>
+                          {record.due ? <time dateTime={record.due}>{displayDate(record.due)}</time> : <span className="planner-agenda-undated">No due date</span>}
                           <h4 className="planner-card-title">
                             <Button variant="ghost" aria-label={`Edit ${record.title}`} disabled={busy} onClick={(event) => editCard(record, event.currentTarget)}>
                               <span>{record.title}</span><Pencil aria-hidden="true" />
                             </Button>
                           </h4>
-                          <span className="planner-agenda-meta"><span className="planner-kind">{record.kind}</span>{record.status}</span>
+                          <span className="planner-agenda-meta">
+                            <span className="planner-kind">{record.kind}</span>
+                            <span className={isHuman ? 'planner-status-chip' : undefined} data-status={record.status}>{record.status}</span>
+                          </span>
+                          {isHuman && <PlanningProperties record={record} today={today} sourceTags={tagsFor(record.source)} busy={busy}
+                            onEdit={(trigger, field) => editCard(record, trigger, field)} />}
                         </li>
                       ))}
                     </ul>
@@ -515,7 +725,7 @@ function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource
                 )
               })}
             </div>
-          ) : <p className="planner-empty">No open cards with a due date match this filter.</p>}
+          ) : <p className="planner-empty">{isHuman ? 'No cards match these filters.' : 'No open cards with a due date match this filter.'}</p>}
         </Tabs.Content>
       </Tabs.Root>
 
@@ -579,7 +789,14 @@ function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource
         <Dialog.Portal>
           <Dialog.Overlay className="planner-overlay" />
           <Dialog.Content className="planner-dialog" onCloseAutoFocus={returnDialogFocus}
-            onOpenAutoFocus={(event) => { event.preventDefault(); titleInput.current?.focus() }}
+            onOpenAutoFocus={(event) => {
+              event.preventDefault()
+              const field = editor?.focus
+              const target = field === 'horizon' ? horizonInput : field === 'goalDate' ? goalDateInput
+                : field === 'topics' ? tagInput : titleInput
+              const control = target.current ?? titleInput.current
+              control?.focus()
+            }}
             onPointerDownOutside={(event) => event.preventDefault()}
           >
             <div className="planner-dialog-heading">
@@ -627,6 +844,68 @@ function PlannerWorkspace({ records, sourceItems, onSave, onRemove, onOpenSource
                       </select>
                     </label>
                   </div>
+                  {isHuman && (
+                    <div className="planner-human-fields">
+                      <div className="planner-fields">
+                        <label className="planner-field">
+                          <span>Goal horizon</span>
+                          <select ref={horizonInput} className="planner-select" value={editor.draft.horizon ?? ''}
+                            onChange={(event) => changeField('horizon', planningHorizons.find((value) => value === event.target.value))}>
+                            <option value="">No horizon</option>
+                            {planningHorizons.map((horizon) => <option key={horizon}>{horizon}</option>)}
+                          </select>
+                        </label>
+                        <label className="planner-field">
+                          <span>Goal date</span>
+                          <Input ref={goalDateInput} type="date" value={editor.draft.goalDate ?? ''}
+                            aria-describedby={`${editorLabelId}-goal-help`}
+                            onChange={(event) => changeField('goalDate', event.target.value || undefined)} />
+                        </label>
+                      </div>
+                      <div className="planner-actions">
+                        <Button type="button" variant="outline" className="planner-chip" data-property="goal"
+                          onClick={() => changeField('goalDate', today)}>Set as today’s goal</Button>
+                        {editor.draft.goalDate && <Button type="button" variant="ghost" className="planner-chip"
+                          onClick={() => { changeField('goalDate', undefined); goalDateInput.current?.focus() }}>Clear goal date</Button>}
+                      </div>
+                      <p id={`${editorLabelId}-goal-help`} className="planner-field-help">
+                        The goal date controls the Today view. It does not change the deadline or horizon.
+                      </p>
+                      <label className="planner-field" htmlFor={`${editorLabelId}-tag`}>Topic tags</label>
+                      {(editor.draft.topicTags?.length ?? 0) > 0 && (
+                        <div className="planner-property-chips">
+                          {editor.draft.topicTags?.map((tag) => <Button key={tag} type="button" variant="outline"
+                            className="planner-chip" aria-label={`Remove ${tag} topic tag`}
+                            onClick={() => {
+                              changeField('topicTags', editor.draft.topicTags?.filter((value) => value !== tag))
+                              tagInput.current?.focus()
+                            }}>{tag}<X aria-hidden="true" /></Button>)}
+                        </div>
+                      )}
+                      <div className="planner-tag-editor">
+                        <Input ref={tagInput} id={`${editorLabelId}-tag`} list={`${editorLabelId}-suggestions`}
+                          aria-describedby={`${editorLabelId}-topic-help`} placeholder="e.g. Music" value={topicInput}
+                          maxLength={97} onChange={(event) => { setTopicInput(event.target.value); if (editorError) setEditorError('') }}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' && !event.nativeEvent.isComposing && topicInput.trim()) {
+                              event.preventDefault()
+                              commitTopicTag()
+                            }
+                          }} />
+                        <datalist id={`${editorLabelId}-suggestions`}>
+                          {suggestions.filter((tag) => !editor.draft.topicTags?.some((selected) => planningTagKey(selected) === planningTagKey(tag)))
+                            .map((tag) => <option key={tag} value={tag} />)}
+                        </datalist>
+                        <Button type="button" variant="outline" disabled={!topicInput.trim()} onClick={commitTopicTag}>Add tag</Button>
+                      </div>
+                      <p id={`${editorLabelId}-topic-help`} className="planner-field-help">
+                        Choose an existing topic or type your own. Only tags added here are saved to the card.
+                      </p>
+                      {tagsFor(editor.draft.source).length > 0 && <p className="planner-field-help">
+                        Linked note topics (read-only): {uniquePlanningTags(tagsFor(editor.draft.source)).join(' · ')}
+                      </p>}
+                    </div>
+                  )}
                   <label className="planner-field">
                     <span>Notes</span>
                     <textarea rows={3} value={editor.draft.body} onChange={(event) => changeField('body', event.target.value)} />

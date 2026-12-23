@@ -1,8 +1,9 @@
 {
   "name": "talisman-vault",
   "productName": "Talisman Vault",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "main": "dist/main/electron/main.js",
   "packageManager": "pnpm@12.30.1",

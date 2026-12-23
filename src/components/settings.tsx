@@ -1,8 +1,9 @@
-import { Archive, Bell, Database, GitBranch, Monitor, RefreshCw, Settings2 } from 'lucide-react'
+import { Archive, Bell, Database, GitBranch, Info, Monitor, RefreshCw, Settings2 } from 'lucide-react'
 import { Tabs } from 'radix-ui'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { BackupResult, ReleaseInfo, RepositoryStatus, StorageReport, VaultSnapshot } from '../../shared/contracts.js'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import type { AppInfo, BackupResult, ReleaseInfo, RepositoryStatus, StorageReport, VaultSnapshot } from '../../shared/contracts.js'
 import type { Preferences } from '../hooks/use-preferences'
+import { AboutCredits, AboutGuide, AboutIdentity, AboutNotes } from './settings-about'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import './settings.css'
@@ -20,8 +21,16 @@ type ToggleKey = 'refreshOnFocus' | 'notifyDue' | 'notifyHealth'
 const tabs = [
   ['appearance', 'Appearance', Monitor], ['vault', 'Vault & Sync', Database],
   ['storage', 'Storage & Memory', Archive], ['notifications', 'Notifications', Bell],
-  ['updates', 'Updates', GitBranch],
+  ['updates', 'Updates', GitBranch], ['about', 'About', Info],
 ] as const
+// Keep Arrow keys aligned with the vertical rail or narrow, horizontal tab list.
+const narrowTabs = '(max-width: 900px)'
+const horizontalTabs = () => window.matchMedia(narrowTabs).matches
+function subscribeToTabLayout(change: () => void) {
+  const media = window.matchMedia(narrowTabs)
+  media.addEventListener('change', change)
+  return () => media.removeEventListener('change', change)
+}
 const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB']
 function size(bytes: number) {
   const i = Math.min(units.length - 1, Math.max(0, Math.floor(Math.log(Math.max(1, bytes)) / Math.log(1024))))
@@ -48,8 +57,10 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
   const [backup, setBackup] = useState<BackupResult | null>(null)
   const [repo, setRepo] = useState<RepositoryStatus | null>(null)
   const [release, setRelease] = useState<ReleaseInfo>()
-  const [version, setVersion] = useState('')
+  const [releaseFailed, setReleaseFailed] = useState(false)
+  const [appInfo, setAppInfo] = useState<AppInfo | null>()
   const [busy, setBusy] = useState('')
+  const horizontal = useSyncExternalStore(subscribeToTabLayout, horizontalTabs)
   const lock = useRef(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -60,7 +71,7 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
     const update = <T,>(call: Promise<T>, set: (value: T) => void) => {
       void call.then(value => { if (live) set(value) }).catch(() => undefined)
     }
-    update(api.version(), setVersion)
+    void api.appInfo().then(value => { if (live) setAppInfo(value) }).catch(() => { if (live) setAppInfo(null) })
     update(api.repository(), setRepo)
     update(api.lastBackup(), setBackup)
     return () => { live = false }
@@ -107,9 +118,39 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
     </label>
   }
   const repoCounts = repo ? `${repo.ahead} ahead · ${repo.behind} behind` : ''
+  const version = appInfo?.version
   const releaseNewer = !!(version && release && newerRelease(release.version, version))
 
-  return <Tabs.Root value={tab} onValueChange={value => { setTab(value); setError(''); setMessage('') }} className="settings">
+  function releasePanel(about = false) {
+    return <Panel title={about ? 'Published releases' : 'Application updates'} description="Check private GitHub releases using the Mac’s existing GitHub CLI session.">
+      <dl className="settings-values">
+        {!about && <div><dt>Installed version</dt><dd>{version ?? (appInfo === null ? 'Unavailable' : 'Reading…')}</dd></div>}
+        <div><dt>Latest published release</dt><dd>{release?.version ?? (releaseFailed ? 'Check unavailable' : 'Not checked')}</dd></div>
+      </dl>
+      {release && version && <Badge variant="outline">{releaseNewer ? 'Newer release available' : 'No newer release found'}</Badge>}
+      <div className="settings-actions">
+        <Button disabled={!!busy} onClick={() => void run('Checking releases', async () => {
+          setRelease(undefined)
+          setReleaseFailed(false)
+          try {
+            setRelease(await api.release())
+          } catch (reason) {
+            setReleaseFailed(true)
+            throw reason
+          }
+          return 'Release check finished.'
+        })}><RefreshCw aria-hidden="true" /> {about ? 'Check latest release' : 'Check for updates'}</Button>
+        <Button disabled={!!busy} onClick={() => void run('Opening releases', async () => { await api.openReleases() })}>Open GitHub releases</Button>
+        {about && <Button disabled={!!busy} onClick={() => void run('Opening release notes', async () => { await api.openAboutLink('latest-release') })}>
+          Latest notes on GitHub
+        </Button>}
+      </div>
+      <p className="muted">{about ? 'A published release is separate from the version installed on this Mac.' : 'Source sync does not replace the installed app. Automatic installation requires a trusted signed update channel.'}</p>
+    </Panel>
+  }
+
+  return <Tabs.Root orientation={horizontal ? 'horizontal' : 'vertical'} value={tab}
+    onValueChange={value => { setTab(value); setError(''); setMessage('') }} className="settings">
     <Tabs.List className="settings-tabs" aria-label="Settings sections">
       {tabs.map(([id, label, Icon]) => <Tabs.Trigger key={id} className="settings-tab" value={id}><Icon size={17} aria-hidden="true" />{label}</Tabs.Trigger>)}
     </Tabs.List>
@@ -184,19 +225,7 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
         </Panel>
       </Tabs.Content>
       <Tabs.Content value="updates">
-        <Panel title="Application updates" description="Check private GitHub releases using the Mac’s existing GitHub CLI session.">
-          <dl className="settings-values"><div><dt>Installed version</dt><dd>{version || '—'}</dd></div>
-            <div><dt>Published release</dt><dd>{release?.version ?? 'Not checked'}</dd></div></dl>
-          {release && <Badge variant="outline">{releaseNewer ? 'Newer release available' : 'No newer release found'}</Badge>}
-          <div className="settings-actions">
-            <Button disabled={!!busy} onClick={() => void run('Checking releases', async () => {
-              setRelease(await api.release())
-              return 'Release check finished.'
-            })}><RefreshCw /> Check for updates</Button>
-            <Button onClick={() => void run('Opening releases', async () => { await api.openReleases() })}>Open GitHub releases</Button>
-          </div>
-          <p className="muted">Source sync does not replace the installed app. Automatic installation requires a trusted signed update channel.</p>
-        </Panel>
+        {releasePanel()}
         <Panel title="Repository sync" description="Fetch the private source repository and fast-forward your clean local main branch if possible.">
           {repo && <dl className="settings-values">
             <div><dt>Branch</dt><dd>{repo.branch}</dd></div><div><dt>Source state</dt><dd>{repoCounts}{repo.dirty ? ' · Uncommitted changes' : ''}</dd></div>
@@ -220,6 +249,13 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
             })}>Update &amp; sync source</Button>
           </div>
         </Panel>
+      </Tabs.Content>
+      <Tabs.Content value="about">
+        <AboutIdentity info={appInfo} />
+        {releasePanel(true)}
+        <AboutNotes version={version} />
+        <AboutGuide />
+        <AboutCredits packaged={appInfo?.packaged} busy={!!busy} onOpen={link => void run('Opening link', async () => { await api.openAboutLink(link) })} />
       </Tabs.Content>
     </div>
   </Tabs.Root>

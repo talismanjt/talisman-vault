@@ -5,6 +5,7 @@ export interface VaultNote {
   path: string
   title: string
   body: string
+  tags?: string[]
 }
 
 export interface VaultTask extends VaultNote {
@@ -41,6 +42,9 @@ export interface VideoRecord {
   coverage: string
   topics: string[]
   path?: string
+  sourcePaths?: string[]
+  summaryPath?: string
+  watchDates: string[]
 }
 
 export interface HealthCheck {
@@ -60,9 +64,14 @@ export interface ReviewCard {
 
 export const planningKinds = ['Task', 'Goal', 'Project', 'Need', 'Want', 'Thing'] as const
 export const planningStatuses = ['Inbox', 'Planned', 'Active', 'Waiting', 'Done'] as const
+export const planningHorizons = ['Short-term', 'Long-term'] as const
+export const planningPresets = ['All cards', 'Today', ...planningHorizons] as const
+export const maxPlanningTags = 24
 export type PlanningKind = (typeof planningKinds)[number]
 export type PlanningStatus = (typeof planningStatuses)[number]
 export type PlanningWorkspace = 'Human' | 'Machine'
+export type PlanningHorizon = (typeof planningHorizons)[number]
+export type PlanningPreset = (typeof planningPresets)[number]
 
 export interface PlanningDraft {
   kind: PlanningKind
@@ -72,6 +81,12 @@ export interface PlanningDraft {
   due: string
   priority: 'Low' | 'Medium' | 'High' | ''
   source: string
+  /** Human planner only. A goal can have both a horizon and a scheduled day. */
+  horizon?: PlanningHorizon
+  /** Local calendar day (YYYY-MM-DD), independent of the due date. */
+  goalDate?: string
+  /** Editable card tags only; source tags are indexed separately. */
+  topicTags?: string[]
 }
 
 export interface PlanningRecord extends PlanningDraft {
@@ -91,7 +106,45 @@ export interface PlanningSource {
   cost?: string
 }
 
+export type PlanningSourceTags = Readonly<Record<string, readonly string[]>>
+
+export function cleanPlanningTag(value: string) {
+  if (/[\p{Cc}\p{Zl}\p{Zp}]/u.test(value)) return ''
+  const tag = value.trim().replace(/^#/, '').trim().normalize('NFC')
+  return tag.length <= 96 && !tag.startsWith('#') ? tag : ''
+}
+
+export function planningTagKey(tag: string) {
+  return cleanPlanningTag(tag).toLowerCase()
+}
+
+export function uniquePlanningTags(tags: readonly string[]) {
+  const labels = new Map<string, string>()
+  for (const value of tags) {
+    const label = cleanPlanningTag(value)
+    const key = label.toLowerCase()
+    if (key && !labels.has(key)) labels.set(key, label)
+  }
+  return [...labels.values()]
+}
+
+export function isMissedPlanningGoal(card: Pick<PlanningDraft, 'goalDate' | 'status'>, today: string) {
+  return !!card.goalDate && card.goalDate < today && card.status !== 'Done'
+}
+
+export function matchesPlanningPreset(card: Pick<PlanningDraft, 'goalDate' | 'horizon'>, preset: PlanningPreset, today: string) {
+  if (preset === 'All cards') return true
+  return preset === 'Today' ? card.goalDate === today : card.horizon === preset
+}
+
+export function matchesPlanningTopics(cardTags: readonly string[], sourceTags: readonly string[], selected: readonly string[]) {
+  if (!selected.length) return true
+  const available = new Set([...cardTags, ...sourceTags].map(planningTagKey))
+  return selected.every((tag) => available.has(planningTagKey(tag)))
+}
+
 export interface VaultSnapshot {
+  vaultId: string
   vaultName: string
   scannedAt: string
   unavailable: number
@@ -158,6 +211,16 @@ export interface RepositoryStatus {
 
 export interface ReleaseInfo { version: string; url: string }
 
+export interface AppInfo {
+  version: string
+  electron: string
+  platform: string
+  arch: string
+  packaged: boolean
+}
+
+export type AboutLink = 'repository' | 'latest-release' | 'dependencies' | 'electron' | 'chromium'
+
 export interface UtilitiesApi {
   storage(): Promise<StorageReport>
   memory(): Promise<{ name: string; bytes: number }[]>
@@ -169,7 +232,8 @@ export interface UtilitiesApi {
   syncRepository(apply: boolean): Promise<RepositoryStatus | null>
   release(): Promise<ReleaseInfo>
   openReleases(): Promise<void>
-  version(): Promise<string>
+  appInfo(): Promise<AppInfo>
+  openAboutLink(link: AboutLink): Promise<void>
   notify(kind: 'test' | 'due' | 'health'): Promise<boolean>
 }
 

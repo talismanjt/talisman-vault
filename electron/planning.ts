@@ -2,7 +2,10 @@ import { createHash, randomUUID } from 'node:crypto'
 import { link, lstat, mkdir, open, realpath, rename, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Document, parseDocument } from 'yaml'
-import { planningKinds, planningStatuses, type PlanningDraft, type PlanningWorkspace } from '../shared/contracts.js'
+import {
+  cleanPlanningTag, maxPlanningTags, planningHorizons, planningKinds, planningStatuses, uniquePlanningTags,
+  type PlanningDraft, type PlanningWorkspace,
+} from '../shared/contracts.js'
 
 export const planningRoot = '01 Machine/Planner'
 export const planningWorkspaces = ['Human', 'Machine'] as const
@@ -15,18 +18,33 @@ export function isPlanningWorkspace(value: unknown): value is PlanningWorkspace 
   return value === 'Human' || value === 'Machine'
 }
 
+function isPlanningDate(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(`${value}T00:00:00Z`).toJSON()?.slice(0, 10) === value
+}
+
 export function parsePlanningDraft(value: unknown): PlanningDraft {
   if (!value || typeof value !== 'object') throw new Error('Invalid planning record.')
-  const { title, body, due, source, kind, status, priority } = value as PlanningDraft
+  const { title, body, due, source, kind, status, priority, horizon, goalDate, topicTags } = value as PlanningDraft
   if (typeof title !== 'string' || !title.trim() || title.length > 160 || /[\r\n]/u.test(title) || title.includes('\0')
     || typeof body !== 'string' || Buffer.byteLength(body) > 240_000
-    || typeof due !== 'string' || (due && (!/^\d{4}-\d{2}-\d{2}$/.test(due)
-      || new Date(`${due}T00:00:00Z`).toJSON()?.slice(0, 10) !== due))
+    || typeof due !== 'string' || (due && !isPlanningDate(due))
     || typeof source !== 'string' || (source && (source.length > 1024 || !/^00 Human\/.+\.md$/u.test(source)
       || source.split('/').some(part => !part || part.startsWith('.')) || /[\r\n]/u.test(source) || source.includes('\0')))
     || !planningKinds.includes(kind) || !planningStatuses.includes(status)
     || !['', 'Low', 'Medium', 'High'].includes(priority)) throw new Error('Check the title, date, and planning fields.')
-  return { title: title.trim(), body, due, source, kind, status, priority }
+  if ((horizon !== undefined && !planningHorizons.includes(horizon))
+    || (goalDate !== undefined && (typeof goalDate !== 'string' || !isPlanningDate(goalDate)))
+    || (topicTags !== undefined && (!Array.isArray(topicTags) || topicTags.length > maxPlanningTags
+      || topicTags.some(tag => typeof tag !== 'string' || tag.length > 128 || !cleanPlanningTag(tag))))) {
+    throw new Error('Check the goal horizon, goal date and topic tags.')
+  }
+  const tags = uniquePlanningTags(topicTags ?? [])
+  return {
+    title: title.trim(), body, due, source, kind, status, priority,
+    ...(horizon ? { horizon } : {}),
+    ...(goalDate ? { goalDate } : {}),
+    ...(tags.length ? { topicTags: tags } : {}),
+  }
 }
 
 async function ensureDirectory(root: string, subpath: string) {
@@ -52,6 +70,9 @@ async function recheck(directory: string) {
 
 export async function changePlanning(root: string, workspace: PlanningWorkspace, input: PlanningDraft | null,
   previous: unknown, readCurrent: (path: string) => Promise<string | null>) {
+  if (workspace !== 'Human' && (input?.horizon !== undefined || input?.goalDate !== undefined || input?.topicTags !== undefined)) {
+    throw new Error('Goal horizons, goal dates and topic tags are available in the Human planner only.')
+  }
   let id = randomUUID() as string
   let revision: string | undefined
   if (previous !== undefined) {
@@ -101,10 +122,16 @@ export async function changePlanning(root: string, workspace: PlanningWorkspace,
   }
   if (!input) throw new Error('Select a record to remove.')
 
-  const { body, ...properties } = input
+  const { body, horizon, goalDate, topicTags, ...properties } = input
   const header = existing && noteHeader.exec(existing)?.[1]
   const document = header ? parseDocument(header) : new Document({})
   for (const [key, value] of Object.entries({ ...properties, planner: true })) document.set(key, value)
+  if (workspace === 'Human') {
+    for (const [key, value] of Object.entries({ horizon, goalDate, topicTags })) {
+      if (value === undefined) document.delete(key)
+      else document.set(key, value)
+    }
+  }
   const text = `---\n${document.toString()}---\n${body}`
   const temporary = join(directory, `.${id}.${randomUUID()}.tmp`)
   await recheck(directory)

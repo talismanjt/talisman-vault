@@ -1,6 +1,6 @@
 import { packager } from '@electron/packager'
 import { execFileSync } from 'node:child_process'
-import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
@@ -10,6 +10,35 @@ if (process.platform !== 'darwin') throw new Error('Run this release script on m
 const repo = fileURLToPath(new URL('../', import.meta.url))
 const manifest = JSON.parse(await readFile(join(repo, 'package.json'), 'utf8'))
 const stage = await mkdtemp(join(tmpdir(), 'talisman-release-'))
+
+async function dependencyNotices() {
+  // Include every installed production dependency, even if Vite tree-shakes it.
+  // Tailwind's CSS and Vite's preload helper can also be emitted by the build.
+  const [tree] = JSON.parse(execFileSync('pnpm', ['list', '--prod', '--depth', 'Infinity', '--json'], { cwd: repo, encoding: 'utf8' }))
+  const packages = new Set(['tailwindcss', 'vite'].map(name => join(repo, 'node_modules', name)))
+  function collect(entries) {
+    for (const { path, dependencies, optionalDependencies } of Object.values(entries ?? {})) {
+      if (packages.has(path)) continue
+      if (!path) throw new Error('An installed dependency is missing from the notice inventory.')
+      packages.add(path)
+      collect(dependencies)
+      collect(optionalDependencies)
+    }
+  }
+  collect(tree.dependencies)
+  collect(tree.optionalDependencies)
+  const notices = await Promise.all([...packages].map(async folder => {
+    const { name, version } = JSON.parse(await readFile(join(folder, 'package.json'), 'utf8'))
+    const files = (await readdir(folder, { withFileTypes: true }))
+      .filter(file => file.isFile() && /^(?:licen[cs]es?|notice|copyright(?:notice)?|copying|ofl)(?:[._-].*|$)/i.test(file.name))
+      .map(file => file.name).sort()
+    if (!files.length) throw new Error(`No license or notice file found for ${name}@${version}.`)
+    const texts = await Promise.all(files.map(async file => `${file}\n\n${await readFile(join(folder, file), 'utf8')}`))
+    return `${name}@${version}\n\n${texts.join('\n\n')}`
+  }))
+  notices.push(`shadcn/ui (adapted component source)\n\n${await readFile(join(repo, 'docs', 'third-party', 'shadcn-ui.txt'), 'utf8')}`)
+  return `Third-party licenses and notices for Talisman Vault\n\n${notices.sort().join('\n\n--------------------\n\n')}`
+}
 
 try {
   const iconset = join(stage, 'VaultKeeper.iconset')
@@ -28,6 +57,10 @@ try {
   execFileSync('/usr/bin/iconutil', ['-c', 'icns', iconset, '-o', appIcon])
 
   const source = join(stage, 'app')
+  const licenses = join(stage, 'Licenses')
+  await mkdir(licenses)
+  await cp(join(repo, 'LICENSE'), join(licenses, 'LICENSE'))
+  await writeFile(join(licenses, 'Dependencies.txt'), await dependencyNotices())
   await mkdir(join(source, 'node_modules'), { recursive: true })
   await cp(join(repo, 'dist'), join(source, 'dist'), { recursive: true })
   // Vite bundles the renderer dependencies. Only YAML is loaded at runtime by main.
@@ -36,6 +69,8 @@ try {
     name: manifest.name,
     productName: manifest.productName,
     version: manifest.version,
+    private: manifest.private,
+    license: manifest.license,
     type: manifest.type,
     main: manifest.main,
     dependencies: { yaml: manifest.dependencies.yaml },
@@ -53,6 +88,13 @@ try {
     arch: process.arch,
     asar: true,
     prune: false,
+    // The ZIP contains the .app only, so Packager's sibling license files
+    // are not enough. Include exact copies from the runtime archive it used.
+    afterExtract: [async ({ buildPath }) => {
+      await cp(join(buildPath, 'LICENSE'), join(licenses, 'Electron.txt'))
+      await cp(join(buildPath, 'LICENSES.chromium.html'), join(licenses, 'Chromium.html'))
+    }],
+    extraResource: licenses,
     osxSign: {
       identity: '-',
       identityValidation: false,

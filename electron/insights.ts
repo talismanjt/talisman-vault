@@ -1,13 +1,16 @@
 import type { Dirent } from 'node:fs'
 import type { DailyBrief, HealthCheck, ReviewCard, VaultNote, VideoRecord, WorkflowSummary } from '../shared/contracts.js'
+import { markdownProse } from '../shared/markdown.js'
+import { mergeTags, noteTags } from './note-tags.js'
 
 const outputs = '01 Machine/Outputs'
 const summaries = '01 Machine/Projects/Video Summary/Summaries'
 const intelligence = '01 Machine/Projects/Machine Intelligence'
 const videoId = /^[A-Za-z0-9_-]{11}$/
+export const humanVideoFolder = '00 Human/2 - Source Material/Videos/YouTube'
 const datePattern = /^\d{4}-\d{2}-\d{2}$/
 
-interface InsightNote {
+export interface InsightNote {
   properties: Record<string, unknown>
   record: VaultNote
   invalid: boolean
@@ -33,71 +36,66 @@ function section(body: string, name: string) {
 }
 
 function baseVideo(id: string, title: string, watched: string, topics: string[]): VideoRecord {
-  return { id, title, watched, topics, url: `https://youtu.be/${id}`, creator: '', summary: '', insight: '', practice: '', coverage: '' }
+  return { id, title, watched, topics, watchDates: [], url: `https://youtu.be/${id}`, creator: '', summary: '', insight: '', practice: '', coverage: '' }
 }
 
-function topicTokens(tags: unknown) {
-  if (!Array.isArray(tags)) return []
-  return [...new Set(tags.flatMap(tag => {
-    if (typeof tag !== 'string') return []
-    const value = tag.replace(/^(?:youtube|video)\//, '')
-    return /^[a-z0-9][a-z0-9-]*$/.test(value) && !['youtube', 'video', 'log', 'summary', 'limited-evidence'].includes(value)
-      ? [value]
-      : []
-  }))]
-}
-
-async function watchLog(body: string, watched: string, note: InsightReader['note']) {
+function watchLog(body: string, watched: string, humanVideos: Map<string, VideoRecord>) {
   const rows: VideoRecord[] = []
   for (const line of body.split(/\r?\n/)) {
     const direct = /^- \[([^\]]+)\]\(https:\/\/youtu\.be\/([A-Za-z0-9_-]{11})\) · #youtube\/([a-z0-9-]+)$/.exec(line)
     const linked = /^- \[\[01 Machine\/Outputs\/\d{4}-\d{2}-\d{2} YouTube\/[^|]+ - ([A-Za-z0-9_-]{11})(?:\.md)?\|([^\]]+)\]\] · #youtube\/([a-z0-9-]+)$/.exec(line)
     const human = /^- \[\[(00 Human\/2 - Source Material\/Videos\/YouTube\/[^/|\]]+)\|([^\]]+)\]\] · #youtube\/([a-z0-9-]+)$/.exec(line)
-    if (direct) rows.push(baseVideo(direct[2], direct[1], watched, topicTokens([direct[3]])))
-    else if (linked) rows.push(baseVideo(linked[1], linked[2], watched, topicTokens([linked[3]])))
+    if (direct) rows.push(baseVideo(direct[2], direct[1], watched, noteTags('', [direct[3]])))
+    else if (linked) rows.push(baseVideo(linked[1], linked[2], watched, noteTags('', [linked[3]])))
     else if (human) {
       const path = human[1].endsWith('.md') ? human[1] : `${human[1]}.md`
-      const item = await note(path)
-      const video = item && videoNote(item, human[2])
-      if (video) rows.push({ ...video, watched, topics: [...new Set([...video.topics, ...topicTokens([human[3]])])] })
+      const video = humanVideos.get(path)
+      if (video) rows.push(baseVideo(video.id, human[2], watched, noteTags('', [human[3]])))
     }
   }
   return rows
 }
 
-function videoNote(item: InsightNote, watchTitle?: string): VideoRecord | null {
+function videoNote(item: InsightNote): VideoRecord | null {
   const { properties, record, invalid } = item
   const videoLink = /^\*\*Video link:\*\*\s*https:\/\/(?:www\.youtube\.com\/watch\?v=|youtu\.be\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/m.exec(record.body)
   const id = properties.video_id ?? videoLink?.[1]
   if (invalid || typeof id !== 'string' || !videoId.test(id)) return null
   const { body, path, title } = record
+  const prose = markdownProse(body)
   return {
-    ...baseVideo(id, watchTitle ?? title, isDate(properties.watched) ? properties.watched : '', topicTokens(properties.tags)),
+    ...baseVideo(id, title, isDate(properties.watched) ? properties.watched : '', noteTags(body, properties.tags)),
     creator: /^(.+?) · \[Watch on YouTube\]\(/m.exec(body)?.[1].trim()
       ?? /^\*\*Creator:\*\*[ \t]*(.+)$/m.exec(body)?.[1].trim() ?? '',
     coverage: /^\*\*Source coverage:\*\*[ \t]*([^\r\n]+)/m.exec(body)?.[1].trim() ?? '',
-    summary: section(body, 'Summary') || section(body, 'What stood out?'),
-    insight: section(body, 'Key insight'),
-    practice: section(body, 'What could I try?'),
+    summary: section(prose, 'Summary') || section(prose, 'What stood out?').replace(/^Add a timestamp and explain the idea in your own words\.\s*/, '').trim(),
+    insight: section(prose, 'Key insight'),
+    practice: section(prose, 'What could I try?'),
     path,
   }
 }
 
-async function scanVideos({ entries, note }: InsightReader) {
+async function scanVideos({ entries, note }: InsightReader, humanNotes: InsightNote[]) {
   const known = new Map<string, VideoRecord>()
-  const logs = new Set<string>()
+  const humanVideos = new Map<string, VideoRecord>()
+  for (const item of humanNotes) {
+    const video = videoNote(item)
+    if (video) humanVideos.set(item.record.path, video)
+  }
   const imports: VideoRecord[] = []
   const curated: VideoRecord[] = []
-  const linked: VideoRecord[] = []
   for (const entry of (await entries(outputs, true)).reverse()) {
     const watched = /^(\d{4}-\d{2}-\d{2}) YouTube$/.exec(entry.name)?.[1]
     if (!entry.isDirectory() || !isDate(watched)) continue
     const folder = `${outputs}/${entry.name}`
     const log = await note(`${folder}/Watch Log.md`, true)
-    for (const row of log ? await watchLog(log.record.body, watched, note) : []) {
-      if (!known.has(row.id)) known.set(row.id, baseVideo(row.id, row.title, row.watched, row.topics))
-      if (row.path) linked.push(row)
-      logs.add(row.id)
+    for (const row of log ? watchLog(log.record.body, watched, humanVideos) : []) {
+      const previous = known.get(row.id) ?? row
+      known.set(row.id, {
+        ...previous,
+        watchDates: [...new Set([...previous.watchDates, watched])],
+        topics: mergeTags(previous.topics, row.topics),
+      })
     }
     for (const file of (await entries(folder)).reverse()) {
       if (!file.isFile() || !/ - [A-Za-z0-9_-]{11}\.md$/.test(file.name)) continue
@@ -113,16 +111,26 @@ async function scanVideos({ entries, note }: InsightReader) {
     if (video) curated.push(video)
   }
 
-  const content = [...curated, ...linked, ...imports]
+  const content = [...curated, ...humanVideos.values(), ...imports]
   // Prefer a saved summary with actual content over a note that only has metadata.
   content.sort((a, b) => Number(Boolean(b.summary)) - Number(Boolean(a.summary)))
   for (const video of content) {
     const previous = known.get(video.id)
     const previousDate = previous?.watched ?? ''
+    const paths = [...new Set([...(previous?.sourcePaths ?? []), ...(video.path ? [video.path] : [])])]
+    const humanPath = paths.find(path => path.startsWith(`${humanVideoFolder}/`))
+    const human = humanPath ? humanVideos.get(humanPath) : undefined
+    const chosen = previous?.path ? previous : video
     known.set(video.id, {
-      ...(previous?.path ? previous : video),
-      watched: logs.has(video.id) || previousDate > video.watched ? previousDate : video.watched,
-      topics: [...new Set([...(previous?.topics ?? []), ...video.topics])],
+      ...chosen,
+      ...(paths.length ? { sourcePaths: paths } : {}),
+      path: humanPath ?? chosen.path,
+      ...(chosen.summary ? { summaryPath: chosen.summaryPath ?? chosen.path } : {}),
+      title: human?.title ?? chosen.title,
+      creator: human?.creator || chosen.creator || video.creator,
+      watched: previous?.watchDates.length || previousDate > video.watched ? previousDate : video.watched,
+      watchDates: previous?.watchDates ?? [],
+      topics: mergeTags(human?.topics ?? [], previous?.topics ?? [], video.topics),
     })
   }
   return [...known.values()].sort((a, b) => b.watched.localeCompare(a.watched))
@@ -215,8 +223,8 @@ function reviewCard(record: VaultNote): ReviewCard | null {
   return { path, question, answer, evidence }
 }
 
-export async function scanInsights(reader: InsightReader, workflows: WorkflowSummary[], brief: DailyBrief | null) {
-  const videos = await scanVideos(reader)
+export async function scanInsights(reader: InsightReader, workflows: WorkflowSummary[], brief: DailyBrief | null, humanVideoNotes: InsightNote[]) {
+  const videos = await scanVideos(reader, humanVideoNotes)
   const health = await scanHealth(reader, workflows)
   const reviews = (brief?.reviews ?? []).map(reviewCard).filter(card => card !== null)
   return { videos, health, reviews }

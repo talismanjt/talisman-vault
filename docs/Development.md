@@ -21,6 +21,8 @@ Set the release version in `package.json`. On macOS, run `pnpm package:mac` to b
 
 The packaging script uses macOS `sips` and `iconutil` to make the `.icns` from `src/assets/vault-keeper.svg`, the same art used in the renderer.
 
+Settings → About reads the running version from Electron. Packaging puts the project’s MIT license and the bundled dependency, Electron and Chromium notices in the app’s `Contents/Resources/Licenses` folder so they travel with the ZIP.
+
 Verify the packaged executable with `TALISMAN_TEST_EXECUTABLE="/path/to/Talisman Vault.app/Contents/MacOS/Talisman Vault" pnpm test:desktop`. A packaged app runs without Node or pnpm installed separately. Release outputs stay outside Git and the application Graphify index.
 
 The app graph belongs to this repository. The Machine project graph is refreshed separately with the vault's project graph workflow.

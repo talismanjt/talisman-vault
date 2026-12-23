@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { changePlanning, parsePlanningDraft } from '../dist/main/electron/planning.js'
 import { scanVault } from '../dist/main/electron/vault.js'
+import { isMissedPlanningGoal, matchesPlanningPreset, matchesPlanningTopics } from '../dist/main/shared/contracts.js'
 import { createVault, fixtureNotes, humanPath } from './fixture.mjs'
 
 const draft = parsePlanningDraft({
@@ -71,4 +72,109 @@ test('planner preserves an Obsidian change made just before an update or removal
     }), /changed on disk/)
     assert.equal(await readFile(target, 'utf8'), external)
   }
+})
+
+test('an older Human card accepts independent goal properties and keeps them after a fresh scan and status move', async t => {
+  const fixture = await createVault()
+  t.after(() => rm(fixture, { force: true, recursive: true }))
+  const sourceFile = join(fixture, humanPath)
+  const source = '---\ntags: [Music, "#rhythm"]\n---\n# Piano notes\n\nTry counting the beat aloud.\n'
+  await writeFile(sourceFile, source)
+  const directory = join(fixture, '01 Machine/Planner/Human')
+  await mkdir(directory, { recursive: true })
+  const path = join(directory, '11111111-2222-3333-4444-555555555555.md')
+  const oldText = `---\nplanner: true\nkind: Goal\nstatus: Planned\ntitle: Practise piano\ndue: 2027-01-15\npriority: High\nsource: ${humanPath}\nlegacy_hint: keep me\n---\nA card from the old planner.`
+  await writeFile(path, oldText)
+  let scan = await scanVault(fixture)
+  const [older] = scan.snapshot.planning.Human
+  assert.ok(older)
+  assert.equal(older.goalDate, undefined)
+  assert.equal(older.horizon, undefined)
+  assert.equal(older.topicTags, undefined)
+
+  const input = parsePlanningDraft({
+    ...older, horizon: 'Long-term', goalDate: '2026-12-23', topicTags: ['#Practice', 'practice', ' Music '],
+  })
+  await changePlanning(scan.root, 'Human', input, older, scan.readPlanning)
+  scan = await scanVault(fixture)
+  const [saved] = scan.snapshot.planning.Human
+  assert.deepEqual(saved.topicTags, ['Practice', 'Music'])
+  assert.equal(saved.horizon, 'Long-term')
+  assert.equal(saved.goalDate, '2026-12-23')
+  assert.equal(saved.due, older.due)
+  const indexedSourceTags = scan.snapshot.humanNotes.find(note => note.path === saved.source)?.tags ?? []
+  assert.equal(matchesPlanningTopics(saved.topicTags, indexedSourceTags, ['Practice', 'Rhythm']), true)
+  assert.ok(!saved.topicTags.includes('rhythm'), 'linked tags must not be copied into the card')
+  assert.match(await readFile(path, 'utf8'), /legacy_hint: keep me/)
+  assert.ok(isMissedPlanningGoal(saved, '2026-12-24'))
+  assert.equal(saved.goalDate, '2026-12-23', 'reading at rollover must not reschedule the card')
+
+  const reschedule = parsePlanningDraft({ ...saved, goalDate: '2026-12-24', status: 'Active' })
+  await changePlanning(scan.root, 'Human', reschedule, saved, scan.readPlanning)
+  scan = await scanVault(fixture)
+  const [active] = scan.snapshot.planning.Human
+  assert.equal(active.status, 'Active')
+  assert.equal(active.horizon, saved.horizon)
+  assert.deepEqual(active.topicTags, saved.topicTags)
+  assert.equal(active.goalDate, '2026-12-24')
+  assert.equal(active.due, saved.due)
+
+  const cleared = parsePlanningDraft({ ...active, horizon: undefined, goalDate: undefined, topicTags: [] })
+  await changePlanning(scan.root, 'Human', cleared, active, scan.readPlanning)
+  const [final] = (await scanVault(fixture)).snapshot.planning.Human
+  assert.equal(final.horizon, undefined)
+  assert.equal(final.goalDate, undefined)
+  assert.equal(final.topicTags, undefined)
+  assert.equal(final.due, saved.due)
+  assert.doesNotMatch(await readFile(path, 'utf8'), /^(?:horizon|goalDate|topicTags):/m)
+  assert.deepEqual(await readFile(sourceFile), Buffer.from(source))
+})
+
+test('planner presets combine with card and read-only source topics without conflating goal dates and deadlines', () => {
+  const today = '2026-12-23'
+  const card = parsePlanningDraft({ ...draft, horizon: 'Short-term', goalDate: today, topicTags: ['#Practice'] })
+  const sourceTags = ['Music', '#rhythm']
+  const matches = (preset, topics) => matchesPlanningPreset(card, preset, today)
+    && matchesPlanningTopics(card.topicTags, sourceTags, topics)
+
+  assert.equal(matches('Today', ['practice', 'MUSIC']), true)
+  assert.equal(matches('Short-term', ['rhythm']), true)
+  assert.equal(matches('Long-term', ['music']), false)
+  assert.equal(matches('Short-term', ['practice', 'finance']), false)
+  assert.equal(matchesPlanningPreset({ ...card, horizon: undefined }, 'Today', today), true)
+  assert.equal(matchesPlanningPreset({ ...card, goalDate: undefined, due: today }, 'Today', today), false)
+  assert.equal(matchesPlanningPreset(card, 'Today', '2026-12-24'), false)
+  assert.equal(isMissedPlanningGoal({ ...card, status: 'Done' }, '2026-12-24'), false)
+})
+
+test('invalid goal properties are rejected and Machine writes cannot add Human properties', async t => {
+  for (const invalid of [
+    { horizon: 'Today' }, { goalDate: '2026-02-29' }, { goalDate: 20261223 }, { topicTags: '#practice' },
+    { topicTags: ['line\nbreak'] }, { topicTags: [null] }, { topicTags: ['x'.repeat(97)] },
+    { topicTags: Array.from({ length: 25 }, (_, i) => `topic-${i}`) },
+  ]) {
+    assert.throws(() => parsePlanningDraft({ ...draft, ...invalid }), /goal horizon, goal date and topic tags/)
+  }
+  const fixture = await createVault()
+  t.after(() => rm(fixture, { force: true, recursive: true }))
+  const scan = await scanVault(fixture)
+  const input = parsePlanningDraft({ ...draft, horizon: 'Short-term', goalDate: '2026-12-23', topicTags: ['Practice'] })
+  await assert.rejects(changePlanning(scan.root, 'Machine', input, undefined, scan.readPlanning), /Human planner only/)
+  assert.deepEqual((await scanVault(fixture)).snapshot.planning.Machine, [])
+})
+
+test('blank optional goal properties edited in Obsidian do not hide the card', async t => {
+  const fixture = await createVault()
+  t.after(() => rm(fixture, { force: true, recursive: true }))
+  const scan = await scanVault(fixture)
+  const { record } = await changePlanning(scan.root, 'Human', draft, undefined, scan.readPlanning)
+  const path = join(fixture, record.path)
+  const note = await readFile(path, 'utf8')
+  await writeFile(path, note.replace(/^---\n/, '---\nhorizon:\ngoalDate:\ntopicTags:\n'))
+  const [reloaded] = (await scanVault(fixture)).snapshot.planning.Human
+  assert.equal(reloaded.id, record.id)
+  assert.equal(reloaded.horizon, undefined)
+  assert.equal(reloaded.goalDate, undefined)
+  assert.equal(reloaded.topicTags, undefined)
+  assert.equal(reloaded.due, draft.due)
 })

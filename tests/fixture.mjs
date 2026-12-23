@@ -14,7 +14,7 @@ export const fixtureNotes = {
   '01 Machine/Workflows/Notebook/README.md': '# Notebook workflow\n\n- **Status:** Manually verified\n- **Owning project:** [[01 Machine/Projects/Notebook/Context|Notebook]]\n- **Last run:** 2026-12-22 — dry run\n\nRun at the top of each hour in Asia/Manila.',
   [humanPath]: '# Practice\n\nA read-only note.',
   '01 Machine/Outputs/2026-12-22 YouTube/Watch Log.md': '# Watch log\n\n- [[00 Human/2 - Source Material/Videos/YouTube/Practice video|Practice video]] · #youtube/piano',
-  '00 Human/2 - Source Material/Videos/YouTube/Practice video.md': '# Practice video\n\n**Creator:** Demo Teacher\n**Video link:** https://www.youtube.com/watch?v=0123456789A\n\n## What stood out?\nPractise slowly before increasing the tempo.',
+  '00 Human/2 - Source Material/Videos/YouTube/Practice video.md': '# Practice video\n\nTags: [[Music]], [[Practice]]\n**Creator:** Demo Teacher\n**Video link:** https://www.youtube.com/watch?v=0123456789A\n\n## What stood out?\nPractise slowly before increasing the tempo.',
   '01 Machine/Projects/Machine Intelligence/Briefs/2026-12-22.md': '---\ndate: "2026-12-22"\n---\n# Daily brief\n\n## Review due\n- [[01 Machine/Projects/Machine Intelligence/Cards/First|Review one thing]]',
   '01 Machine/Projects/Machine Intelligence/Cards/First.md': '# Review one thing\n\nRecall the prior result.',
 }

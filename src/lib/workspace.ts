@@ -18,7 +18,7 @@ export const pageLabels: Record<Page, string> = {
   kanban: 'Kanban',
   library: 'Library',
   operations: 'Operations',
-  youtube: 'YouTube',
+  youtube: 'Videos',
   health: 'Health',
   graph: 'Knowledge graph',
   projects: 'Projects',
@@ -56,7 +56,7 @@ export function makeSearchIndex(snapshot: VaultSnapshot | null): SearchEntry[] {
   }
   for (const video of snapshot.videos) {
     entries.push({
-      view: { workspace: 'Machine', page: 'youtube' },
+      view: { workspace: 'Human', page: 'youtube' },
       selection: { kind: 'video', path: video.id },
       title: video.title,
       context: video.creator ? `YouTube · ${video.creator}` : 'YouTube',

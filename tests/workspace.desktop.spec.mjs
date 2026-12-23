@@ -1,8 +1,9 @@
 import { _electron as electron, expect, test } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { mkdtemp, readFile, readdir, realpath, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { createVault, fixtureNotes, taskPath, taskTitle } from './fixture.mjs'
 
 const require = createRequire(import.meta.url)
@@ -10,6 +11,14 @@ const require = createRequire(import.meta.url)
 test('connect, follow Today to its Kanban task, and request the exact Obsidian note', async () => {
   const root = await createVault()
   const profile = await mkdtemp(join(tmpdir(), 'talisman-profile-'))
+  const watchDay = new Intl.DateTimeFormat('sv', { dateStyle: 'short', timeZone: 'Asia/Manila' }).format()
+  const earlierLog = '01 Machine/Outputs/2026-12-22 YouTube/Watch Log.md'
+  const todayLog = `01 Machine/Outputs/${watchDay} YouTube/Watch Log.md`
+  await mkdir(dirname(join(root, todayLog)), { recursive: true })
+  await writeFile(join(root, todayLog), fixtureNotes[earlierLog])
+  const unloggedId = 'Z1b2C3d4E5F'
+  await writeFile(join(root, '00 Human/2 - Source Material/Videos/YouTube/Unlogged.md'),
+    `# Unlogged video\n\n**Video link:** https://youtu.be/${unloggedId}`)
   let desktop
   try {
     const packagedExecutable = process.env.TALISMAN_TEST_EXECUTABLE
@@ -24,14 +33,17 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
       shell.openExternal = async uri => { globalThis.openedNoteUri = uri }
     }, root)
     const page = await desktop.firstWindow()
-    await page.route('https://i.ytimg.com/**', route => route.abort())
+    const thumbnails = []
+    await page.route('https://i.ytimg.com/**', route => { thumbnails.push(route.request().url()); return route.abort() })
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
     await page.getByRole('button', { name: 'Connect vault' }).click({ timeout: 5000 })
     await expect(page.getByRole('heading', { name: /today/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Today’s goals' })).toBeVisible()
     const appMark = page.getByRole('button', { name: 'Talisman Vault — Today' }).locator('img')
     await expect(appMark).toBeVisible()
     await expect.poll(() => appMark.evaluate(image => image.naturalWidth)).toBeGreaterThan(0)
+    await page.getByRole('button', { name: 'Machine', exact: true }).click()
     for (const label of ['Machine workspace', 'Now recommendation', 'From the vault']) {
       await expect(page.getByText(label, { exact: true })).toHaveCount(0)
     }
@@ -66,14 +78,28 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     await expect(page.getByRole('button', { name: /refresh vault/i })).toBeVisible()
     await page.getByRole('button', { name: 'Operations', exact: true }).click()
     await expect(page.getByRole('list', { name: 'Workflow stages' })).toBeVisible()
-    await page.getByRole('button', { name: 'YouTube', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Videos', exact: true })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Human', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Today’s goals' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Today’s Tidbits' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Watched Today' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Watched Today' })).toContainText('Practice video')
+    await page.getByRole('button', { name: 'View today’s history' }).click()
+    await expect(page.getByRole('button', { name: 'Watch history', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByText('1 watch record', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Today', exact: true }).click()
+    await page.getByRole('button', { name: 'Videos', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Unlogged video' })).toBeVisible()
+    await page.getByText('Filters', { exact: true }).click()
+    await page.getByRole('button', { name: 'Music 1', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Music 1', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await page.getByRole('button', { name: 'Read summary Practice video' }).click()
     await expect(page.getByRole('dialog')).toContainText('Practise slowly before increasing the tempo.')
     await page.getByRole('button', { name: /watch on youtube/i }).click()
     await expect.poll(() => desktop.evaluate(() => globalThis.openedNoteUri)).toBe('https://www.youtube.com/watch?v=0123456789A')
     await page.keyboard.press('Escape')
-    await page.getByRole('button', { name: 'Human', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Your priorities' })).toBeVisible()
+    await page.getByRole('button', { name: 'Today', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Today’s goals' })).toBeVisible()
     await page.getByRole('button', { name: 'Open planner' }).click()
     await page.getByRole('button', { name: 'New card' }).click()
     await page.getByRole('textbox', { name: /title/i }).fill('Practise the left hand')
@@ -103,8 +129,23 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     }, profile)
     await page.getByRole('button', { name: 'Backup now' }).click()
     await expect(page.getByText('Archive created and checked.')).toBeVisible()
-    expect((await readdir(profile)).some(name => name.endsWith('.zip'))).toBe(true)
+    const archive = (await readdir(profile)).find(name => name.endsWith('.zip'))
+    expect(archive).toBeDefined()
+    if (process.platform === 'darwin') {
+      const recovery = join(profile, 'recovery')
+      await mkdir(recovery)
+      execFileSync('/usr/bin/ditto', ['-x', '-k', join(profile, archive), recovery])
+      for (const [path, content] of Object.entries(fixtureNotes)) {
+        expect(await readFile(join(recovery, path), 'utf8')).toBe(content)
+      }
+    }
+    await page.getByRole('tab', { name: 'About', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Talisman Vault', exact: true })).toBeVisible()
+    await expect(page.getByText(await desktop.evaluate(({ app }) => app.getVersion()), { exact: true })).toBeVisible()
+    await page.getByText('Read the MIT project license', { exact: true }).click()
+    await expect(page.getByText(/Permission is hereby granted/)).toBeVisible()
     expect(errors).toEqual([])
+    expect(thumbnails.some(url => url.includes(unloggedId))).toBe(false)
     for (const [path, content] of Object.entries(fixtureNotes)) {
       expect(await readFile(join(root, path), 'utf8')).toBe(content)
     }

@@ -7,9 +7,8 @@ import { Input } from './ui/input'
 import './video-library.css'
 
 const filters = [
-  { value: 'all', label: 'All videos' },
-  { value: 'summarized', label: 'Summarized' },
-  { value: 'history', label: 'History only' },
+  { value: 'all', label: 'Library' },
+  { value: 'history', label: 'Watch history' },
   { value: 'saved', label: 'Saved' },
 ] as const
 type Filter = (typeof filters)[number]['value']
@@ -68,11 +67,11 @@ function summaryPreview(summary: string) {
   return text.slice(0, boundary > length / 2 ? boundary : length).replace(/[\uD800-\uDBFF]$/, '') + '…'
 }
 
-function Thumbnail({ id }: { id: string }) {
+function Thumbnail({ id, recorded }: { id: string; recorded: boolean }) {
   const [failed, setFailed] = useState(false)
   return (
     <div className="video-thumbnail" aria-hidden="true">
-      {validYouTubeId(id) && !failed ? (
+      {recorded && validYouTubeId(id) && !failed ? (
         <img
           src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`}
           alt=""
@@ -86,7 +85,7 @@ function Thumbnail({ id }: { id: string }) {
       ) : (
         <span className="video-thumbnail-fallback">
           <Clapperboard size={24} />
-          <span>No thumbnail</span>
+          <span>{recorded ? 'No thumbnail' : 'Local note'}</span>
         </span>
       )}
     </div>
@@ -96,11 +95,12 @@ function Thumbnail({ id }: { id: string }) {
 function VideoStatus({ summarized }: { summarized: boolean }) {
   return summarized
     ? <span className="video-badge video-badge-summary"><Check size={13} aria-hidden="true" /> Summarized</span>
-    : <span className="video-badge">History only</span>
+    : <span className="video-badge">No summary</span>
 }
 
 interface VideoCardProps {
   video: VideoRecord
+  day?: string
   onRead: () => void
 }
 
@@ -139,7 +139,7 @@ function VideoEntry({ video, day, onRead, saved = false, onToggleBookmark }: {
   const title = video.title.trim() || 'Untitled video'
   return (
     <article className="video-card">
-      <Thumbnail key={video.id} id={video.id} />
+      <Thumbnail key={video.id} id={video.id} recorded={video.watchDates.length > 0} />
       <div className="video-card-body">
         <div className="video-card-heading">
           <h3 id={titleId}>{title}</h3>
@@ -152,6 +152,9 @@ function VideoEntry({ video, day, onRead, saved = false, onToggleBookmark }: {
         <p className="video-card-preview">
           {summarized ? summaryPreview(video.summary) : 'No summary has been recorded for this video.'}
         </p>
+        {video.topics.length > 0 && <ul className="video-card-topics" aria-label="Video tags">
+          {video.topics.slice(0, 4).map(topic => <li key={topic} className="video-badge">{topic}</li>)}
+        </ul>}
         <div className="video-card-actions">
           <Button
             variant="ghost"
@@ -159,7 +162,7 @@ function VideoEntry({ video, day, onRead, saved = false, onToggleBookmark }: {
             aria-labelledby={`${actionId} ${titleId}`}
             onClick={(event) => onRead(event.currentTarget)}
           >
-            <span id={actionId}>{summarized ? 'Read summary' : 'View history record'}</span>
+            <span id={actionId}>{summarized ? 'Read summary' : 'View video'}</span>
             <ArrowRight aria-hidden="true" />
           </Button>
           {onToggleBookmark && <BookmarkButton title={title} saved={saved} onToggle={onToggleBookmark} />}
@@ -169,13 +172,14 @@ function VideoEntry({ video, day, onRead, saved = false, onToggleBookmark }: {
   )
 }
 
-export function VideoCard({ video, onRead }: VideoCardProps) {
-  return <VideoEntry video={video} day={watchedDay(video.watched)} onRead={onRead} />
+export function VideoCard({ video, day, onRead }: VideoCardProps) {
+  return <VideoEntry video={video} day={day ?? watchedDay(video.watchDates[0] ?? '')} onRead={onRead} />
 }
 
 interface VideoLibraryProps {
   videos: VideoRecord[]
   initialId?: string
+  initialDay?: string
   onOpenSource: (path: string) => void
   onWatch: (id: string) => void
 }
@@ -200,17 +204,23 @@ function filterOptions(labels: string[]) {
   return new Map([...options].sort(([, a], [, b]) => a.localeCompare(b)))
 }
 
-export function VideoLibrary({ videos, initialId, onOpenSource, onWatch }: VideoLibraryProps) {
+export function VideoLibrary({ videos, initialId, initialDay, onOpenSource, onWatch }: VideoLibraryProps) {
   const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState<Filter>('all')
+  const [filter, setFilter] = useState<Filter>(initialDay ? 'history' : 'all')
   const [creator, setCreator] = useState('')
-  const [topic, setTopic] = useState('')
+  const [selectedTopics, setSelectedTopics] = useState<string[]>([])
+  const [topicMode, setTopicMode] = useState<'any' | 'all'>('any')
+  const [untagged, setUntagged] = useState(false)
+  const [summaryFilter, setSummaryFilter] = useState('')
+  const [from, setFrom] = useState(initialDay ?? '')
+  const [to, setTo] = useState(initialDay ?? '')
   const [layout, setLayout] = useState<Layout>('grid')
   const [bookmarks, setBookmarks] = useState(readBookmarks)
   const [bookmarkStorageError, setBookmarkStorageError] = useState(false)
   const [reader, setReader] = useState(() => ({
     initialId,
     activeId: initialId ?? null,
+    day: initialDay,
     trigger: null as HTMLButtonElement | null,
   }))
   const searchRef = useRef<HTMLInputElement>(null)
@@ -220,7 +230,27 @@ export function VideoLibrary({ videos, initialId, onOpenSource, onWatch }: Video
   const creators = useMemo(() => filterOptions(videos.map((video) => video.creator)), [videos])
   const topics = useMemo(() => filterOptions(videos.flatMap((video) => video.topics)), [videos])
   const activeCreator = creators.has(creator) ? creator : ''
-  const activeTopic = topics.has(topic) ? topic : ''
+  const topicCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const record of records) for (const topic of new Set(record.topics)) counts.set(topic, (counts.get(topic) ?? 0) + 1)
+    return counts
+  }, [records])
+  const hasFilters = Boolean(query || creator || selectedTopics.length || untagged || summaryFilter || from || to)
+
+  function clearFilters() {
+    setQuery('')
+    setCreator('')
+    setSelectedTopics([])
+    setUntagged(false)
+    setSummaryFilter('')
+    setFrom('')
+    setTo('')
+  }
+
+  function toggleTopic(topic: string) {
+    setUntagged(false)
+    setSelectedTopics(current => current.includes(topic) ? current.filter(value => value !== topic) : [...current, topic])
+  }
 
   function toggleBookmark(id: string) {
     if (!validYouTubeId(id)) return
@@ -236,7 +266,7 @@ export function VideoLibrary({ videos, initialId, onOpenSource, onWatch }: Video
   }
 
   if (reader.initialId !== initialId) {
-    setReader({ initialId, activeId: initialId ?? null, trigger: null })
+    setReader({ initialId, activeId: initialId ?? null, day: initialDay, trigger: null })
   }
   const selected = reader.activeId === null ? undefined : videos.find((video) => video.id === reader.activeId)
   const groups = useMemo(() => {
@@ -244,20 +274,26 @@ export function VideoLibrary({ videos, initialId, onOpenSource, onWatch }: Video
     const byDate = new Map<string, VideoRecord[]>()
     let count = 0
     for (const record of records) {
-      if ((filter === 'summarized' && !record.summarized)
-        || (filter === 'history' && record.summarized)
+      if ((summaryFilter === 'yes' && !record.summarized)
+        || (summaryFilter === 'no' && record.summarized)
         || (filter === 'saved' && !bookmarks.has(record.video.id))
         || (activeCreator && record.creator !== activeCreator)
-        || (activeTopic && !record.topics.includes(activeTopic))
+        || (untagged && record.topics.length)
         || !terms.every((term) => record.searchable.includes(term))) continue
-      const group = byDate.get(record.day)
-      if (group) group.push(record.video)
-      else byDate.set(record.day, [record.video])
-      count++
+      const matchesTopic = (topic: string) => record.topics.includes(topic)
+      if (selectedTopics.length && !(topicMode === 'all' ? selectedTopics.every(matchesTopic) : selectedTopics.some(matchesTopic))) continue
+      const dates = record.video.watchDates.filter(day => (!from || day >= from) && (!to || day <= to))
+      if ((from || to) && !dates.length) continue
+      for (const day of filter === 'history' ? dates : ['']) {
+        const group = byDate.get(day)
+        if (group) group.push(record.video)
+        else byDate.set(day, [record.video])
+        count++
+      }
     }
-    return { byDate, count }
-  }, [records, query, filter, bookmarks, activeCreator, activeTopic])
-  const emptySaved = filter === 'saved' && !query.trim() && !activeCreator && !activeTopic
+    return { byDate: [...byDate].sort(([left], [right]) => right.localeCompare(left)), count }
+  }, [records, query, filter, bookmarks, activeCreator, selectedTopics, untagged, topicMode, summaryFilter, from, to])
+  const emptySaved = filter === 'saved' && !hasFilters
 
   return (
     <div className="video-library">
@@ -296,7 +332,8 @@ export function VideoLibrary({ videos, initialId, onOpenSource, onWatch }: Video
               </div>
             </div>
           </div>
-          {(creators.size > 0 || topics.size > 0) && (
+          <details className="video-filters">
+            <summary>Filters</summary>
             <div className="video-facets">
               {creators.size > 0 && (
                 <label>
@@ -307,21 +344,24 @@ export function VideoLibrary({ videos, initialId, onOpenSource, onWatch }: Video
                   </select>
                 </label>
               )}
-              {topics.size > 0 && (
-                <label>
-                  <span>Topic</span>
-                  <select value={activeTopic} onChange={(event) => setTopic(event.target.value)}>
-                    <option value="">All topics</option>
-                    {Array.from(topics, ([value, label]) => <option key={value} value={value}>{label.replaceAll('-', ' ')}</option>)}
-                  </select>
-                </label>
-              )}
+              <label><span>Summary</span><select value={summaryFilter} onChange={event => setSummaryFilter(event.target.value)}>
+                <option value="">Any summary status</option><option value="yes">Summarized</option><option value="no">No summary</option>
+              </select></label>
+              <label><span>Watched from</span><Input type="date" value={from} onChange={event => setFrom(event.target.value)} /></label>
+              <label><span>Watched through</span><Input type="date" value={to} onChange={event => setTo(event.target.value)} /></label>
+              <label><span>Match tags</span><select value={topicMode} onChange={event => setTopicMode(event.target.value === 'all' ? 'all' : 'any')}>
+                <option value="any">Any selected tag</option><option value="all">All selected tags</option>
+              </select></label>
             </div>
-          )}
+            <div className="video-topic-buttons" role="group" aria-label="Filter by Obsidian tags">
+              <Button variant="outline" aria-pressed={untagged} onClick={() => { setUntagged(!untagged); setSelectedTopics([]) }}>Untagged</Button>
+              {[...topics].map(([value, label]) => <Button key={value} variant="outline" aria-pressed={selectedTopics.includes(value)}
+                onClick={() => toggleTopic(value)}>{label} <span className="mono">{topicCounts.get(value)}</span></Button>)}
+            </div>
+          </details>
+          {hasFilters && <Button variant="ghost" onClick={() => { clearFilters(); searchRef.current?.focus() }}>Clear all filters</Button>}
           <p className="video-result-count mono" role="status">
-            {groups.count === videos.length
-              ? `${groups.count} ${groups.count === 1 ? 'video' : 'videos'}`
-              : `${groups.count} of ${videos.length} ${videos.length === 1 ? 'video' : 'videos'}`}
+            {groups.count} {filter === 'history' ? (groups.count === 1 ? 'watch record' : 'watch records') : (groups.count === 1 ? 'video' : 'videos')}
           </p>
           <p className="video-bookmark-feedback" role="status">
             {bookmarkStorageError && 'Bookmarks could not be stored. Changes only apply to this view.'}
@@ -335,26 +375,24 @@ export function VideoLibrary({ videos, initialId, onOpenSource, onWatch }: Video
           <h2>{!videos.length ? 'No videos found' : emptySaved ? 'No saved videos' : 'No matching videos'}</h2>
           <p>{videos.length
             ? emptySaved ? 'Use the bookmark button on a video to save it here.' : 'Try a different search or change the filters.'
-            : 'YouTube watch history and saved video summaries from Machine will appear here when indexed.'}</p>
-          {videos.length > 0 && (
+            : 'Human video notes, recorded watch history and saved summaries appear here when indexed.'}</p>
+          {videos.length > 0 && hasFilters && (
             <Button onClick={() => {
-              setQuery('')
-              setFilter('all')
-              setCreator('')
-              setTopic('')
+              clearFilters()
               searchRef.current?.focus()
             }}>Reset search and filters</Button>
           )}
         </section>
       ) : Array.from(groups.byDate, ([day, group]) => (
         <section key={day} className="video-date-group">
-          <h2><WatchDate day={day} /></h2>
+          {day && <h2><WatchDate day={day} /></h2>}
           <ul className="video-results" data-layout={layout} role="list">
             {group.map((video) => (
               <li key={video.id}>
                 <VideoEntry
                   video={video}
-                  onRead={(trigger) => setReader({ initialId, activeId: video.id, trigger })}
+                  day={day || undefined}
+                  onRead={(trigger) => setReader({ initialId, activeId: video.id, day: day || undefined, trigger })}
                   saved={bookmarks.has(video.id)}
                   onToggleBookmark={validYouTubeId(video.id) ? () => {
                     if (filter === 'saved') savedFilterRef.current?.focus()
@@ -400,7 +438,7 @@ export function VideoLibrary({ videos, initialId, onOpenSource, onWatch }: Video
               <div className="video-reader-meta">
                 <VideoStatus summarized={hasSummary(selected)} />
                 <span>{selected.creator.trim() || 'Creator not recorded'}</span>
-                <span className="mono"><WatchDate day={watchedDay(selected.watched)} /></span>
+                <span className="mono"><WatchDate day={reader.day ?? selected.watchDates[0] ?? ''} /></span>
               </div>
               <div className="video-reader-actions">
                 {selected.path && (
@@ -424,9 +462,18 @@ export function VideoLibrary({ videos, initialId, onOpenSource, onWatch }: Video
               </div>
               {selected.topics.length > 0 && (
                 <ul className="video-topics" role="list" aria-label="Video topics">
-                  {selected.topics.map((topic, i) => <li key={`${topic}:${i}`}>{topic}</li>)}
+                  {selected.topics.map(topic => <li key={topic}><Button variant="outline" onClick={() => {
+                    toggleTopic(filterKey(topic))
+                    setReader(current => ({ ...current, activeId: null, trigger: null }))
+                  }}>{topic}</Button></li>)}
                 </ul>
               )}
+              {(selected.sourcePaths?.length ?? 0) > 0 && <section className="video-reader-section video-reader-sources">
+                <h3>Obsidian sources</h3>
+                {selected.sourcePaths?.map(path => <Button key={path} variant="ghost" title={path} onClick={() => onOpenSource(path)}>
+                  <ExternalLink aria-hidden="true" /> {path === selected.summaryPath ? 'Summary · ' : ''}{path.split('/').at(-1)?.replace(/\.md$/, '')}
+                </Button>)}
+              </section>}
               {textSections.map(([key, label, empty]) => (
                 <section className="video-reader-section" key={key}>
                   <h3>{label}</h3>

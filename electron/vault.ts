@@ -1,9 +1,11 @@
+import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
 import { lstat, open, readdir, realpath } from 'node:fs/promises'
 import { basename, join, posix, resolve, sep } from 'node:path'
 import { parseDocument } from 'yaml'
 import { taskStatuses, type DailyBrief, type PlanningKind, type PlanningSource, type ProjectGraph, type TaskStatus, type VaultNote, type VaultSnapshot, type VaultTask, type WorkflowSummary } from '../shared/contracts.js'
-import { scanInsights } from './insights.js'
+import { humanVideoFolder, scanInsights, type InsightNote } from './insights.js'
+import { noteTags } from './note-tags.js'
 import { parsePlanningDraft, planningBody, planningId, planningRevision, planningRoot, planningWorkspaces } from './planning.js'
 import { maxProjectGraphs, readProjectGraph } from './project-graphs.js'
 
@@ -202,11 +204,14 @@ export async function scanVault(chosenRoot: string) {
   }
 
   const humanNotes: VaultNote[] = []
+  const humanVideoNotes: InsightNote[] = []
   const planningSources: PlanningSource[] = []
   for (const path of await markdownPaths('00 Human')) {
     const item = await note(path)
     if (!item) continue
-    humanNotes.push(item.record)
+    const tags = noteTags(item.body, item.properties.tags)
+    humanNotes.push(tags.length ? { ...item.record, tags } : item.record)
+    if (path.startsWith(`${humanVideoFolder}/`)) humanVideoNotes.push(item)
     if (/^00 Human\/\d+ - (?:Tags|Indexes|Source Material)\//.test(path)) continue
     const property = (name: string) => {
       const value = item.properties[name]
@@ -243,7 +248,13 @@ export async function scanVault(chosenRoot: string) {
       const parsed = frontmatter(text)
       try {
         if (parsed.invalid || parsed.properties.planner !== true) throw new Error()
-        const draft = parsePlanningDraft({ ...parsed.properties, body: planningBody(text) })
+        const { horizon, goalDate, topicTags } = parsed.properties
+        const draft = parsePlanningDraft({
+          ...parsed.properties, body: planningBody(text),
+          horizon: horizon === '' ? undefined : horizon ?? undefined,
+          goalDate: goalDate === '' ? undefined : goalDate ?? undefined,
+          topicTags: topicTags === '' ? undefined : topicTags ?? undefined,
+        })
         planning[workspace].push({ ...draft, id, path, revision: planningRevision(text) })
       } catch {
         unavailable++
@@ -283,8 +294,9 @@ export async function scanVault(chosenRoot: string) {
     break
   }
 
-  const insights = await scanInsights({ entries, note }, workflowRecords, brief)
+  const insights = await scanInsights({ entries, note }, workflowRecords, brief, humanVideoNotes)
   const snapshot: VaultSnapshot = {
+    vaultId: createHash('sha256').update(root).digest('hex'),
     vaultName: basename(resolve(root)),
     scannedAt: new Date().toISOString(),
     unavailable,
@@ -303,7 +315,7 @@ export async function scanVault(chosenRoot: string) {
     for (const item of [brief, ...brief.reviews, ...brief.connections]) notes.add(item.path)
   }
   for (const item of insights.health) notes.add(item.path)
-  for (const item of insights.videos) if (item.path) notes.add(item.path)
+  for (const item of insights.videos) for (const path of item.sourcePaths ?? []) notes.add(path)
   for (const item of [...planning.Human, ...planning.Machine]) notes.add(item.path)
   for (const graph of projectGraphs) {
     for (const node of graph.nodes) notes.add(node.path)

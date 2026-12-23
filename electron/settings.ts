@@ -1,7 +1,7 @@
 import { app, dialog, ipcMain, Notification, shell, type BrowserWindow } from 'electron'
-import { readFile, realpath, rename, writeFile } from 'node:fs/promises'
+import { lstat, readFile, realpath, rename, writeFile } from 'node:fs/promises'
 import { join, sep } from 'node:path'
-import type { BackupResult } from '../shared/contracts.js'
+import type { AppInfo, BackupResult } from '../shared/contracts.js'
 import { latestRelease, repositoryStatus, syncRepository } from './repository.js'
 import { createBackup, storageReport } from './storage.js'
 
@@ -9,6 +9,8 @@ interface LocalSettings {
   repository?: string
   lastBackup?: BackupResult
 }
+
+const repositoryUrl = 'https://github.com/talismanjt/talisman-vault'
 
 export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent) => BrowserWindow, vaultRoot: () => string | undefined) {
   const settingsPath = join(app.getPath('userData'), 'utility-settings.json')
@@ -55,7 +57,28 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
     return resolved
   }
 
-  handlers('version', () => app.getVersion())
+  handlers('app-info', (): AppInfo => ({
+    version: app.getVersion(),
+    electron: process.versions.electron,
+    platform: process.platform,
+    arch: process.arch,
+    packaged: app.isPackaged,
+  }))
+  handlers('open-about-link', async (_window, link) => {
+    if (link === 'repository') return shell.openExternal(repositoryUrl)
+    if (link === 'latest-release') return shell.openExternal(`${repositoryUrl}/releases/latest`)
+    if (link !== 'dependencies' && link !== 'electron' && link !== 'chromium') {
+      throw new Error('Unknown About link.')
+    }
+    const files = { dependencies: 'Dependencies.txt', electron: 'Electron.txt', chromium: 'Chromium.html' }
+    const path = app.isPackaged
+      ? join(process.resourcesPath, 'Licenses', files[link])
+      : link === 'chromium' ? join(app.getAppPath(), 'node_modules', 'electron', 'dist', 'LICENSES.chromium.html') : undefined
+    if (!path || !await lstat(path).then(info => info.isFile(), () => false)) {
+      throw new Error('This notice is not present in this build.')
+    }
+    if (await shell.openPath(path)) throw new Error('macOS could not open the notice.')
+  })
   handlers('storage', () => {
     const root = connectedVault()
     const existing = storageScans.get(root)
@@ -116,7 +139,7 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
     return syncRepository(await externalFolder(path, true), apply)
   }))
   handlers('release', () => latestRelease())
-  handlers('open-releases', () => shell.openExternal('https://github.com/talismanjt/talisman-vault/releases'))
+  handlers('open-releases', () => shell.openExternal(`${repositoryUrl}/releases`))
   handlers('notify', (_window, kind) => {
     if (!Notification.isSupported()) return false
     if (Date.now() - lastNotification < 1200) return false

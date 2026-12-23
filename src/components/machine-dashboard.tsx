@@ -1,9 +1,8 @@
-import { Activity, ArrowRight, CircleCheck, CircleHelp, CircleX, ExternalLink, ListChecks, TriangleAlert, Video } from 'lucide-react'
+import { Activity, ArrowRight, CircleCheck, CircleHelp, CircleX, ExternalLink, ListChecks, TriangleAlert } from 'lucide-react'
 import type { HealthCheck, VaultSnapshot } from '../../shared/contracts.js'
 import { Status } from './collections'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
-import { VideoCard } from './video-library'
 import './machine-dashboard.css'
 
 const states = {
@@ -70,21 +69,16 @@ export function HealthDashboard({ snapshot, onOpenSource, onShowBoard, onShowOpe
   )
 }
 
-export function MachineDashboard({ snapshot, onShowBoard, onShowBrief, onShowHealth, onShowVideos }: {
+export function MachineDashboard({ snapshot, onShowBoard, onShowBrief, onShowHealth }: {
   snapshot: VaultSnapshot
   onShowBoard: (path?: string) => void
   onShowBrief: (path: string) => void
   onShowHealth: () => void
-  onShowVideos: (id?: string) => void
 }) {
   const active = snapshot.tasks.filter(task => task.status === 'Now')
   const blocked = snapshot.tasks.filter(task => task.status === 'Blocked')
   const next = snapshot.tasks.filter(task => task.status === 'Next')
   const focus = active[0] ?? next[0]
-  const latestDate = snapshot.videos[0]?.watched
-  const latest = snapshot.videos.filter(video => video.watched === latestDate)
-  const videos = [...latest].sort((left, right) => Number(Boolean(right.summary)) - Number(Boolean(left.summary)))
-  const summaries = latest.filter(video => video.summary).length
   const warnings = snapshot.health.filter(check => check.status === 'warning' || check.status === 'failed')
   const checks = [...warnings, ...snapshot.health.filter(check => !warnings.includes(check))]
   const brief = snapshot.brief
@@ -115,18 +109,6 @@ export function MachineDashboard({ snapshot, onShowBoard, onShowBrief, onShowHea
           <ReportChecks checks={checks.slice(0, 3)} />
         </section>
       </div>
-      <section aria-labelledby="machine-videos">
-        <div className="machine-section-header">
-          <div>
-            <h2 id="machine-videos"><Video size={20} aria-hidden="true" />Recently watched</h2>
-            {latest.length > 0 && <p>{latestDate ? `${latestDate} · ` : ''}{latest.length} {latest.length === 1 ? 'video' : 'videos'} · {summaries} {summaries === 1 ? 'summary' : 'summaries'}</p>}
-          </div>
-          <Button variant="ghost" onClick={() => onShowVideos()}>View YouTube library <ArrowRight /></Button>
-        </div>
-        {videos.length > 0 ? <div className="machine-videos">
-          {videos.slice(0, 3).map(video => <VideoCard key={video.id} video={video} onRead={() => onShowVideos(video.id)} />)}
-        </div> : <p className="check-empty">No imported YouTube videos yet.</p>}
-      </section>
       {brief && <section className="machine-surface" aria-labelledby="machine-brief">
         <div className="machine-section-header">
           <div><h2 id="machine-brief">Latest daily brief</h2>

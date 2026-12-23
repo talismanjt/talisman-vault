@@ -44,8 +44,8 @@ export function Shell({
   const previousWorkspace = useRef(view.workspace)
   const { layout, surface, opacity, theme, motion } = appearance
   const pages: Page[] = view.workspace === 'Machine'
-    ? ['today', 'kanban', 'planner', 'projects', 'youtube', 'health', 'operations', 'graph', 'settings']
-    : ['today', 'planner', 'library', 'graph', 'settings']
+    ? ['today', 'kanban', 'planner', 'projects', 'health', 'operations', 'graph', 'settings']
+    : ['today', 'planner', 'youtube', 'library', 'graph', 'settings']
 
   useLayoutEffect(() => {
     // Radix portals render under body, so theme and motion belong on the document root.

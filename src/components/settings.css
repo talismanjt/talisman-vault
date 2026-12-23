@@ -30,6 +30,15 @@
 .settings [data-color="3"] { --group-color: var(--done); }
 .settings [data-color="4"] { --group-color: var(--blocked); }
 .settings-live:not(:empty) { padding: 8px 10px; margin-bottom: 8px; background: var(--selection); border-radius: 6px; }
+.settings-about-brand { display: flex; align-items: flex-start; gap: 14px; }
+.settings-about-brand img { flex: none; }
+.settings-about-brand h2 { margin-bottom: 6px; }
+.settings-disclosure { min-width: 0; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; }
+.settings-disclosure > summary { padding: 9px 2px; font-weight: 650; cursor: pointer; }
+.settings-disclosure > summary::marker { color: var(--primary); }
+.settings-disclosure > p, .settings-disclosure > pre { margin: 0 2px 10px; overflow-wrap: anywhere; }
+.settings-disclosure > pre { white-space: pre-wrap; }
+.settings-disclosure > .settings-release-text { font-family: inherit; }
 @media (max-width: 900px) {
   .settings { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .settings-tabs { flex-flow: row wrap; }

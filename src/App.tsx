@@ -21,11 +21,13 @@ import { makeSearchIndex, pageLabels, type Page, type SearchEntry, type Selectio
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 export function App() {
-  const [view, setView] = useState<View>({ workspace: 'Machine', page: 'today' })
+  const [view, setView] = useState<View>({ workspace: 'Human', page: 'today' })
   const [project, setProject] = useState('')
   const [selection, setSelection] = useState<Selection | null>(null)
   const [videoId, setVideoId] = useState<string>()
+  const [videoDay, setVideoDay] = useState<string>()
   const [videoVisit, setVideoVisit] = useState(0)
+  const [openTodayPlanner, setOpenTodayPlanner] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const { snapshot, operation, error, load, openNote, openVideo, savePlanning, removePlanning } = useVault()
   const [preferences, setPreferences] = usePreferences(snapshot)
@@ -117,25 +119,30 @@ export function App() {
       return
     }
     setView({ ...view, page })
+    setOpenTodayPlanner(false)
     setSelection(null)
     setVideoId(undefined)
+    setVideoDay(undefined)
     requestAnimationFrame(() => heading.current?.focus())
   }
 
   function switchWorkspace(workspace: Workspace) {
     if (workspace === view.workspace) return
     setView({ workspace, page: 'today' })
+    setOpenTodayPlanner(false)
     setSelection(null)
     setVideoId(undefined)
+    setVideoDay(undefined)
     requestAnimationFrame(() => heading.current?.focus())
   }
 
-  function showVideos(id?: string) {
+  function showVideos(id?: string, day?: string) {
     setVideoId(id)
+    setVideoDay(day)
     setVideoVisit(visit => visit + 1)
-    setView({ workspace: 'Machine', page: 'youtube' })
+    setView({ workspace: 'Human', page: 'youtube' })
     setSelection(null)
-    requestAnimationFrame(() => heading.current?.focus())
+    if (!id) requestAnimationFrame(() => heading.current?.focus())
   }
 
   function showBoard(path?: string) {
@@ -168,6 +175,7 @@ export function App() {
     inspectorReturn.current = null
     setView(entry.view)
     setProject('')
+    setVideoDay(undefined)
     if (entry.selection.kind === 'video') {
       setSelection(null)
       setVideoId(entry.selection.path)
@@ -181,6 +189,7 @@ export function App() {
 
   function restoreSearchFocus() {
     if (searchPicked.current) {
+      if (view.page === 'youtube' && videoId) return
       (detailsHeading.current ?? heading.current)?.focus()
     } else {
       const previous = searchReturn.current
@@ -258,17 +267,17 @@ export function App() {
                 {view.page === 'today' && (view.workspace === 'Machine'
                   ? <MachineDashboard snapshot={snapshot} onShowBoard={showBoard}
                       onShowBrief={path => select({ kind: 'brief', path })}
-                      onShowHealth={() => navigate('health')} onShowVideos={showVideos} />
+                      onShowHealth={() => navigate('health')} />
                   : <HumanDashboard snapshot={snapshot} onOpenSource={path => void openNote(path)}
                       onShowLibrary={() => navigate('library')} onShowGraph={() => navigate('graph')}
-                      onShowPlanner={() => navigate('planner')} />)}
+                      onShowPlanner={() => { navigate('planner'); setOpenTodayPlanner(true) }} onShowVideos={showVideos} />)}
                 {view.page === 'kanban' && <Board tasks={snapshot.tasks} project={activeProject}
                   selectedPath={activeSelection?.path} onSelect={select} />}
                 {view.page === 'library' && <SourceList notes={snapshot.humanNotes} kind="note"
                   selectedPath={activeSelection?.path} onSelect={select} />}
                 {view.page === 'operations' && <WorkflowCanvas snapshot={snapshot}
                   selectedPath={activeSelection?.path} onSelect={setSelection} onOpenSource={path => void openNote(path)} />}
-                {view.page === 'youtube' && <VideoLibrary key={videoVisit} videos={snapshot.videos} initialId={videoId}
+                {view.page === 'youtube' && <VideoLibrary key={`${snapshot.vaultId}:${videoVisit}`} videos={snapshot.videos} initialId={videoId} initialDay={videoDay}
                   onOpenSource={path => void openNote(path)} onWatch={id => void openVideo(id)} />}
                 {view.page === 'health' && <HealthDashboard snapshot={snapshot} onOpenSource={path => void openNote(path)}
                   onShowBoard={showBoard} onShowOperations={() => navigate('operations')} />}
@@ -276,9 +285,12 @@ export function App() {
                   onOpenSource={path => void openNote(path)} />}
                 {view.page === 'projects' && <Projects snapshot={snapshot} onShowBoard={showBoard}
                   onOpenSource={path => void openNote(path)} />}
-                {view.page === 'planner' && <PersonalPlanner key={`${view.workspace}:${snapshot.vaultName}`}
+                {view.page === 'planner' && <PersonalPlanner key={`${view.workspace}:${snapshot.vaultId}`}
                   records={snapshot.planning[view.workspace]} workspace={view.workspace}
+                  initialPreset={view.workspace === 'Human' && openTodayPlanner ? 'Today' : undefined}
                   sourceItems={view.workspace === 'Human' ? snapshot.planningSources : []}
+                  sourceTagsByPath={view.workspace === 'Human' ? Object.fromEntries(snapshot.humanNotes
+                    .filter(note => note.tags?.length).map(note => [note.path, note.tags ?? []])) : undefined}
                   onSave={(draft, previous) => savePlanning(view.workspace, draft, previous)}
                   onRemove={record => removePlanning(view.workspace, record)} onOpenSource={path => void openNote(path)} />}
               </div>

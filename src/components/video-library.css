@@ -69,10 +69,10 @@
 }
 
 .video-facets label {
-  display: flex;
-  flex: 1 1 180px;
-  align-items: center;
-  gap: 8px;
+  display: grid;
+  flex: 1 1 155px;
+  align-content: start;
+  gap: 4px;
   max-width: 240px;
   min-width: 0;
   color: var(--muted);
@@ -80,7 +80,7 @@
 
 .video-facets select {
   appearance: auto;
-  flex: 1;
+  width: 100%;
   min-width: 0;
   min-height: 34px;
   padding: 4px 6px;
@@ -88,6 +88,43 @@
   border-radius: 6px;
   background: var(--card);
   color: var(--foreground);
+}
+
+.video-filters {
+  margin-block: 9px;
+}
+
+.video-filters > summary {
+  width: fit-content;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+
+.video-facets input {
+  width: 100%;
+  min-width: 0;
+}
+
+.video-topic-buttons,
+.video-card-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block-start: 8px;
+}
+
+.video-topic-buttons button[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--selection);
+}
+
+.video-reader-sources button {
+  justify-content: flex-start;
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
 }
 
 .video-result-count {
@@ -355,15 +392,6 @@
   flex-wrap: wrap;
   gap: 5px;
   margin-block-start: 12px;
-}
-
-.video-topics li {
-  max-width: 100%;
-  padding: 2px 7px;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  color: var(--muted);
-  font-size: 12px;
 }
 
 .video-reader-section {

@@ -79,26 +79,44 @@ test('insights combine dated watch entries and video notes without inventing mis
   }
   await symlink(join(root, summaryPath), join(root, badLink))
   const { snapshot, notes } = await scanVault(root)
-  assert.deepEqual(snapshot.videos, [
+  assert.deepEqual(snapshot.videos.filter(video => video.id !== '0123456789A'), [
     {
       id: 'A1b2C3d4E5F', title: 'Practice the transition', creator: 'Sample Creator', watched: '2026-12-22',
       url: 'https://youtu.be/A1b2C3d4E5F', summary: 'First paragraph.\n\nSecond paragraph.',
       insight: 'Compare two transitions.', practice: 'Repeat slowly.', coverage: 'Creator description and chapter list.',
       topics: ['vocal-practice', 'ear-training'], path: summaryPath,
+      watchDates: ['2026-12-22', '2026-12-21'], sourcePaths: [summaryPath, imported], summaryPath,
     },
     {
       id: 'B1c2D3e4F5G', title: 'Title only', creator: '', watched: '2026-12-22', url: 'https://youtu.be/B1c2D3e4F5G',
-      summary: '', insight: '', practice: '', coverage: '', topics: [],
+      summary: '', insight: '', practice: '', coverage: '', topics: [], watchDates: ['2026-12-22'],
     },
     {
       id: 'C1d2E3f4G5H', title: 'On-demand summary', creator: '', watched: '2026-12-20', url: 'https://youtu.be/C1d2E3f4G5H',
       summary: 'No watch log required.', insight: '', practice: '', coverage: '', topics: [], path: standalone,
+      watchDates: [], sourcePaths: [standalone], summaryPath: standalone,
     },
   ])
   assert.ok(notes.has(summaryPath))
   assert.ok(notes.has(standalone))
   assert.ok(!notes.has(badLink))
   assert.ok(!notes.has(`${recent}/Watch Log.md`))
+  const humanVideo = snapshot.videos.find(video => video.id === '0123456789A')
+  assert.deepEqual(humanVideo.topics, ['Music', 'Practice'])
+  assert.equal(humanVideo.summaryPath, humanVideo.path)
+})
+
+test('Human video notes are discoverable without a watch log or fabricated dates', async t => {
+  const root = await createVault()
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const path = '00 Human/2 - Source Material/Videos/YouTube/Read later.md'
+  await writeFile(join(root, path), '# Read later\n\nTags: [[Videos]], [[Topics/Finance|Finance]]\n**Video link:** https://youtu.be/Z1b2C3d4E5F\n\n## What stood out?\n\nAdd a timestamp and explain the idea in your own words.\n%%\nThis comment is hidden.\nTags: [[Private tag]]\n%%\n```\nThis example is not a written takeaway.\n```')
+  const { snapshot } = await scanVault(root)
+  const video = snapshot.videos.find(item => item.path === path)
+  assert.ok(video)
+  assert.deepEqual(video.topics, ['Finance'])
+  assert.deepEqual(video.watchDates, [])
+  assert.equal(video.summary, '')
 })
 
 test('insights expose sourced health and the brief’s structured review cards', async t => {
