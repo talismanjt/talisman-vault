@@ -30,6 +30,10 @@ Use `src/components/ui` for primitives and `src/components/shared` for reusable 
 
 Two raw inputs remain in `settings/appearance.tsx`: the OS file chooser supplies local wallpaper files and the range control preserves slider stepping and keyboard behavior. Add any new exception by path and type with a reason and regression test. `pnpm lint` and `tests/renderer-boundaries.test.mjs` check direct Radix imports, access to feature internals and custom controls.
 
+## Check reading and capture
+
+After building, run `pnpm exec playwright test tests/reading.desktop.spec.mjs tests/reader.desktop.spec.mjs tests/library-collections.desktop.spec.mjs`. The reading journey intercepts the requested book URI and simulates a delayed editor save inside a disposable vault. Check focus after Back, page reflow and the separate list of unresolved sessions. Verify native handoff separately with a registered disposable vault configured for Daily Reading.
+
 ## Reproduce the Field Guide gallery
 
 For a control comparison, build each revision and run `node scripts/capture-marketing.mjs --controls --output <separate-directory>` with a fresh destination for each. Compare compact and wide Planner and Library, including the shell. The compact view switches at 640 px of workspace width. Check keyboard selection, explicit Move, grip dragging, filter removal, saved searches and bookmark focus in the desktop suite.

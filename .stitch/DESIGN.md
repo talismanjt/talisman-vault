@@ -22,6 +22,8 @@ rounded:
 ---
 # Design System: Talisman Vault
 
+Reading surfaces: pair a 40px Library search with three short collection choices. Keep the 20px desktop gutter between books and logs. Use 16px Commissioner prose at 1.7 line height with a 68ch measure. Collapse paths and properties. At widths below 1120px give the reader a single pane and a labelled return action.
+
 ## 1. Visual theme
 The desktop workspace pairs dark timber with warm, clear type. Keystone, an olive V with a T cut out of its center, identifies the app in the navigation rail. Documents and task titles carry the most visual weight. Keep reading surfaces quiet and nearly opaque.
 

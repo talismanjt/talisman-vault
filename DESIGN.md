@@ -16,6 +16,12 @@ Use Tabs for panels, ToggleGroup for related choices and SearchField for search.
 
 The Planner view group uses one keyboard stop with arrow navigation and Space to choose. Below 640 px of workspace width the same value appears in a native select. Keep Move explicit. In Library, keep scope, sorting and search beside a Filters disclosure. Active filter names and removal controls remain available when collapsed.
 
+## Reading
+
+The Human Library opening view leads with full-index search, three destinations, bookmarks and at most five recent notes. Collection results lead with a title and one useful detail. Reveal file paths for duplicate titles or on request. The reader uses 16px text at 1.7 line height, up to 68 characters per line, with a separate disclosure for file details.
+
+Learning pairs a two-fifths reading list with a three-fifths session history. Use the olive action for logging in Obsidian. Distinguish uncertain links in words. Below 1120px, show one pane at a time with a visible return action. Restore keyboard focus to the originating row.
+
 ## Workspace
 
 At workspace widths under 640 px, show one Planner lane with a labeled selector and filtered counts. Keep the title and status controls before the card description. At wider sizes use three or five lanes. Keep keyboard Move available at every width.

@@ -6,6 +6,7 @@ Today, Library, Planner and the maps share the main process inventory. The rende
 
 | Concern | Source and behavior |
 |---|---|
+| Learning | `electron/books.ts` builds ordered reading logs using the existing inventory. The template’s opening book link takes precedence over incidental references. Ambiguous and unresolved logs remain available in All logs. Only a unique linkless folder match gets the legacy label. The renderer compares new, linked paths from the same vault after an Obsidian handoff. No session store or new write command is involved. |
 | Task identity and status | Individual task note's full relative path, heading and frontmatter. The task index supplies ordering, even if its sections disagree with the note. |
 | Workflow summary | The workflow README is documented evidence. A single same-project workflow is shown as project context; no task causality is inferred. |
 | Brief | Newest valid dated brief. Its referenced review and connection notes are opened by known path. |
@@ -42,7 +43,7 @@ Video bookmarks use a vault-specific local storage key. The old profile-wide lis
 
 `src/components/ui` owns the local shadcn/ui primitives. `src/components/shared` combines them into search fields and responsive view controls. Planner owns the selected view and pending card status. Both layouts use the same state. Library owns the query and facets; closing the disclosure only hides the choices. Native selects expose their original form values and focus targets.
 
-`src/app/use-workspace.ts` owns navigation, selection, shortcuts, history and workspace resets. `src/app/App.tsx` composes screens, with lazy entries for Graph, Operations, Planner and Settings. `src/components/shell` frames both workspaces. Each `src/modules/<feature>/index.ts` exposes its public components. Projects owns Kanban and task status; Today consumes the Videos and Health entry points. The note reader loads lazily within Library.
+`src/app/use-workspace.ts` owns navigation, selection, shortcuts, history and workspace resets. `src/app/App.tsx` composes screens, with lazy entries for Learning, Graph, Operations, Planner and Settings. `src/components/shell` frames both workspaces. Each `src/modules/<feature>/index.ts` exposes its public components. Projects owns Kanban and task status; Today consumes the Videos and Health entry points. Library supplies the shared lazy note reader for both workspaces.
 
 `src/lib/calendar.ts` supplies calendar display and validation. Shared date arithmetic lives in `shared/scheduling.ts`. Both processes use `shared/attachment-targets.ts` for pure matching. Only Electron authorizes and reads an attachment.
 

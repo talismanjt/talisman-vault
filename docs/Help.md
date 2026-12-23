@@ -5,6 +5,7 @@
 - [Connect your vault](#connect-your-vault)
 - [Choose a focus and find a note](#choose-a-focus-and-find-a-note)
 - [Read and edit in Obsidian](#read-and-edit-in-obsidian)
+- [Log a reading session](#log-a-reading-session)
 - [Plan a follow-up](#plan-a-follow-up)
 - [Schedule work and reminders](#schedule-work-and-reminders)
 - [Review and undo changes](#review-and-undo-changes)
@@ -35,11 +36,19 @@ The app leaves original Human notes untouched. It saves editable Planner cards a
 
 ## Read and edit in Obsidian
 
-1. Open **Library**. Search or choose **Filters** for folder, type, topic, tag and status. Remove a single condition with its × or choose **Clear filters**. Switch between cards and table, or reopen a saved search.
-2. Select a note. Follow links, inspect backlinks or use **Source** to read the indexed Markdown. **Back** returns through the notes you visited.
+1. In **Human → Library**, search all notes or choose **Source materials**, **My notes** or **All notes**. Choose a source collection to narrow the search. In results, expand **Filters** to refine your selection or show paths. Saved searches, bookmarks and recent opens stay on this Mac for the current vault.
+2. Select a note. Expand **File details** for the path and properties. Follow links, inspect backlinks or use **Source** to read the indexed Markdown. **Back** returns through the notes you visited.
 3. For a Human Markdown note, choose **Edit in Obsidian**. Save your changes there. Return and choose **Check for changes** if the preview still looks old.
 
 Create new Human notes in Obsidian. Refresh the index after saving. Previews support a subset of Markdown, embedded notes and Base tables. Load supported local images on demand. Open the original in Obsidian for unsupported views, complex embeds or a truncated preview.
+
+## Log a reading session
+
+1. Open **Human → Learning**. Choose a book or open **All logs** to browse every session. In Today, choosing a book title opens its history. In Library, choose **Open in Learning** from a book preview.
+2. Choose **Log reading in Obsidian**. This opens the selected book. In editing mode, press `⌘⇧J` if assigned to **Daily Reading**, or run your configured Daily Reading command. Enter pages and reflections in the new note. Save it in Obsidian. Set book status yourself.
+3. Return to Learning. Choose **View log** when a new linked note appears. Use **Check again** if the file is still syncing. To revise a previous session, use its **Edit in Obsidian** action.
+
+Without the command, create a Markdown note under `00 Human/2 - Source Material/Books/Reading Logs` in Obsidian. Start the body with a link to the book. Add a `date` property in YYYY-MM-DD format and an optional `pages` property such as `42–58`. Logs with unclear links stay in **All logs**. A folder-only match is labelled separately.
 
 ## Plan a follow-up
 

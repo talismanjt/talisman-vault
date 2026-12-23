@@ -25,6 +25,10 @@ Talisman Vault is a local Mac companion for Obsidian. Pick a focus, read the not
 
 > **Upgrading from 2.4.0?** If automatic installation is enabled, 2.4.0 can install the next release without asking. Choose **Settings → Update → Off** in 2.4.0 to decide when to upgrade. Version 2.7.0 changes automatic installation to checks only and keeps Off unchanged. [Upgrade guide](docs/Help.md#install-and-update)
 
+## Reading in the local build
+
+In [2.10.0](docs/releases/v2.10.0.md), use **Human → Library** to browse sources or your own notes. Open **Learning** to see each book’s history and [write your next reading log in Obsidian](docs/Help.md#log-a-reading-session). The public download above predates this feature.
+
 ## Quick start
 
 1. **Get the app.** On an Apple silicon Mac, download the macOS ZIP and compare its SHA-256 checksum with the [release notes](https://github.com/talismanjt/talisman-vault/releases/tag/v2.7.0). Unzip it and move **Talisman Vault.app** into Applications. The app bundles Electron. Builds are ad hoc signed and lack Apple notarization.
