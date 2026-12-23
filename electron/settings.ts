@@ -1,15 +1,21 @@
-import { app, dialog, ipcMain, Notification, shell, type BrowserWindow } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Notification, shell } from 'electron'
 import { lstat, readFile, realpath, rename, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, sep } from 'node:path'
-import type { AppInfo, BackupResult } from '../shared/contracts.js'
+import {
+  autoUpdatePreferences, type AppInfo, type AutoUpdatePreference, type BackupResult, type UpdateEvent,
+} from '../shared/contracts.js'
 import { newerVersion } from '../shared/version.js'
-import { latestRelease, repositoryStatus, syncRepository } from './repository.js'
+import { shouldCheck, shouldInstall } from './auto-update.js'
+import { githubAccount, githubProfile, signIn } from './github.js'
+import { connectSource, latestRelease, repositoryStatus, syncRepository } from './repository.js'
 import { createBackup, recoverBackup, storageReport } from './storage.js'
 import { buildPackage, cleanPreviousBundles, installBundle, installTarget, packagedApp, runningBundle } from './updates.js'
 
 interface LocalSettings {
   repository?: string
   lastBackup?: BackupResult
+  autoUpdate?: AutoUpdatePreference
+  lastUpdateCheck?: number
 }
 
 const repositoryUrl = 'https://github.com/talismanjt/talisman-vault'
@@ -81,6 +87,7 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
   handlers('open-about-link', async (_window, link) => {
     if (link === 'repository') return shell.openExternal(repositoryUrl)
     if (link === 'latest-release') return shell.openExternal(`${repositoryUrl}/releases/latest`)
+    if (link === 'github-cli') return shell.openExternal('https://cli.github.com')
     if (link !== 'dependencies' && link !== 'electron' && link !== 'chromium') {
       throw new Error('Unknown About link.')
     }
@@ -210,6 +217,37 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
     }
     return { repository: status, release, synced: status.head !== before.head, installed }
   }))
+  handlers('github-account', () => githubAccount())
+  handlers('github-profile', () => githubProfile())
+  handlers('github-sign-in', window => exclusive(async () => signIn(progress => {
+    if (!window.isDestroyed()) window.webContents.send('settings:source-progress', progress)
+  })))
+  handlers('connect-source', window => exclusive(async () => {
+    const destination = join(app.getPath('userData'), 'source')
+    const root = vaultRoot()
+    if (root && (destination === root || destination.startsWith(`${root}${sep}`))) {
+      throw new Error('Choose a source folder outside Obsidian.')
+    }
+    const status = await connectSource(destination, phase => {
+      if (!window.isDestroyed()) window.webContents.send('settings:source-progress', { phase })
+    })
+    await saveSettings({ ...await readSettings(), repository: destination })
+    return status
+  }))
+  handlers('auto-update', async () => (await readSettings()).autoUpdate ?? 'check')
+  handlers('set-auto-update', async (_window, value) => {
+    if (typeof value !== 'string' || !autoUpdatePreferences.includes(value as AutoUpdatePreference)) {
+      throw new Error('Unknown update preference.')
+    }
+    const preference = value as AutoUpdatePreference
+    await saveSettings({ ...await readSettings(), autoUpdate: preference })
+    return preference
+  })
+  handlers('open-github-profile', async () => {
+    const profile = await githubProfile()
+    if (!profile) throw new Error('Sign in to GitHub first.')
+    await shell.openExternal(`https://github.com/${profile.login}`)
+  })
   handlers('release', () => latestRelease())
   handlers('open-releases', () => shell.openExternal(`${repositoryUrl}/releases`))
   handlers('notify', (_window, kind) => {
@@ -225,6 +263,61 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
     new Notification({ title: 'Talisman Vault', body: messages[kind] }).show()
     return true
   })
+
+  const broadcast = (event: UpdateEvent) => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (!window.isDestroyed()) window.webContents.send('settings:update-event', event)
+    }
+  }
+
+  let autoRunning = false
+  async function autoUpdateCheck() {
+    if (autoRunning) return
+    autoRunning = true
+    try {
+      const settings = await readSettings()
+      const repository = settings.repository
+      if (!repository || !shouldCheck({
+        preference: settings.autoUpdate ?? 'check', hasRepository: true,
+        lastCheckedAt: settings.lastUpdateCheck ?? 0, now: Date.now(),
+      })) return
+      const path = await externalFolder(repository, true)
+      const status = await syncRepository(path, false)
+      const release = await latestRelease().catch(() => null)
+      await saveSettings({ ...await readSettings(), lastUpdateCheck: Date.now() })
+      broadcast({ kind: 'checked', behind: status.behind, release })
+      if (active || !shouldInstall({
+        preference: settings.autoUpdate ?? 'check', packaged: app.isPackaged,
+        release, version: app.getVersion(), status,
+      })) return
+      const updated = status.behind > 0 ? await syncRepository(path, true) : status
+      if (updated.dirty || updated.ahead > 0 || updated.behind > 0) return
+      const manifest: unknown = JSON.parse(await readFile(join(path, 'package.json'), 'utf8'))
+      const version = manifest && typeof manifest === 'object' && 'version' in manifest && typeof manifest.version === 'string'
+        ? manifest.version : ''
+      if (!version || !newerVersion(version, app.getVersion())) return
+      let next = await packagedApp(path, version)
+      if (!next) {
+        await buildPackage(path)
+        next = await packagedApp(path, version)
+      }
+      if (!next) throw new Error('The build finished without a packaged app.')
+      const target = installTarget(runningBundle(process.execPath))
+      const restarting = target === runningBundle(process.execPath)
+      await installBundle(next, target)
+      broadcast({ kind: 'installed', version, restarting })
+    } catch (error) {
+      broadcast({ kind: 'failed', message: error instanceof Error ? error.message : 'The automatic update failed.' })
+    } finally {
+      autoRunning = false
+    }
+  }
+  // The interval wakes hourly; shouldCheck limits real checks to once a day.
+  const autoTimer = setInterval(() => void autoUpdateCheck(), 60 * 60_000)
+  autoTimer.unref()
+  const firstCheck = setTimeout(() => void autoUpdateCheck(), 5_000)
+  firstCheck.unref()
+  app.on('before-quit', () => { clearInterval(autoTimer); clearTimeout(firstCheck) })
 
   // Bundles from an earlier update are only removed once the installed app exists.
   if (app.isPackaged) void cleanPreviousBundles(installTarget(runningBundle(process.execPath)))

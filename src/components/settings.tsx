@@ -1,10 +1,14 @@
-import { Archive, Bell, Database, FolderDown, GitBranch, Info, Monitor, RefreshCw, Settings2 } from 'lucide-react'
+import { Archive, Bell, Database, FolderDown, GitBranch, Info, Monitor, RefreshCw, Settings2, UserRound } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import type { AppInfo, BackupResult, RecoveryResult, ReleaseInfo, RepositoryStatus, StorageReport, VaultSnapshot } from '../../shared/contracts.js'
+import type {
+  AppInfo, AutoUpdatePreference, BackupResult, GitHubAccount, GitHubProfile, RecoveryResult, ReleaseInfo,
+  RepositoryStatus, SourceProgress, StorageReport, VaultSnapshot,
+} from '../../shared/contracts.js'
 import { newerVersion } from '../../shared/version.js'
 import type { Preferences } from '../hooks/use-preferences'
 import { AboutCredits, AboutGuide, AboutIdentity, AboutNotes } from './settings-about'
+import { GitHubConnection, ProfilePanel } from './settings-profile'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import './settings.css'
@@ -22,7 +26,7 @@ type ToggleKey = 'refreshOnFocus' | 'notifyDue' | 'notifyHealth'
 const tabs = [
   ['appearance', 'Appearance', Monitor], ['vault', 'Vault & Sync', Database],
   ['storage', 'Storage & Memory', Archive], ['notifications', 'Notifications', Bell],
-  ['updates', 'Update', GitBranch], ['about', 'About', Info],
+  ['profile', 'Profile', UserRound], ['updates', 'Update', GitBranch], ['about', 'About', Info],
 ] as const
 // Keep Arrow keys aligned with the vertical rail or narrow, horizontal tab list.
 const narrowTabs = '(max-width: 900px)'
@@ -59,6 +63,11 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
   const lock = useRef(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [account, setAccount] = useState<GitHubAccount | null>(null)
+  const [profile, setProfile] = useState<GitHubProfile | null>(null)
+  const [autoUpdate, setAutoUpdatePreference] = useState<AutoUpdatePreference>('check')
+  const [sourceProgress, setSourceProgress] = useState<SourceProgress | null>(null)
+  const [updateNotice, setUpdateNotice] = useState('')
   const storage = measurement?.indexedAt === snapshot?.scannedAt ? measurement?.report : undefined
 
   useEffect(() => {
@@ -69,7 +78,25 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
     void api.appInfo().then(value => { if (live) setAppInfo(value) }).catch(() => { if (live) setAppInfo(null) })
     update(api.repository(), setRepo)
     update(api.lastBackup(), setBackup)
+    update(api.githubAccount(), setAccount)
+    update(api.githubProfile(), setProfile)
+    update(api.autoUpdate(), setAutoUpdatePreference)
     return () => { live = false }
+  }, [api])
+
+  useEffect(() => {
+    const stopProgress = api.onSourceProgress(setSourceProgress)
+    const stopUpdate = api.onUpdateEvent(event => {
+      if (event.kind === 'checked') {
+        if (event.release) setRelease(event.release)
+        setUpdateNotice(event.behind > 0 ? `${event.behind} source commit(s) available.` : 'Source is up to date.')
+      } else if (event.kind === 'installed') {
+        setUpdateNotice(`Installed ${event.version}. Restart to use it.`)
+      } else {
+        setUpdateNotice(event.message)
+      }
+    })
+    return () => { stopProgress(); stopUpdate() }
   }, [api])
 
   useEffect(() => {
@@ -97,6 +124,25 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
       lock.current = false
     }
   }
+
+  const refreshGitHub = () => {
+    void api.githubAccount().then(setAccount).catch(() => setAccount({ state: 'unavailable', reason: 'error' }))
+    void api.githubProfile().then(setProfile).catch(() => setProfile(null))
+  }
+  const signIn = () => void run('Signing in', async () => {
+    const next = await api.signIn()
+    setAccount(next)
+    setProfile(await api.githubProfile().catch(() => null))
+    return next.state === 'signed-in' ? 'Signed in to GitHub.'
+      : next.state === 'unavailable' && next.reason === 'gh-missing' ? 'GitHub CLI is not installed.'
+        : 'Sign-in did not complete. Finish the browser step and try again.'
+  })
+  const connectSource = () => void run('Connecting source', async () => {
+    const status = await api.connectSource()
+    setRepo(status)
+    setAccount(await api.githubAccount())
+    return 'Source repository connected.'
+  })
 
   function choices<K extends ChoiceKey>(key: K, title: string, options: readonly (readonly [Preferences[K], string])[]) {
     return <fieldset className="settings-choice"><legend>{title}</legend><div>
@@ -241,6 +287,10 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
       </Tabs.Content>
       <Tabs.Content value="updates">
         <Panel title="Update" description="One action fetches the source repository, fast-forwards a clean checkout and installs a newer build of this app from it.">
+          <GitHubConnection account={account} profile={profile} repository={repo} busy={busy} progress={sourceProgress}
+            onSignIn={signIn} onConnect={connectSource} onRefresh={refreshGitHub}
+            onOpenProfile={() => void run('Opening GitHub profile', async () => { await api.openGitHubProfile() })}
+            onOpenCli={() => void run('Opening GitHub CLI', async () => { await api.openAboutLink('github-cli') })} />
           <dl className="settings-values">
             <div><dt>Installed version</dt><dd>{version ?? (appInfo === null ? 'Unavailable' : 'Reading…')}
               {appInfo?.sourceCommit ? ` · ${appInfo.sourceCommit.slice(0, 10)}` : ''}</dd></div>
@@ -249,8 +299,24 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
             <div><dt>Latest published release</dt><dd>{release?.version ?? (releaseFailed ? 'Check unavailable' : 'Checked with Update')}</dd></div>
           </dl>
           {release && version && <Badge variant="outline">{releaseNewer ? 'Newer release available' : 'No newer release found'}</Badge>}
+          {updateNotice && <p className="muted" role="status">{updateNotice}</p>}
+          <fieldset className="settings-choice">
+            <legend>Keep Talisman Vault up to date</legend>
+            <div>
+              {([['off', 'Off'], ['check', 'Check automatically'], ['install', 'Install automatically']] as const).map(([value, label]) =>
+                <label key={value}>
+                  <input type="radio" name="auto-update" checked={autoUpdate === value} onChange={() =>
+                    void run('Saving update preference', async () => {
+                      setAutoUpdatePreference(await api.setAutoUpdate(value))
+                      return 'Update preference saved.'
+                    })} />
+                  {label}
+                </label>)}
+            </div>
+          </fieldset>
+          <p className="muted">Checks run on launch and every 24 hours while a source repository is connected. Installing automatically builds and replaces this app on this Mac when a newer version is found; you choose when to restart.</p>
           <div className="settings-actions">
-            <Button variant="primary" disabled={!!busy} onClick={() => void run('Updating', async () => {
+            <Button variant="primary" disabled={!!busy || !repo} onClick={() => void run('Updating', async () => {
               const result = await api.update()
               if (!result) return 'Update cancelled.'
               setRepo(result.repository)
@@ -272,8 +338,15 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
             })}><Settings2 /> Change repository</Button>}
             <Button disabled={!!busy} onClick={() => void run('Opening releases', async () => { await api.openReleases() })}>Open GitHub releases</Button>
           </div>
+          {!repo && <p className="muted">Connect a source repository to update.</p>}
           <p className="muted">Update replaces the installed app only when the source has a newer version. The connected Obsidian vault is never changed.</p>
         </Panel>
+      </Tabs.Content>
+      <Tabs.Content value="profile">
+        <ProfilePanel account={account} profile={profile} repository={repo} busy={busy} progress={sourceProgress}
+          onSignIn={signIn} onConnect={connectSource} onRefresh={refreshGitHub}
+          onOpenProfile={() => void run('Opening GitHub profile', async () => { await api.openGitHubProfile() })}
+          onOpenCli={() => void run('Opening GitHub CLI', async () => { await api.openAboutLink('github-cli') })} />
       </Tabs.Content>
       <Tabs.Content value="about">
         <AboutIdentity info={appInfo} />

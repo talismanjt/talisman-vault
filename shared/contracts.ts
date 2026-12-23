@@ -256,7 +256,34 @@ export interface UpdateResult {
   installed: { version: string; path: string; restarting: boolean } | null
 }
 
-export type AboutLink = 'repository' | 'latest-release' | 'dependencies' | 'electron' | 'chromium'
+export interface GitHubProfile {
+  login: string
+  name: string
+}
+
+/** Account state from the GitHub CLI session. No token is ever included. */
+export type GitHubAccount =
+  | { state: 'signed-in'; login: string | null }
+  | { state: 'signed-out' }
+  | { state: 'unavailable'; reason: 'gh-missing' | 'error' }
+
+export type SourcePhase = 'awaiting-browser' | 'verifying-sign-in' | 'cloning' | 'verifying-clone'
+
+export interface SourceProgress {
+  phase: SourcePhase
+  /** One-time code GitHub shows during the browser sign-in. */
+  code?: string
+}
+
+export const autoUpdatePreferences = ['off', 'check', 'install'] as const
+export type AutoUpdatePreference = (typeof autoUpdatePreferences)[number]
+
+export type UpdateEvent =
+  | { kind: 'checked'; behind: number; release: ReleaseInfo | null }
+  | { kind: 'installed'; version: string; restarting: boolean }
+  | { kind: 'failed'; message: string }
+
+export type AboutLink = 'repository' | 'latest-release' | 'github-cli' | 'dependencies' | 'electron' | 'chromium'
 
 export interface UtilitiesApi {
   storage(): Promise<StorageReport>
@@ -270,6 +297,15 @@ export interface UtilitiesApi {
   update(): Promise<UpdateResult | null>
   release(): Promise<ReleaseInfo>
   openReleases(): Promise<void>
+  githubAccount(): Promise<GitHubAccount>
+  githubProfile(): Promise<GitHubProfile | null>
+  signIn(): Promise<GitHubAccount>
+  connectSource(): Promise<RepositoryStatus>
+  onSourceProgress(change: (progress: SourceProgress) => void): () => void
+  autoUpdate(): Promise<AutoUpdatePreference>
+  setAutoUpdate(value: AutoUpdatePreference): Promise<AutoUpdatePreference>
+  onUpdateEvent(change: (event: UpdateEvent) => void): () => void
+  openGitHubProfile(): Promise<void>
   appInfo(): Promise<AppInfo>
   openAboutLink(link: AboutLink): Promise<void>
   notify(kind: 'test' | 'due' | 'health'): Promise<boolean>

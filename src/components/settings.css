@@ -30,6 +30,19 @@
 .settings [data-color="3"] { --group-color: var(--done); }
 .settings [data-color="4"] { --group-color: var(--blocked); }
 .settings-live:not(:empty) { padding: 8px 10px; margin-bottom: 8px; background: var(--selection); border-radius: 6px; }
+.settings-github { display: grid; gap: 10px; padding: 12px; background: var(--raised); border: 1px solid var(--line); border-radius: 9px; }
+.settings-github-identity, .settings-profile-account, .settings-profile-blank { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.settings-github-identity > div, .settings-profile-account > div, .settings-profile-blank > div { flex: 1 1 180px; min-width: 0; }
+.settings-github-identity small { display: block; margin-top: 2px; color: var(--muted); }
+.settings-profile-account p, .settings-profile-blank p { margin: 2px 0 0; }
+.settings-github-mark, .settings-profile-avatar { display: grid; place-items: center; flex: none; width: 38px; height: 38px; font-family: var(--heading-font); font-weight: 700; background: var(--selection); color: var(--primary); border: 1px solid var(--line); border-radius: 50%; }
+.settings-profile-avatar { width: 54px; height: 54px; font-size: 1.3rem; }
+.settings-profile-blank .settings-profile-avatar { background: transparent; border-style: dashed; color: var(--muted); }
+.settings-github .settings-actions:empty { display: none; }
+.settings-github-code { display: grid; justify-items: start; gap: 6px; padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.settings-github-code p { display: flex; align-items: center; gap: 6px; }
+.settings-github-code code { font-family: var(--mono-font); font-size: 1.35rem; letter-spacing: .12em; }
+.settings-profile .settings-values { margin: 0; }
 .settings-about-brand { display: flex; align-items: flex-start; gap: 14px; }
 .settings-about-brand img { flex: none; }
 .settings-about-brand h2 { margin-bottom: 6px; }

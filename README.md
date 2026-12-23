@@ -19,13 +19,13 @@
 | **Human → Videos** | Browse Human video notes and Machine’s dated watch records. Filter by Obsidian tags, creator, date range or summary, bookmark a video, open the source, and preview removing selected watch records. |
 | **Operations** | Explore a workflow’s trigger, definition and reported run evidence on a node canvas. |
 | **Knowledge graph** | Explore links among indexed notes in each workspace. |
-| **Settings** | Configure appearance, notifications, backups, recovery and updates. **Update** fetches the source repository and installs a newer build from it. About shows the running build, offline help, release notes and licensing. Open with `⌘,`. |
+| **Settings** | Configure appearance, notifications, backups, recovery and updates. **Profile** shows the GitHub account detected from the GitHub CLI, with a blank profile when signed out, and can connect the source repository. **Update** fetches the source repository and installs a newer build from it, with optional automatic checks or installs. About shows the running build, offline help, release notes and licensing. Open with `⌘,`. |
 
 Book covers and video thumbnails load from the internet when available and always fall back to local placeholders; no images are added to the vault. Obsidian Markdown remains the source of truth. Planner changes are restricted to `01 Machine/Planner`; remove archives a copy outside the active boards. `00 Human` stays read-only. The project Kanban and scheduler integration still use recorded evidence; they do not run scripts or modify schedules.
 
 ## Install on macOS
 
-1. Download and unzip `Talisman-Vault-1.0.0-mac-arm64.zip` from the private release.
+1. Download and unzip `Talisman-Vault-1.0.0-mac-arm64.zip` from the release.
 2. Move **Talisman Vault.app** into Applications and open it. The Apple silicon bundle is ad hoc signed for local use; it is not notarized.
 3. Click **Connect vault**, choose the vault root containing `00 Human` and `01 Machine`, then choose a task on Today. Use **Refresh vault** after changing notes in Obsidian.
 

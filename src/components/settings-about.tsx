@@ -74,15 +74,15 @@ export function AboutGuide() {
     </details>
     <details className="settings-disclosure">
       <summary>Updating the app</summary>
-      <p><strong>Vault &amp; Sync</strong> refreshes the index of files available on this Mac; it does not manage iCloud. <strong>Update</strong> fetches the official source repository, fast-forwards only a clean checkout and, after confirmation, builds and installs a newer version on this Mac. The connected Obsidian vault is never changed. A published GitHub release is a label for a version; the app installs from your local source checkout.</p>
+      <p><strong>Vault &amp; Sync</strong> refreshes the index of files available on this Mac; it does not manage iCloud. <strong>Profile</strong> shows the GitHub CLI account, or a blank profile when signed out, and can connect the source repository. <strong>Update</strong> fetches the official source repository, fast-forwards only a clean checkout and, after confirmation, builds and installs a newer version on this Mac. The connected Obsidian vault is never changed. Automatic checks and optional automatic installs run from Settings → Update. A published GitHub release is a label for a version; the app installs from your local source checkout.</p>
     </details>
     <details className="settings-disclosure">
       <summary>Privacy and internet use</summary>
-      <p>Notes are indexed on this Mac. The app does not send their text with release checks or thumbnail requests. Video thumbnails may contact YouTube. Opening a link hands it to Obsidian or your browser; checking private releases uses your existing GitHub CLI sign-in.</p>
+      <p>Notes are indexed on this Mac. The app does not send their text with release checks or thumbnail requests. Video thumbnails may contact YouTube. Opening a link hands it to Obsidian or your browser; checking releases uses your existing GitHub CLI sign-in.</p>
     </details>
     <details className="settings-disclosure">
       <summary>Troubleshooting</summary>
-      <p>For missing notes, confirm the vault root, let iCloud download the affected files in Finder, and choose <strong>Refresh index</strong>. If a source does not open, open the same vault in Obsidian first. If release checks fail, confirm GitHub CLI is installed, signed in, and has access to the private repository.</p>
+      <p>For missing notes, confirm the vault root, let iCloud download the affected files in Finder, and choose <strong>Refresh index</strong>. If a source does not open, open the same vault in Obsidian first. If release checks fail, confirm GitHub CLI is installed and signed in; the source repository is public.</p>
     </details>
   </section>
 }
@@ -94,7 +94,7 @@ export function AboutCredits({ packaged, busy, onOpen }: {
 }) {
   return <section className="settings-panel">
     <h2>License and acknowledgments</h2>
-    <p className="muted">Talisman Vault is licensed under MIT. The source repository is private and requires GitHub access.</p>
+    <p className="muted">Talisman Vault is licensed under MIT. The source repository is public.</p>
     <details className="settings-disclosure">
       <summary>Read the MIT project license</summary>
       <pre>{projectLicense}</pre>

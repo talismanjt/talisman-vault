@@ -21,6 +21,23 @@ const vault: VaultApi = {
     update: () => ipcRenderer.invoke('settings:update'),
     release: () => ipcRenderer.invoke('settings:release'),
     openReleases: () => ipcRenderer.invoke('settings:open-releases'),
+    githubAccount: () => ipcRenderer.invoke('settings:github-account'),
+    githubProfile: () => ipcRenderer.invoke('settings:github-profile'),
+    signIn: () => ipcRenderer.invoke('settings:github-sign-in'),
+    connectSource: () => ipcRenderer.invoke('settings:connect-source'),
+    onSourceProgress: change => {
+      const listener = (_event: Electron.IpcRendererEvent, progress: Parameters<typeof change>[0]) => change(progress)
+      ipcRenderer.on('settings:source-progress', listener)
+      return () => ipcRenderer.removeListener('settings:source-progress', listener)
+    },
+    autoUpdate: () => ipcRenderer.invoke('settings:auto-update'),
+    setAutoUpdate: value => ipcRenderer.invoke('settings:set-auto-update', value),
+    onUpdateEvent: change => {
+      const listener = (_event: Electron.IpcRendererEvent, update: Parameters<typeof change>[0]) => change(update)
+      ipcRenderer.on('settings:update-event', listener)
+      return () => ipcRenderer.removeListener('settings:update-event', listener)
+    },
+    openGitHubProfile: () => ipcRenderer.invoke('settings:open-github-profile'),
     appInfo: () => ipcRenderer.invoke('settings:app-info'),
     openAboutLink: link => ipcRenderer.invoke('settings:open-about-link', link),
     notify: kind => ipcRenderer.invoke('settings:notify', kind),

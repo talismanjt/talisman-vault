@@ -1,12 +1,14 @@
 import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
-import { access, lstat, realpath } from 'node:fs/promises'
-import { isAbsolute, join } from 'node:path'
+import { access, lstat, mkdir, realpath, rename, rm } from 'node:fs/promises'
+import { dirname, isAbsolute, join } from 'node:path'
 
 const project = 'talismanjt/talisman-vault'
 const branch = 'main'
 const mainRef = `refs/heads/${branch}`
 const trackingRef = `refs/remotes/origin/${branch}`
+const httpsOrigin = `https://github.com/${project}.git`
 const origins = new Set(
   ['https://github.com/', 'git@github.com:', 'ssh://git@github.com/']
     .flatMap(prefix => [prefix + project, `${prefix}${project}.git`]),
@@ -256,9 +258,53 @@ export async function syncRepository(root: string, apply: boolean): Promise<Repo
   }
 }
 
-async function githubCli() {
+export async function githubCli() {
   for (const candidate of ['/opt/homebrew/bin/gh', '/usr/local/bin/gh', '/usr/bin/gh']) {
     try { await access(candidate, constants.X_OK); return candidate } catch { /* try the next install location */ }
+  }
+}
+
+/**
+ * Clones the official source into an app-managed folder when none is connected.
+ * The clone is validated with the same rules as a manually chosen checkout, and
+ * `destination` is only created after validation succeeds.
+ */
+export async function connectSource(
+  destination: string,
+  onProgress?: (phase: 'cloning' | 'verifying-clone') => void,
+): Promise<RepositoryStatus> {
+  if (!isAbsolute(destination)) throw new Error('The source folder is not valid.')
+  const existing = await lstat(destination).catch(() => null)
+  if (existing) {
+    try {
+      return await repositoryStatus(destination)
+    } catch {
+      throw new Error('The source folder already exists and is not a Talisman Vault clone. Move it away and try again.')
+    }
+  }
+  await mkdir(dirname(destination), { recursive: true })
+  const staging = join(dirname(destination), `.source-${randomUUID()}`)
+  try {
+    const gh = await githubCli()
+    const credentials = gh
+      ? ['-c', `credential.https://github.com.helper=!${gh} auth git-credential`,
+        ...(process.platform === 'darwin' ? ['-c', 'credential.https://github.com.helper=osxkeychain'] : [])]
+      : []
+    onProgress?.('cloning')
+    await git([
+      ...credentials,
+      'clone', '--origin', 'origin', '--branch', branch, '--single-branch',
+      '--no-tags', '--no-recurse-submodules', '--progress', '--', httpsOrigin, staging,
+    ], dirname(destination), 'Could not clone the Talisman Vault source. Check your connection and try again.', 10 * 60_000)
+    // --no-tags records this key, which the strict clone validator does not expect.
+    await git(['config', '--local', '--unset-all', 'remote.origin.tagopt'], staging).catch(() => undefined)
+    onProgress?.('verifying-clone')
+    await inspectClone(staging)
+    await rename(staging, destination)
+    const status = await repositoryStatus(destination)
+    return status
+  } finally {
+    await rm(staging, { recursive: true, force: true }).catch(() => undefined)
   }
 }
 

@@ -203,15 +203,41 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
         expect(await readFile(join(recoveryDestination, folders[0], path), 'utf8')).toBe(content)
       }
     }
+    // Stub the GitHub bridge so this check never touches the network or the real gh session.
+    await desktop.evaluate(({ ipcMain }) => {
+      const stub = (channel, value) => { ipcMain.removeHandler(channel); ipcMain.handle(channel, async () => value) }
+      stub('settings:github-account', { state: 'signed-out' })
+      stub('settings:github-profile', null)
+      stub('settings:auto-update', 'check')
+      stub('settings:set-auto-update', 'check')
+    })
+    // Leave and re-enter Settings so the stubbed bridge is read on mount.
+    await page.getByRole('button', { name: 'Today', exact: true }).click()
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await page.getByRole('tab', { name: 'Profile', exact: true }).click()
+    await expect(page.getByText('Not signed in', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Sign in with GitHub', exact: true })).toBeVisible()
     await page.getByRole('tab', { name: 'Update', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Update', exact: true })).toBeVisible()
     await expect(page.getByText('Source repository', { exact: true })).toBeVisible()
     await expect(page.getByText('Not connected', { exact: true })).toBeVisible()
-    await desktop.evaluate(({ dialog }) => {
-      dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] })
+    await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeDisabled()
+    await expect(page.getByText('Connect a source repository to update.', { exact: true })).toBeVisible()
+    await desktop.evaluate(({ ipcMain }) => {
+      const stub = (channel, value) => { ipcMain.removeHandler(channel); ipcMain.handle(channel, async () => value) }
+      stub('settings:github-account', { state: 'signed-in', login: 'talismanjt' })
+      stub('settings:github-profile', { login: 'talismanjt', name: 'Fixture Owner' })
+      stub('settings:repository', {
+        path: '/tmp/talisman-source', branch: 'main', ahead: 0, behind: 0, dirty: false, head: '0'.repeat(40),
+      })
     })
-    await page.getByRole('button', { name: 'Update', exact: true }).click()
-    await expect(page.getByText('Update cancelled.', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Today', exact: true }).click()
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await page.getByRole('tab', { name: 'Profile', exact: true }).click()
+    await expect(page.getByText('@talismanjt', { exact: false }).first()).toBeVisible()
+    await expect(page.getByText('Fixture Owner', { exact: true })).toBeVisible()
+    await page.getByRole('tab', { name: 'Update', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeEnabled()
     await page.getByRole('tab', { name: 'About', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Talisman Vault', exact: true })).toBeVisible()
     await expect(page.getByText(await desktop.evaluate(({ app }) => app.getVersion()), { exact: true })).toBeVisible()

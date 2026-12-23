@@ -33,6 +33,8 @@ The app graph belongs to this repository. The Machine project graph is refreshed
 
 Use **Settings → Storage & Memory** to verify a ZIP with a disposable vault. Extract into a new folder to inspect recovery.
 
-**Settings → Update** is one action. It fetches the official origin through the existing Git credentials, fast-forwards only a clean checkout, and then offers to build and install a strictly newer source version. The build runs `pnpm install --frozen-lockfile` and `pnpm package:mac` through a login shell so the owner's Node and pnpm are found. Installation verifies the copied bundle's signature, swaps it into place and keeps the previous bundle until the next launch. The connected vault is never changed.
+**Settings → Profile** shows the GitHub account from the GitHub CLI session, or a blank profile when signed out. Signing in runs gh’s browser authorization; the app never reads or stores the token. **Connect source repository** clones the official public origin into the app’s user-data folder and validates it before saving.
+
+**Settings → Update** is one action. It fetches the official origin through the existing Git credentials, fast-forwards only a clean checkout, and then offers to build and install a strictly newer source version. The build runs `pnpm install --frozen-lockfile` and `pnpm package:mac` through a login shell so the owner's Node and pnpm are found. Installation verifies the copied bundle's signature, swaps it into place and keeps the previous bundle until the next launch. The connected vault is never changed. Automatic checks run on launch and every 24 hours; automatic installs are optional and still end with a restart choice.
 
 Every update gets a version. Set it in `package.json`, add `docs/releases/v<version>.md`, and run `pnpm check:release` before packaging. The packaged app records its source commit so Update can compare builds.
