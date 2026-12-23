@@ -209,6 +209,11 @@ export function App() {
   async function chooseVault() {
     const next = await load('chooseVault')
     if (next && (next.scannedAt !== snapshot?.scannedAt || next.vaultId !== snapshot?.vaultId)) {
+      if (next.vaultId !== snapshot?.vaultId) {
+        setVideoId(undefined)
+        setVideoDay(undefined)
+        setOpenTodayPlanner(false)
+      }
       setSelection(null)
       setProject('')
       setTrail([])
@@ -335,7 +340,8 @@ export function App() {
                   selectedPath={activeSelection?.path} onSelect={select} />}
                 {view.page === 'operations' && <WorkflowCanvas snapshot={snapshot}
                   selectedPath={activeSelection?.path} onSelect={setSelection} onOpenSource={path => void openNote(path)} />}
-                {view.page === 'youtube' && <VideoLibrary key={`${snapshot.vaultId}:${videoVisit}`} videos={snapshot.videos} initialId={videoId} initialDay={videoDay}
+                {view.page === 'youtube' && <VideoLibrary key={`${snapshot.vaultId}:${videoVisit}`} vaultId={snapshot.vaultId}
+                  videos={snapshot.videos} initialId={videoId} initialDay={videoDay}
                   onOpenSource={path => void openNote(path)} onWatch={id => void openVideo(id)} />}
                 {view.page === 'health' && <HealthDashboard snapshot={snapshot} onOpenSource={path => void openNote(path)}
                   onShowBoard={showBoard} onShowOperations={() => navigate('operations')} />}

@@ -232,7 +232,9 @@ async function start() {
     const draft = removing ? null : parsePlanningDraft(input)
     const existing = indexed.planning[workspace].find(record =>
       record.id === (previous as typeof record | null)?.id && record.revision === (previous as typeof record | null)?.revision)
-    if (draft?.source && draft.source !== existing?.source && !indexed.humanNotes.some(note => note.path === draft.source)) {
+    if (draft?.source && (draft.source !== existing?.source ||
+        (draft.sourceFragment && draft.sourceFragment !== existing?.sourceFragment)) &&
+        !indexed.humanNotes.some(note => note.path === draft.source)) {
       throw new Error('That Human source is not in the current vault.')
     }
     if (draft?.linkedProject && draft.linkedProject !== existing?.linkedProject &&

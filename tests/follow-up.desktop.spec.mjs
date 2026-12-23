@@ -53,6 +53,7 @@ test('schedule from Library, finish, remove, relaunch and recover the exact link
       executablePath: path || require('electron'), ...isolatedDesktop(profile, path),
     })
     const page = await desktop.firstWindow()
+    page.setDefaultTimeout(5000)
     await isolateServices(desktop, root)
     return page
   }
@@ -62,9 +63,11 @@ test('schedule from Library, finish, remove, relaunch and recover the exact link
     await writeFile(join(profile, 'utility-settings.json'), JSON.stringify({ autoUpdate: 'off' }))
     const page = await launch()
     await page.getByRole('button', { name: 'Connect vault' }).press('Enter')
-    await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+    // The Today heading exists even before the initial inventory has arrived.
+    await expect(page.getByText(/Last scanned/)).toBeVisible()
     await page.keyboard.press('Meta+k')
     await page.getByRole('searchbox', { name: 'Search tasks, notes and workflows' }).fill('Practice.md')
+    await expect(page.getByRole('list', { name: 'Search results' }).getByRole('button')).toHaveCount(1)
     await page.keyboard.press('Enter')
     await page.getByRole('button', { name: 'Plan a follow-up' }).press('Enter')
     const modal = page.getByRole('dialog')
@@ -108,7 +111,7 @@ test('schedule from Library, finish, remove, relaunch and recover the exact link
     await desktop.close()
     desktop = undefined
     const next = await launch()
-    await expect(next.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+    await expect(next.getByText(/Last scanned/)).toBeVisible()
     await next.getByRole('button', { name: 'Planner', exact: true }).press('Enter')
     const restore = next.getByRole('button', { name: 'Restore Run through the score' })
     await expect(restore).toBeVisible()

@@ -15,7 +15,7 @@ type Filter = (typeof filters)[number]['value']
 type Layout = 'grid' | 'list'
 
 const watchedFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeZone: 'UTC' })
-const bookmarkKey = 'talisman-vault.video-bookmarks'
+const legacyBookmarkKey = 'talisman-vault.video-bookmarks'
 const textSections = [
   ['summary', 'Summary', 'No summary was recorded.'],
   ['insight', 'Insight', 'No insight was recorded.'],
@@ -27,7 +27,7 @@ function validYouTubeId(id: string) {
   return id.length === 11 && /^[A-Za-z0-9_-]+$/.test(id)
 }
 
-function readBookmarks(): Set<string> {
+function readBookmarks(bookmarkKey: string): Set<string> {
   try {
     const value: unknown = JSON.parse(window.localStorage.getItem(bookmarkKey) ?? 'null')
     return new Set(Array.isArray(value)
@@ -186,6 +186,7 @@ export function VideoCard({ video, day, onRead }: VideoCardProps) {
 }
 
 interface VideoLibraryProps {
+  vaultId: string
   videos: VideoRecord[]
   initialId?: string
   initialDay?: string
@@ -213,7 +214,7 @@ function filterOptions(labels: string[]) {
   return new Map([...options].sort(([, a], [, b]) => a.localeCompare(b)))
 }
 
-export function VideoLibrary({ videos, initialId, initialDay, onOpenSource, onWatch }: VideoLibraryProps) {
+export function VideoLibrary({ vaultId, videos, initialId, initialDay, onOpenSource, onWatch }: VideoLibraryProps) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>(initialDay ? 'history' : 'all')
   const [creator, setCreator] = useState('')
@@ -224,7 +225,10 @@ export function VideoLibrary({ videos, initialId, initialDay, onOpenSource, onWa
   const [from, setFrom] = useState(initialDay ?? '')
   const [to, setTo] = useState(initialDay ?? '')
   const [layout, setLayout] = useState<Layout>('grid')
-  const [bookmarks, setBookmarks] = useState(readBookmarks)
+  const bookmarkKey = `${legacyBookmarkKey}:${vaultId}`
+  const [bookmarks, setBookmarks] = useState(() => readBookmarks(bookmarkKey))
+  const [legacyAvailable] = useState(() => readBookmarks(legacyBookmarkKey).size > 0)
+  const [imported, setImported] = useState<number | null>(null)
   const [bookmarkStorageError, setBookmarkStorageError] = useState(false)
   const [checked, setChecked] = useState<Map<string, { video: VideoRecord; day: string }>>(new Map())
   const [previewOpen, setPreviewOpen] = useState(false)
@@ -268,6 +272,18 @@ export function VideoLibrary({ videos, initialId, initialDay, onOpenSource, onWa
     if (!validYouTubeId(id)) return
     const next = new Set(bookmarks)
     if (!next.delete(id)) next.add(id)
+    saveBookmarks(next)
+  }
+
+  function importBookmarks() {
+    const legacy = readBookmarks(legacyBookmarkKey)
+    const next = new Set(bookmarks)
+    for (const { id } of videos) if (legacy.has(id)) next.add(id)
+    setImported(next.size - bookmarks.size)
+    saveBookmarks(next)
+  }
+
+  function saveBookmarks(next: Set<string>) {
     setBookmarks(next)
     try {
       window.localStorage.setItem(bookmarkKey, JSON.stringify([...next]))
@@ -432,6 +448,12 @@ export function VideoLibrary({ videos, initialId, initialDay, onOpenSource, onWa
               </Dialog.Root>
             </>}
           </div>}
+          {filter === 'saved' && legacyAvailable && <details className="video-filters">
+            <summary>Bookmarks from earlier versions</summary>
+            <p>Older bookmarks were shared across vaults. Copy only videos found in this vault. The original list stays on this Mac.</p>
+            <Button onClick={importBookmarks}>Copy matching bookmarks</Button>
+            {imported !== null && <p role="status">Added {imported} to this view.</p>}
+          </details>}
           <p className="video-bookmark-feedback" role="status">
             {bookmarkStorageError && 'Bookmarks could not be stored. Changes only apply to this view.'}
           </p>
