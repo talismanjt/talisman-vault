@@ -4,6 +4,7 @@ import { lstat, open, readdir, realpath } from 'node:fs/promises'
 import { basename, join, posix, resolve, sep } from 'node:path'
 import { parseDocument } from 'yaml'
 import { taskStatuses, type DailyBrief, type PlanningKind, type PlanningSource, type ProjectGraph, type TaskStatus, type VaultNote, type VaultSnapshot, type VaultTask, type WorkflowSummary } from '../shared/contracts.js'
+import { booksFolder, readBooks, type BookSource } from './books.js'
 import { humanVideoFolder, scanInsights, type InsightNote } from './insights.js'
 import { noteTags } from './note-tags.js'
 import { parsePlanningDraft, planningBody, planningId, planningRevision, planningRoot, planningWorkspaces } from './planning.js'
@@ -204,6 +205,7 @@ export async function scanVault(chosenRoot: string) {
   }
 
   const humanNotes: VaultNote[] = []
+  const bookSources: BookSource[] = []
   const humanVideoNotes: InsightNote[] = []
   const planningSources: PlanningSource[] = []
   for (const path of await markdownPaths('00 Human')) {
@@ -211,6 +213,7 @@ export async function scanVault(chosenRoot: string) {
     if (!item) continue
     const tags = noteTags(item.body, item.properties.tags)
     humanNotes.push(tags.length ? { ...item.record, tags } : item.record)
+    if (path.startsWith(`${booksFolder}/`)) bookSources.push({ ...item.record, properties: item.properties, tags })
     if (path.startsWith(`${humanVideoFolder}/`)) humanVideoNotes.push(item)
     if (/^00 Human\/\d+ - (?:Tags|Indexes|Source Material)\//.test(path)) continue
     const property = (name: string) => {
@@ -304,6 +307,7 @@ export async function scanVault(chosenRoot: string) {
     humanNotes,
     workflows: workflowRecords,
     brief,
+    books: readBooks(bookSources),
     planning,
     planningSources,
     projectGraphs,

@@ -25,6 +25,8 @@ Settings → About reads the running version from Electron. Packaging puts the p
 
 Settings → Storage & Memory shows a recovery preview for newly created backups. Counts come from the staged files used for the verified ZIP, not from a new vault scan. **Recover backup** extracts the recorded ZIP into a new folder outside the connected vault after native confirmation. It validates the archive directory, rejects traversal, symlinks, duplicates and encrypted entries, checks every file’s size and CRC, and keeps nothing if any check fails. Restoring individual files remains the owner’s manual decision in Obsidian. Human → Videos → Watch history can select records and open a read-only removal preview; removal itself is disabled until archiving and Undo are implemented and tested.
 
+The Human overview also has a book shelf from the read-only book index. Its covers come from Open Library in the renderer and are never written to the vault; tests intercept `openlibrary.org` and `covers.openlibrary.org`, and go offline to confirm the fallback. Tidbit pins live in local storage under a vault-specific key and are only written by **Save pins**.
+
 Verify the packaged executable with `TALISMAN_TEST_EXECUTABLE="/path/to/Talisman Vault.app/Contents/MacOS/Talisman Vault" pnpm test:desktop`. A packaged app runs without Node or pnpm installed separately. Release outputs stay outside Git and the application Graphify index.
 
 The app graph belongs to this repository. The Machine project graph is refreshed separately with the vault's project graph workflow.

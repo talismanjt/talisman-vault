@@ -47,6 +47,18 @@ export interface VideoRecord {
   watchDates: string[]
 }
 
+export const bookStatuses = ['Reading', 'Unread', 'Finished', 'Unknown'] as const
+export type BookStatus = (typeof bookStatuses)[number]
+
+export interface BookRecord {
+  path: string
+  title: string
+  author: string
+  status: BookStatus
+  genre?: string
+  topics: string[]
+}
+
 export interface HealthCheck {
   name: string
   status: 'passed' | 'warning' | 'failed' | 'unknown'
@@ -153,6 +165,7 @@ export interface VaultSnapshot {
   workflows: WorkflowSummary[]
   brief: DailyBrief | null
   videos: VideoRecord[]
+  books: BookRecord[]
   health: HealthCheck[]
   reviews: ReviewCard[]
   planning: Record<PlanningWorkspace, PlanningRecord[]>

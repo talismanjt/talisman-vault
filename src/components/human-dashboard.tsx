@@ -1,13 +1,17 @@
 import {
-  ArrowLeft, ArrowRight, BookOpen, ChevronDown, ExternalLink, Eye, EyeOff,
+  ArrowLeft, ArrowRight, ChevronDown, Clapperboard, ExternalLink, Eye, EyeOff,
   FileText, FolderOpen, ListTodo, Network, NotebookPen,
 } from 'lucide-react'
-import { useId, useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { VaultNote, VaultSnapshot } from '../../shared/contracts.js'
 import { markdownProse } from '../../shared/markdown.js'
 import { Button } from './ui/button'
+import keeper from '../assets/vault-keeper.svg'
 import { HumanTodayMedia } from './human-today-media'
+import { BookCover, ReadingShelf } from './reading-shelf'
 import { useCalendarDay } from '../hooks/use-calendar-day'
+import { useOnline } from '../hooks/use-online'
+import { parsePins, pinKey, starterTopics, subscribePins } from '../lib/tidbit-pins'
 import './human-dashboard.css'
 
 interface HumanDashboardProps {
@@ -234,9 +238,61 @@ function TopicCard({ topic, preview, onOpenSource }: { topic: Topic; preview: Va
   )
 }
 
+function usePinnedCount(vaultId: string) {
+  const key = pinKey(vaultId)
+  return useSyncExternalStore(subscribePins, () => {
+    try {
+      return parsePins(localStorage.getItem(key)).length
+    } catch {
+      return starterTopics.length
+    }
+  }, () => starterTopics.length)
+}
+
+function HeroThumb({ id }: { id: string }) {
+  const [failed, setFailed] = useState(false)
+  const valid = id.length === 11 && /^[A-Za-z0-9_-]+$/.test(id)
+  return <span className="overview-tile overview-thumb" aria-hidden="true">
+    {valid && !failed
+      ? <img src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`} alt="" loading="lazy" decoding="async"
+        referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+      : <Clapperboard />}
+  </span>
+}
+
+function HumanOverview({ snapshot, goals }: { snapshot: VaultSnapshot; goals: number }) {
+  const online = useOnline()
+  const pinned = usePinnedCount(snapshot.vaultId)
+  const watchDay = useCalendarDay('Asia/Manila')
+  const watched = snapshot.videos.filter(video => video.watchDates.includes(watchDay))
+  const reading = snapshot.books.filter(book => book.status === 'Reading').length
+  const now = new Date()
+  const hour = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Manila' }).format(now))
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  const date = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'Asia/Manila' }).format(now)
+  const stats = [['Goals today', goals], ['Watches today', watched.length], ['Books reading', reading], ['Pinned topics', pinned]] as const
+  const covers = snapshot.books.filter(book => book.status !== 'Unknown').slice(0, 3)
+  return (
+    <section className="human-surface overview-hero" aria-label="Today overview">
+      <div className="overview-copy">
+        <p className="overview-greeting">{greeting}</p>
+        <p className="overview-date"><time dateTime={watchDay}>{date}</time> · Asia/Manila</p>
+        <dl className="overview-stats">
+          {stats.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+        </dl>
+        {!online && <p className="muted">Offline · imagery is unavailable, everything else still works.</p>}
+      </div>
+      <div className="overview-mosaic" aria-hidden="true">
+        {covers.map(book => <span className="overview-tile overview-cover" key={book.path}><BookCover book={book} online={online} /></span>)}
+        {watched.slice(0, 2).map(video => <HeroThumb key={video.id} id={video.id} />)}
+        <span className="overview-tile overview-mark"><img src={keeper} alt="" /></span>
+      </div>
+    </section>
+  )
+}
+
 export function HumanDashboard({ snapshot, onOpenSource, onShowLibrary, onShowGraph, onShowPlanner, onShowVideos }: HumanDashboardProps) {
-  const { featured, topicCards, alternatives } = useMemo(() => organizeNotes(snapshot.humanNotes), [snapshot.humanNotes])
-  const readingId = useId()
+  const { topicCards, alternatives } = useMemo(() => organizeNotes(snapshot.humanNotes), [snapshot.humanNotes])
   const topicsId = useId()
   const planId = useId()
   const today = useCalendarDay()
@@ -244,6 +300,7 @@ export function HumanDashboard({ snapshot, onOpenSource, onShowLibrary, onShowGr
 
   return (
     <div className="human-dashboard">
+      <HumanOverview snapshot={snapshot} goals={goals.length} />
       <section className="human-surface" aria-labelledby={planId}>
         <div className="machine-section-header">
           <div><h2 id={planId}><ListTodo aria-hidden="true" size={20} />Today’s goals</h2>
@@ -259,17 +316,10 @@ export function HumanDashboard({ snapshot, onOpenSource, onShowLibrary, onShowGr
       <HumanTodayMedia key={snapshot.vaultId} snapshot={snapshot} onOpenSource={onOpenSource} onShowVideos={onShowVideos} />
       <div className="human-overview">
         <ReviewQueue key={`${snapshot.vaultName}:${snapshot.scannedAt}`} snapshot={snapshot} onOpenSource={onOpenSource} />
-        <section className="human-reading human-surface" aria-labelledby={readingId}>
-          <div className="human-section-heading">
-            <h2 id={readingId}><BookOpen aria-hidden="true" /> Keep reading</h2>
-          </div>
-          {featured ? <NotePreview note={featured} onOpenSource={onOpenSource} />
-            : <p className="muted">No Human notes were found in this scan.</p>}
-          <div className="human-actions human-reading-actions">
-            <Button variant="outline" onClick={onShowLibrary}><FolderOpen aria-hidden="true" /> Browse library</Button>
-            <Button variant="outline" onClick={onShowGraph}><Network aria-hidden="true" /> Open graph</Button>
-          </div>
-        </section>
+        <ReadingShelf books={snapshot.books} onOpenSource={onOpenSource} footer={<>
+          <Button variant="outline" onClick={onShowLibrary}><FolderOpen aria-hidden="true" /> Browse library</Button>
+          <Button variant="outline" onClick={onShowGraph}><Network aria-hidden="true" /> Open graph</Button>
+        </>} />
       </div>
       <section className="human-explore" aria-labelledby={topicsId}>
         <div className="human-section-heading">

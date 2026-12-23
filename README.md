@@ -12,7 +12,7 @@
 
 | Workspace | What you can do |
 | --- | --- |
-| **Today & Health** | Start with Human’s daily goals, tidbits from tagged notes and today’s recorded watches; switch to Machine for current project work and dated health evidence. |
+| **Today & Health** | Start with an overview of Human’s daily goals, refreshable tidbits from tagged notes, today’s recorded watches and a suggested reading shelf with online book covers; switch to Machine for current project work and dated health evidence. |
 | **Kanban** | Filter **Next**, **Now**, **Blocked**, and **Done** by project. Inspect a task, see its project workflow, and open the original note in Obsidian. |
 | **Human Library** | Browse read-only personal Markdown notes and use `⌘K` to find sources. |
 | **Planner** | Create, edit, move and archive tasks, goals, projects, needs, wants and things. Link Human notes or create separate cards from source checkboxes. |
@@ -21,7 +21,7 @@
 | **Knowledge graph** | Explore links among indexed notes in each workspace. |
 | **Settings** | Configure appearance, notifications, backups, recovery and source sync. About shows the running build, offline help, release notes and licensing. Open with `⌘,`. |
 
-Obsidian Markdown remains the source of truth. Planner changes are restricted to `01 Machine/Planner`; remove archives a copy outside the active boards. `00 Human` stays read-only. The project Kanban and scheduler integration still use recorded evidence; they do not run scripts or modify schedules.
+Book covers and video thumbnails load from the internet when available and always fall back to local placeholders; no images are added to the vault. Obsidian Markdown remains the source of truth. Planner changes are restricted to `01 Machine/Planner`; remove archives a copy outside the active boards. `00 Human` stays read-only. The project Kanban and scheduler integration still use recorded evidence; they do not run scripts or modify schedules.
 
 ## Install on macOS
 
