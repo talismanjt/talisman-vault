@@ -198,7 +198,13 @@ export interface StorageReport {
   scannedAt: string
 }
 
-export interface BackupResult { path: string; bytes: number; createdAt: string }
+export interface BackupResult {
+  path: string
+  bytes: number
+  createdAt: string
+  contents?: { name: string; bytes: number; files: number; markdown: number }[]
+  excludedEntries?: number
+}
 
 export interface RepositoryStatus {
   path: string

@@ -202,6 +202,16 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
         </Panel>
         <Panel title="Backup & Recovery" description="Save a verified archive of eligible Human and Machine content to a folder outside Obsidian. Hidden, credential-like and generated cache paths are excluded.">
           <p className="muted">{backup ? `Last backup: ${date(backup.createdAt)} · ${size(backup.bytes)}` : 'No backup recorded on this Mac.'}</p>
+          {backup && <details className="settings-disclosure">
+            <summary>Recovery preview</summary>
+            <p className="muted">Recorded when the last ZIP passed its integrity check. This preview does not inspect the current vault or restore any files.</p>
+            {backup.contents ? <>
+              <dl className="settings-values">{backup.contents.map(group => <div key={group.name}>
+                <dt>{group.name}</dt><dd>{group.files} files · {group.markdown} Markdown · {size(group.bytes)} before compression</dd>
+              </div>)}</dl>
+              <p className="muted">{backup.excludedEntries ?? 0} excluded entries within Human and Machine. An excluded folder counts once. Vault configuration and other top-level folders are outside the archive’s scope.</p>
+            </> : <p className="muted">This older backup has no recorded content counts. Create a new backup for a preview.</p>}
+          </details>}
           <div className="settings-actions">
             <Button variant="primary" disabled={!!busy || !snapshot} onClick={() => void run('Creating backup', async () => {
               const result = await api.backup()

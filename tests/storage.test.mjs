@@ -87,6 +87,16 @@ test('reports the complete logical footprint but archives only eligible Human an
   assert.equal(backup.bytes, info.size)
   assert.equal(info.mode & 0o777, 0o600)
   assert.ok(Number.isFinite(Date.parse(backup.createdAt)))
+  assert.equal(backup.excludedEntries, notArchived.length - 2 + 3)
+  assert.deepEqual(backup.contents, ['00 Human', '01 Machine'].map(name => {
+    const included = Object.entries(contents).filter(([path]) => path.startsWith(`${name}/`))
+    return {
+      name,
+      files: included.length,
+      markdown: included.filter(([path]) => /\.m(?:d|arkdown)$/i.test(path)).length,
+      bytes: included.reduce((total, [, content]) => total + Buffer.byteLength(content), 0),
+    }
+  }))
   await run('/usr/bin/unzip', ['-tqq', backup.path])
   const listing = (await run('/usr/bin/bsdtar', ['-tf', backup.path])).stdout.trim().split('\n')
   assert.deepEqual(listing.filter(path => !path.endsWith('/')).map(path => path.normalize('NFC')).sort(),

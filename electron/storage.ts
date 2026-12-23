@@ -201,10 +201,18 @@ export async function createBackup(chosenRoot: string, destinationFolder: string
   try {
     const staged = await scratch(local, 'talisman-vault-content-')
     staging = staged
+    const contents: Group[] = []
+    let excludedEntries = 0
     for (const side of sides) {
+      const group: Group = { name: side, bytes: 0, files: 0, markdown: 0 }
       await mkdir(join(staged.path, side), { mode: 0o700 })
-      await walk(join(root, side), () => undefined, (source, info) =>
-        stageFile(source, join(staged.path, relative(root, source)), info), true)
+      await walk(join(root, side), () => excludedEntries++, async (source, info, isMarkdown) => {
+        await stageFile(source, join(staged.path, relative(root, source)), info)
+        group.bytes += Number(info.size)
+        group.files++
+        if (isMarkdown) group.markdown++
+      }, true)
+      contents.push(group)
     }
     await recheck(originalRoot)
     const checked = await outsideFolder(destinationFolder, root, rootInfo, chosenRoot)
@@ -234,7 +242,7 @@ export async function createBackup(chosenRoot: string, destinationFolder: string
     const path = join(destination.path, `Talisman-Vault-${createdAt.replace(/[:.]/gu, '-')}-${randomUUID()}.zip`)
     // Same filesystem: the final name becomes visible only after the complete ZIP has passed verification.
     await rename(archive, path)
-    return { path, bytes: Number(verified.size), createdAt }
+    return { path, bytes: Number(verified.size), createdAt, contents, excludedEntries }
   } catch (error) {
     throw new Error('Backup failed. No new ZIP was published. Check file access and available disk space, then try again.', { cause: error })
   } finally {

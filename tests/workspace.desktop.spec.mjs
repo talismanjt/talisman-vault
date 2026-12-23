@@ -129,6 +129,8 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     }, profile)
     await page.getByRole('button', { name: 'Backup now' }).click()
     await expect(page.getByText('Archive created and checked.')).toBeVisible()
+    await page.getByText('Recovery preview', { exact: true }).click()
+    await expect(page.getByText(/\d+ files · \d+ Markdown · .* before compression/)).toHaveCount(2)
     const archive = (await readdir(profile)).find(name => name.endsWith('.zip'))
     expect(archive).toBeDefined()
     if (process.platform === 'darwin') {
