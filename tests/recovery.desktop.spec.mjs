@@ -77,6 +77,7 @@ test('compact Planner restores lane, focus and scroll across workspaces, Today a
     }
     await go('Machine')
     await go('Planner')
+    await expect(page.getByRole('heading', { name: 'Planner', level: 1, exact: true })).toBeFocused()
     await expect(search()).toHaveValue('')
     await expect(lane()).toHaveValue('Inbox')
     await go('Human')

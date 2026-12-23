@@ -139,6 +139,7 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     await expect(page.getByRole('list', { name: 'Workflow stages' })).toBeVisible()
     await page.getByRole('button', { name: 'Knowledge graph', exact: true }).click()
     await page.getByRole('button', { name: 'Review links' }).click()
+    await expect(page.getByRole('heading', { level: 2, name: 'Review links' })).toBeFocused()
     await page.getByText('Project manifests · Differences in 1 of 1').press('Enter', { timeout: 5000 })
     await expect(page.getByText('Notebook · Markdown differs', { exact: true })).toBeVisible()
     await page.getByRole('searchbox', { name: /Search Machine notes/ }).fill('Waiting for review')
