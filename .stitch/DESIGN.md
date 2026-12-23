@@ -36,6 +36,8 @@ Primary buttons are solid olive; secondary actions use thin borders and quiet ut
 
 Match the local shadcn/ui New York components. Use 34 px fields and actions by default and 40 px for prominent controls. Align each row across themes. Use plain text for totals. Below 640 px of workspace width, show a single Planner view picker. Keep Move visible beside status. Show active Library filters even with the five choices collapsed.
 
+Use the same tab selection, search icon placement, error feedback and scrollable dialog frame in both workspaces. Keep the different Today layouts. Distinguish destructive actions by wording and color and start removal previews with Cancel focused.
+
 ## 5. Layout
 Keep a 202 px labeled sidebar, collapsible to 58 px, a 56 px command bar and a 24 px inset. Content is capped at 1540 px. At 1120 px the current inspector sits beside the main area. At narrow widths bring reading content into view immediately and preserve a route back to the list. Respect reduced motion; existing state transitions use 100 ms, entry 200 ms and exit 140 ms.
 

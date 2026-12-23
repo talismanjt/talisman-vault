@@ -67,7 +67,9 @@ Press `⌘K` to search, `⌘N` to capture a card and `⌘,` for Settings. In 2.7
 
 In the [2.8.1 development build](docs/releases/v2.8.1.md), **Human → Videos** lets you browse by subject, preview a clip, save a personal take and remove one dated watch with Undo.
 
-The [2.8.0 development build](docs/releases/v2.8.0.md) introduces shared Planner and Library controls. The screenshots above show the published 2.7.0 release.
+The [2.8.0 development build](docs/releases/v2.8.0.md) brings shared controls to both workspaces. The screenshots above show the published 2.7.0 release.
+
+Start a screen in `src/modules/<feature>` and expose it through `index.ts`. Connect its route in `src/app`. The shell, shared controls and local shadcn/ui components live in `src/components`. See [Architecture](docs/Architecture.md) and [Development](docs/Development.md) for the boundaries and checks.
 
 Use Node.js 22.24.0 and pnpm 12.30.1. This checkout uses Electron 45, React 19, TypeScript 6, Vite 8, Tailwind CSS 4 and Radix-based shadcn/ui components. See [package.json](package.json) for exact versions.
 

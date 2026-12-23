@@ -31,6 +31,7 @@ The app leaves original Human notes untouched. It saves editable Planner cards a
 - **Machine → Today** shows dated work and the records behind it. Change the date to inspect a different day.
 - Press `⌘K` to search indexed content. Open a result to see its source. Press `Esc` to dismiss search.
 - Press `⌘N` to capture a card in the current workspace. Press `⌘,` for Settings. You can read this guide in **About** even with no vault connected.
+- In Settings, use Up and Down when the sections run down the side. Use Left and Right when they run across the top. Home and End jump to the first and last sections.
 
 ## Read and edit in Obsidian
 

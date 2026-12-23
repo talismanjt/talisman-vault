@@ -5,6 +5,7 @@ import { useId, useMemo, useSyncExternalStore } from 'react'
 import type { PlanningRecord, VaultNote, VaultSnapshot } from '../../../shared/contracts.js'
 import { createLinkResolver, linkedTargets } from '../../../shared/graph.js'
 import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/shared/feedback'
 import { HumanTodayMedia } from './human-today-media'
 import { ReadingShelf } from './reading-shelf'
 import { Headland } from './headland'
@@ -278,7 +279,7 @@ export function HumanDashboard(props: HumanDashboardProps) {
               <li className="human-surface human-topic" key={note.path}><NotePreview note={note} onOpenSource={onOpenSource} /></li>
             ))}
           </ul>
-        ) : <p className="human-surface human-empty muted">No linked topics were found in your Human notes.</p>}
+        ) : <EmptyState className="human-surface human-empty muted">No linked topics were found in your Human notes.</EmptyState>}
         {otherTopics.length > 0 && <details className="human-related human-surface">
           <summary><ChevronDown size={15} aria-hidden="true" />{topicCards.length ? 'More topics' : 'Topic notes'} · {otherTopics.length}</summary>
           <ul>{otherTopics.map(topic => <li key={topic.note.path}>

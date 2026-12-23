@@ -11,6 +11,7 @@ import { shiftDay } from '../../../shared/scheduling'
 import { excerpt } from './records'
 import { dayLabel, weekday } from '@/lib/calendar'
 import { HealthBadge } from '@/modules/health'
+import { EmptyState } from '@/components/shared/feedback'
 import { Button } from '@/components/ui/button'
 import './machine-dashboard.css'
 
@@ -53,7 +54,7 @@ function AgendaGroup({ label, icon: Icon, items, selected, onSelect, action, emp
     <div className="machine-section-header">
       <h2><Icon size={17} aria-hidden="true" />{label}</h2>{action}
     </div>
-    {!items.length && <p className="agenda-empty">{empty}</p>}
+    {!items.length && <EmptyState className="agenda-empty">{empty}</EmptyState>}
     {items.slice(0, limit).map(item => (
       <Button variant="item" key={item.key} type="button" className="agenda-row" aria-pressed={selected === item.key}
         aria-controls="agenda-preview" onClick={event => onSelect(item.key, event.currentTarget)}>
