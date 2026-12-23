@@ -2,6 +2,8 @@ import { Check } from 'lucide-react'
 import { useId, useState } from 'react'
 import type { VideoRecord } from '../../../shared/contracts.js'
 import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
+import { EmptyState, ErrorMessage } from '@/components/shared/feedback'
 import { validYouTubeId } from './preferences'
 import { SummaryRequest, Thumbnail, type useVideoActivity } from './preferences-ui'
 import { opinionLimit, type Take } from './takes'
@@ -70,12 +72,12 @@ function MyTake({ take, onSave, onDirty }: Pick<VideoPreviewProps, 'onSave' | 'o
           onClick={() => edit({ ...draft, status: '' })}>Clear</Button>
       </div>
       <label htmlFor={opinion}>Your opinion</label>
-      <textarea id={opinion} className="control-field" rows={2} maxLength={opinionLimit}
+      <Textarea id={opinion} rows={2} maxLength={opinionLimit}
         placeholder="What did you think?" value={draft.opinion}
         onChange={event => edit({ ...draft, opinion: event.target.value })} />
       <div className="video-take-row">
         {feedback === 'error'
-          ? <p role="alert">Could not save your take on this Mac. Try again.</p>
+          ? <ErrorMessage>Could not save your take on this Mac. Try again.</ErrorMessage>
           : <p role="status">{feedback === 'saved' ? 'Saved on this Mac.' : 'Only on this Mac. Does not change watch history.'}</p>}
         <Button variant="primary" aria-disabled={!dirty} onClick={save}>Save</Button>
       </div>
@@ -100,14 +102,14 @@ export function VideoPreview({ video, category, day, activity, take, onRetry, on
           <h3>About this video</h3>
           {about
             ? <p className="video-reader-text">{about}</p>
-            : <p className="video-reader-no-text">No summary or insight recorded.</p>}
+            : <EmptyState className="video-reader-no-text">No summary or insight recorded.</EmptyState>}
           {!summary && validYouTubeId(video.id) && <SummaryRequest activity={activity} video={video} />}
         </div>
       </div>
       {take ? <MyTake take={take} onSave={onSave} onDirty={onDirty} /> :
         <section className="video-reader-section">
           <h3>My take</h3>
-          <p role="alert">Could not read your saved opinion on this Mac.</p>
+          <ErrorMessage>Could not read your saved opinion on this Mac.</ErrorMessage>
           <Button onClick={onRetry}>Retry My take</Button>
         </section>}
       {sections.map(([key, label]) => {

@@ -66,6 +66,7 @@
 }
 
 .video-types .toggle-group .button[data-state="on"] {
+  border-color: transparent;
   background: var(--primary);
   color: var(--on-primary);
 }
@@ -107,8 +108,9 @@
 .video-discard.video-removal { z-index: 8; }
 
 @container video-library (max-width: 640px) {
-  .video-toolbar .video-search { flex-basis: 100%; }
-  .video-toolbar .video-layout { margin-inline-start: auto; }
+  .video-toolbar { reading-flow: flex-visual; }
+  .video-toolbar .video-search { order: 1; flex-basis: 100%; }
+  .video-toolbar select { margin-inline-start: auto; }
   .video-types { align-items: start; }
   .video-types .button { padding-inline: 7px; }
 }

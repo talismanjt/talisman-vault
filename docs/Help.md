@@ -85,7 +85,7 @@ Choose **View video** or **Read summary** for a preview and any saved descriptio
 
 Open **Saved** to revisit bookmarks. When upgrading, choose **More video options → Bookmarks from earlier versions → Copy matching bookmarks** to bring matching items into this vault. The older shared list stays intact.
 
-1. Open **Watch history** and choose the trash icon for one watch. For several, choose **Select** and then **Preview removal**. Review the titles and Manila dates, including hidden selections. Each record represents a video on one day.
+1. Open **Watch history** and choose the trash icon for one watch. For several, choose **Select** and then **Preview removal**. Review the titles and Manila dates, including hidden selections. Each record represents a video on one day. The preview starts on **Cancel**. Escape returns to your selection.
 2. With a compatible importer, confirm removal to update Machine history and generated logs. Same-day re-import is suppressed. A watch on a later day can still appear.
 3. Choose **Undo** immediately or **Removed watches → Undo removal** to restore records after restarting.
 
