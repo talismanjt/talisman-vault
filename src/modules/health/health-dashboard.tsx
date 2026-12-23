@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/shared/feedback'
 import { ArrowRight, CircleCheck, CircleHelp, CircleX, ExternalLink, TriangleAlert } from 'lucide-react'
 import type { HealthCheck, VaultSnapshot } from '../../../shared/contracts.js'
 import { Button } from '@/components/ui/button'
@@ -17,7 +18,7 @@ export function HealthBadge({ status }: { status: HealthCheck['status'] }) {
 }
 
 function ReportChecks({ checks, onOpenSource }: { checks: HealthCheck[]; onOpenSource?: (path: string) => void }) {
-  if (!checks.length) return <p className="check-empty">No health report was found in the connected vault.</p>
+  if (!checks.length) return <EmptyState className="check-empty">No health report was found in the connected vault.</EmptyState>
   return (
     <ul className="check-list">
       {checks.map((check, index) => (
@@ -55,14 +56,14 @@ export function HealthDashboard({ snapshot, onOpenSource, onShowBoard, onShowOpe
       </section>
       <section className="machine-surface" aria-labelledby="blocked-health">
         <div className="machine-section-header">
-          <h2 id="blocked-health">Blocked tasks</h2><Badge variant="outline">{blocked.length}</Badge>
+          <h2 id="blocked-health">Blocked tasks</h2><span className="count mono">{blocked.length}</span>
         </div>
         {blocked.length > 0 ? <ul className="check-list">{blocked.map(task => (
           <li key={task.path}>
             <div><strong>{task.title}</strong><p>{task.project}</p></div>
             <Button variant="ghost" onClick={() => onShowBoard(task.path)}>Inspect task <ArrowRight /></Button>
           </li>
-        ))}</ul> : <p className="check-empty">No indexed tasks are marked Blocked.</p>}
+        ))}</ul> : <EmptyState className="check-empty">No indexed tasks are marked Blocked.</EmptyState>}
       </section>
     </div>
   )

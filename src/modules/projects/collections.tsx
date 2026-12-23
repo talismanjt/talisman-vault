@@ -1,3 +1,5 @@
+import { EmptyState } from '@/components/shared/feedback'
+import { Button } from '@/components/ui/button'
 import { CheckCircle2, Circle, CircleAlert, Clock3 } from 'lucide-react'
 import { taskStatuses, type TaskStatus, type VaultTask } from '../../../shared/contracts.js'
 import type { Selection } from '@/lib/workspace'
@@ -39,16 +41,16 @@ export function Board({ tasks, project, selectedPath, onSelect }: BoardProps) {
                 <ul className="lane-cards">
                   {cards.map((task) => (
                     <li key={task.path}>
-                      <button className="task-card" type="button" aria-pressed={selectedPath === task.path} data-task-path={task.path}
+                      <Button variant="item" className="task-card" type="button" aria-pressed={selectedPath === task.path} data-task-path={task.path}
                         aria-describedby={`lane-${status}`}
                         onClick={() => onSelect({ kind: 'task', path: task.path })}>
                         <strong>{task.title}</strong>
                         <span className="project-tag">{task.project}</span>
-                      </button>
+                      </Button>
                     </li>
                   ))}
                 </ul>
-              ) : <p className="lane-empty">No {status.toLowerCase()} tasks</p>}
+              ) : <EmptyState className="lane-empty">No {status.toLowerCase()} tasks</EmptyState>}
             </section>
           )
         })}

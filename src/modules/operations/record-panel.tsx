@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/shared/feedback'
 import { Cable, ExternalLink, LockKeyhole } from 'lucide-react'
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { VaultSnapshot } from '../../../shared/contracts.js'
@@ -58,7 +59,7 @@ export function RecordPanel({ view, snapshot, onOpenSource }: {
         </span>}
       </div>
       {!records.length ? (
-        <p className="wc-record-empty">{view === 'history' ? 'No run evidence indexed.' : 'No workflows indexed.'}</p>
+        <EmptyState className="wc-record-empty">{view === 'history' ? 'No run evidence indexed.' : 'No workflows indexed.'}</EmptyState>
       ) : (
         <ul role="list" aria-label={section.title}>
           {records.slice(0, limit).map((record, index) => (

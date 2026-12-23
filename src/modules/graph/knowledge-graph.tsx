@@ -1,4 +1,8 @@
-import { ExternalLink, Minus, Network, Plus, Search } from 'lucide-react'
+import { EmptyState } from '@/components/shared/feedback'
+import { Checkbox } from '@/components/ui/choice'
+import { NativeSelect } from '@/components/ui/native-select'
+import { ExternalLink, Minus, Network, Plus } from 'lucide-react'
+import { SearchField } from '@/components/shared/search-field'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { VaultNote, VaultSnapshot } from '../../../shared/contracts.js'
 import { buildGraph, connectionsFor, direction, sharedNeighbors, type NoteGraph } from '../../../shared/graph.js'
@@ -176,7 +180,7 @@ function NoteMap({ graph, notes, center, selected, strong, onSelect }: MapProps)
     <figure className="knowledge-diagram">
       <div className="knowledge-toolbar">
         <span>{visible === null ? 'Drawing map…' : `${visible} visible`}</span>
-        <label><input type="checkbox" checked={labels} onChange={event => setLabels(event.target.checked)} /> Labels</label>
+        <label><Checkbox checked={labels} onChange={event => setLabels(event.target.checked)} /> Labels</label>
         <div className="knowledge-source-actions">
           <Button size="icon" aria-label="Zoom out" disabled={view.zoom <= .5} onClick={() => zoom(.5)}><Minus /></Button>
           <Button onClick={() => setView(initialView)}>Reset · {Math.round(view.zoom * 100)}%</Button>
@@ -243,10 +247,10 @@ function NoteRow({ note, detail, onClick, selected }: {
 }) {
   return (
     <li>
-      <button type="button" className="note-row" aria-pressed={selected} onClick={onClick}>
+      <Button variant="item" type="button" className="note-row" aria-pressed={selected} onClick={onClick}>
         <span className="row-label"><strong>{note.title}</strong><small>{detail}</small>
           <small className="mono muted">{note.path}</small></span>
-      </button>
+      </Button>
     </li>
   )
 }
@@ -311,8 +315,8 @@ function GraphWorkspace({ snapshot, workspace, onOpenSource, onReadNote }: Knowl
         </header>
         <div className="knowledge-toolbar">
           <label className="knowledge-query">
-            <span><Search aria-hidden="true" size={14} /> Search {workspace} notes by title or path</span>
-            <input type="search" value={query} placeholder="Title, path, tag or alias" onChange={event => {
+            <span>Search {workspace} notes by title or path</span>
+            <SearchField value={query} placeholder="Title, path, tag or alias" onChange={event => {
               if (center) { setCenters([]); setFilter('all') }
               setQuery(event.target.value)
               setListPage(0)
@@ -321,7 +325,7 @@ function GraphWorkspace({ snapshot, workspace, onOpenSource, onReadNote }: Knowl
           </label>
           <label className="project-filter">
             <span>{center ? 'Direction' : 'Filter'}</span>
-            <select value={filter} onChange={event => {
+            <NativeSelect value={filter} onChange={event => {
               setFilter(event.target.value)
               setListPage(0)
               setLinkPage(0)
@@ -336,7 +340,7 @@ function GraphWorkspace({ snapshot, workspace, onOpenSource, onReadNote }: Knowl
                 <option value="isolates">Isolates</option>
                 <option value="unresolved">Unresolved links</option>
               </>}
-            </select>
+            </NativeSelect>
           </label>
           <div className="knowledge-source-actions">
             <Button aria-pressed={!center && !listOnly} onClick={() => {
@@ -459,8 +463,8 @@ function GraphWorkspace({ snapshot, workspace, onOpenSource, onReadNote }: Knowl
             </div>
           </aside>
         </div>
-      ) : <div className="panel"><p className="empty-copy">{graph.notes.size ? 'No notes match these filters.'
-        : `No ${workspace} notes are indexed.`}</p></div>}
+      ) : <div className="panel"><EmptyState>{graph.notes.size ? 'No notes match these filters.'
+        : `No ${workspace} notes are indexed.`}</EmptyState></div>}
     </div>
   )
 }

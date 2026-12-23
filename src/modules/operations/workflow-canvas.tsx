@@ -1,5 +1,5 @@
-import { Cable, ChevronRight, Clock3, ExternalLink, FileText, History, LockKeyhole, ScrollText, Search, Workflow } from 'lucide-react'
-import { Tabs } from 'radix-ui'
+import { Cable, ChevronRight, Clock3, ExternalLink, FileText, History, LockKeyhole, ScrollText, Workflow } from 'lucide-react'
+import { Tabs } from '@/components/ui/tabs'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { VaultSnapshot, WorkflowSummary } from '../../../shared/contracts.js'
 import type { Selection } from '@/lib/workspace'
@@ -7,7 +7,7 @@ import { RecordPanel } from './record-panel'
 import { isRunReport, noteField } from './records'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { SearchField } from '@/components/shared/search-field'
 import './workflow-canvas.css'
 
 interface WorkflowCanvasProps {
@@ -165,7 +165,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     <Tabs.Root key={props.snapshot.vaultId} value={view} onValueChange={setView} className="wc-container">
       <Tabs.List className="wc-tabs" aria-label="Operations views">
         {views.map(([view, label, Icon]) => (
-          <Tabs.Trigger key={view} value={view} className="button button-ghost">
+          <Tabs.Trigger key={view} value={view}>
             <Icon aria-hidden="true" />{label}
           </Tabs.Trigger>
         ))}
@@ -207,13 +207,10 @@ function Canvas({ snapshot, selectedPath, onSelect, onOpenSource }: WorkflowCanv
         <section className="wc-picker" aria-labelledby={`${id}-workflows`}>
           <header className="wc-picker-header">
             <h2 id={`${id}-workflows`}>Workflow index</h2>
-            <Badge variant="outline" className="mono" aria-label={`${workflows.length} workflows indexed`}>{workflows.length}</Badge>
+            <span className="count mono" aria-label={`${workflows.length} workflows indexed`}>{workflows.length}</span>
           </header>
-          <div className="wc-filter">
-            <Search size={16} aria-hidden="true" />
-            <Input ref={filterInput} aria-label="Filter workflows by name or project" placeholder="Filter workflows" type="search"
-              value={filter} onChange={event => setFilter(event.target.value)} />
-          </div>
+          <SearchField className="wc-filter" ref={filterInput} aria-label="Filter workflows by name or project"
+            placeholder="Filter workflows" value={filter} onChange={event => setFilter(event.target.value)} />
           <p className="sr-only" role="status">{query ? `${visible.length} matching workflows.` : `${workflows.length} workflows indexed.`}</p>
           {visible.length ? (
             <ul className="wc-picker-list" role="list">

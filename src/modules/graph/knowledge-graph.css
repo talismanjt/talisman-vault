@@ -2,16 +2,6 @@
 .knowledge-graph .panel-header { flex-wrap: wrap; padding-block: 10px; }
 .knowledge-graph h2, .knowledge-graph p, .knowledge-evidence { overflow-wrap: anywhere; min-width: 0; }
 .knowledge-query { display: grid; flex: 1 1 16rem; min-width: 0; gap: 5px; color: var(--muted); }
-.knowledge-query span { display: flex; align-items: center; gap: 5px; }
-.knowledge-query input {
-  min-height: 34px;
-  min-width: 0;
-  padding-inline: 9px;
-  color: var(--foreground);
-  border: 1px solid var(--border-control);
-  border-radius: 6px;
-  background: var(--card);
-}
 .knowledge-toolbar, .knowledge-source-actions, .knowledge-pagination {
   display: flex;
   align-items: center;

@@ -8,22 +8,9 @@
 
 .wc-container { container: workflow-layout / inline-size; min-width: 0; }
 .wc-tabs {
-  display: flex;
-  flex-wrap: wrap;
   width: fit-content;
   max-width: 100%;
-  padding: 4px;
   margin-block-end: 12px;
-  gap: 4px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--wc-panel);
-}
-.wc-tabs .button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; }
-.wc-tabs .button[aria-selected="true"] {
-  color: var(--primary);
-  background: var(--selection);
-  border-color: var(--primary);
 }
 .wc-records {
   overflow-wrap: anywhere;
@@ -51,7 +38,7 @@
 .wc-record-path { color: var(--muted); }
 .wc-record-empty { padding: 16px; }
 .wc-records li { border-block-start: 1px solid var(--line); }
-.wc-records li .button { min-height: 44px; color: var(--primary); }
+.wc-records li .button { color: var(--primary); }
 .wc-record-path { margin-block-start: 4px; }
 .wc-records code { display: inline-block; max-width: 100%; margin: 4px 6px 0 0; background: var(--wc-node); padding: 3px 6px; border-radius: 4px; }
 .wc-connections,
@@ -94,9 +81,7 @@
 .wc-picker-header h2,
 .wc-details-header h3 { font-size: 16px; line-height: 1.25; }
 .wc-picker-header .mono { color: var(--muted); }
-.wc-filter { position: relative; margin: 2px 12px 6px; }
-.wc-filter > svg { position: absolute; inset-inline-start: 11px; inset-block-start: 14px; color: var(--muted); pointer-events: none; }
-.wc-filter input { min-height: 44px; padding-inline-start: 34px; }
+.wc-filter { margin: 2px 12px 6px; }
 
 .wc-picker-list {
   display: grid;
@@ -269,7 +254,7 @@
 .wc-details dt { color: var(--muted); font-size: 12px; }
 .wc-details dd { margin: 3px 0 0; overflow-wrap: anywhere; }
 .wc-details .button,
-.wc-picker-empty .button { min-height: 44px; max-width: 100%; text-align: start; }
+.wc-picker-empty .button { max-width: 100%; text-align: start; }
 .wc-empty { display: grid; gap: 8px; justify-items: start; padding: 24px; }
 .wc-empty h2 { font-size: 20px; }
 .wc-empty p { color: var(--muted); }

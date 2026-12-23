@@ -1,3 +1,5 @@
+import { EmptyState } from '@/components/shared/feedback'
+import { NativeSelect } from '@/components/ui/native-select'
 import { ArrowRight, ExternalLink, Folder } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { taskStatuses, type TaskStatus, type VaultSnapshot, type VaultTask } from '../../../shared/contracts.js'
@@ -70,7 +72,7 @@ function ProjectSection({ project, onShowBoard, onOpenSource }: {
                   </li>
                 ))}
               </ul>
-            ) : <p className="project-overview-empty muted">No {status.toLowerCase()} tasks</p>}
+            ) : <EmptyState className="project-overview-empty muted">No {status.toLowerCase()} tasks</EmptyState>}
           </section>
         ))}
       </div>
@@ -91,10 +93,10 @@ export function Projects({ snapshot, onShowBoard, onOpenSource }: ProjectsProps)
         {projects.length > 0 && (
           <label className="project-filter">
             <span>Project</span>
-            <select value={active?.name ?? ''} onChange={(event) => setFilter(event.target.value)}>
+            <NativeSelect value={active?.name ?? ''} onChange={(event) => setFilter(event.target.value)}>
               <option value="">All projects</option>
               {projects.map(({ name }) => <option key={name} value={name}>{name}</option>)}
-            </select>
+            </NativeSelect>
           </label>
         )}
         <Button variant="primary" onClick={() => onShowBoard(undefined, active?.name)}>Open Kanban <ArrowRight /></Button>
@@ -105,7 +107,7 @@ export function Projects({ snapshot, onShowBoard, onOpenSource }: ProjectsProps)
       {shown.map((project) => (
         <ProjectSection key={project.name} project={project} onShowBoard={path => onShowBoard(path, active?.name)} onOpenSource={onOpenSource} />
       ))}
-      {!projects.length && <div className="panel"><p className="empty-copy">No Machine project task notes were indexed in this vault.</p></div>}
+      {!projects.length && <div className="panel"><EmptyState>No Machine project task notes were indexed in this vault.</EmptyState></div>}
       <p className="project-overview-coverage muted">Task notes set status. The project index sets order. Projects without tasks stay visible.</p>
     </div>
   )

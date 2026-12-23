@@ -3,13 +3,15 @@ import { Slot } from 'radix-ui'
 import type { ComponentProps } from 'react'
 import { cn } from '../../lib/utils'
 
-const buttonVariants = cva('button inline-flex items-center justify-center gap-2', {
+const buttonVariants = cva('', {
   variants: {
     variant: {
       primary: 'button-primary',
       outline: 'button-outline',
       ghost: 'button-ghost',
       destructive: 'button-destructive',
+      item: 'button-item',
+      link: 'button-link',
     },
     size: {
       default: '',
@@ -30,7 +32,8 @@ export function Button({ asChild, variant, size, className, type, ...props }: Bu
     <Component
       data-slot="button"
       type={asChild ? undefined : (type ?? 'button')}
-      className={cn(buttonVariants({ variant, size }), className)}
+      className={cn(variant !== 'item' && variant !== 'link' && 'button inline-flex items-center justify-center gap-2',
+        buttonVariants({ variant, size }), className)}
       {...props}
     />
   )

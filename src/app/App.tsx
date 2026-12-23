@@ -6,6 +6,8 @@ import { Board, Projects } from '@/modules/projects'
 import { SearchDialog } from '@/modules/search'
 import { Shell } from '@/components/shell/shell'
 import { Button } from '@/components/ui/button'
+import { NativeSelect } from '@/components/ui/native-select'
+import { ErrorMessage } from '@/components/shared/feedback'
 import { VideoLibrary } from '@/modules/videos'
 import { HealthDashboard } from '@/modules/health'
 import { useWorkspace } from './use-workspace'
@@ -60,10 +62,10 @@ export function App() {
           {snapshot && view.page === 'kanban' && (
             <label className="project-filter">
               <span>Project</span>
-              <select value={activeProject} onChange={event => filterProject(event.target.value)}>
+              <NativeSelect value={activeProject} onChange={event => filterProject(event.target.value)}>
                 <option value="">All projects</option>
                 {projects.map((project) => <option key={project} value={project}>{project}</option>)}
-              </select>
+              </NativeSelect>
             </label>
           )}
         </header>
@@ -71,7 +73,7 @@ export function App() {
           {operation && <p className="notice" role="status">
             {operation === 'chooseVault' ? 'Choosing a vault…' : operation === 'refresh' ? 'Refreshing the vault…' : 'Reading the saved vault…'}
           </p>}
-          {error && <p className="notice notice-error" role="alert"><TriangleAlert size={16} aria-hidden="true" />{error}</p>}
+          {error && <ErrorMessage className="notice notice-error">{error}</ErrorMessage>}
           {snapshot?.diagnostics?.length ? <details className="scan-issues">
             <summary>Vault scan · {snapshot.diagnostics.length} {snapshot.diagnostics.length === 1 ? 'issue' : 'issues'} to review</summary>
             <ul>{snapshot.diagnostics.map(({ path, reason }, index) =>
