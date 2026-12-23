@@ -31,8 +31,32 @@ env:
   APPROVED_SHA: ${{ inputs.commit }}
 
 jobs:
+  # Keep feedback available during GitHub's macOS capacity delays.
+  portable:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: pnpm check:release
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: node --test tests/auto-update.test.mjs tests/updates.test.mjs tests/settings-updates.test.mjs tests/download.test.mjs
+
   verify:
-    runs-on: macos-26
+    # Standard Intel runners handle routine desktop tests. Release builds require real Apple silicon.
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 45
     outputs:
       artifact: ${{ steps.transfer.outputs.artifact-id }}
@@ -65,9 +89,13 @@ jobs:
           package-manager-cache: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1; exact packageManager in package.json
 
-      - name: Check Apple silicon and locked toolchain
+      - name: Check runner architecture and locked toolchain
         run: |
-          [[ "$(uname -m)" == arm64 && "$(node -p process.arch)" == arm64 ]]
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            [[ "$(uname -m)" == arm64 && "$(node -p process.arch)" == arm64 ]]
+          else
+            [[ "$(uname -m)" == x86_64 && "$(node -p process.arch)" == x64 ]]
+          fi
           [[ "$(node -p process.versions.node)" == "$(cat .node-version)" ]]
           [[ "pnpm@$(pnpm --version)" == "$(jq -r .packageManager package.json)" ]]
       - run: pnpm install --frozen-lockfile

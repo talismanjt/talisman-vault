@@ -21,7 +21,7 @@ From [2.4.1](releases/v2.4.1.md) onward, the old automatic installation preferen
 
 ## GitHub Actions
 
-The [macOS workflow](../.github/workflows/ci.yml) runs checks on pull requests and pushes to `main`. It uses a standard Apple silicon runner, the repository's Node and pnpm versions, the frozen lockfile, release checks, lint, typecheck, unit tests, production build and source desktop tests. Regular checks require no release secret.
+The [macOS workflow](../.github/workflows/ci.yml) runs checks on pull requests and pushes to `main`. Linux validates links, lint, types, production build and portable updater tests. A standard Intel Mac runs the source checks and desktop suite, skipping Apple silicon–specific tests. Both use the repository's Node and pnpm versions and frozen lockfile. Regular checks require no release secret. The owner-dispatched release job requires Apple silicon and runs all checks, including the ARM download tests. If GitHub has no available Mac runners, keep the release pending or follow the local verification procedure.
 
 For a fresh version, the owner can authorize a draft build instead of local packaging and manual upload. Before the first draft, create an Actions repository secret named `DRAFT_ARTIFACT_KEY` with 32 random bytes encoded as 64 hexadecimal characters. Generate it privately, for example with `openssl rand -hex 32 | gh secret set DRAFT_ARTIFACT_KEY` from the official repository. Avoid printing or storing the key. Public Actions artifacts are readable; the workflow encrypts the ZIP before transferring it between jobs.
 
