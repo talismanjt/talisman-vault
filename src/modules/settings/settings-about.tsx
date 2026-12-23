@@ -39,7 +39,7 @@ export function AboutIdentity({ info, latest }: { info: AppInfo | null | undefin
       </div>
     </div>
     <dl className="settings-values">
-      <div><dt>{info?.packaged && !info.pendingRestart ? 'Installed version' : 'Running version'}</dt>
+      <div><dt>{info?.packaged ? 'Installed version' : 'Running version'}</dt>
         <dd>{info?.version ?? (info === null ? 'Unavailable' : 'Reading…')}</dd></div>
       {info && <>
         <div><dt>Build</dt><dd>{availability(info.version, latest)} · {info.packaged ? 'Packaged app' : 'Source checkout'}</dd></div>

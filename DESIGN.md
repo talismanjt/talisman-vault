@@ -2,6 +2,10 @@
 
 Source: owner-approved VaultOS design system and six screens in the Obsidian Workspace Dashboard Stitch export (`17275664991079944293`). Talisman Vault is the product name.
 
+## Software Update
+
+Show the running and public versions together. Give the next available action visual priority. Keep the download size, progress and Cancel control together. Explain verification failures and offer retry. Pair **Show in Finder** with installation and rollback instructions. Keep developer source tools collapsed.
+
 ## Human → Videos
 
 Keep the view switch, search, sort, layout and More together. Underline the active view and use a single olive fill for the selected subject. Let search take a full line in narrow windows. Put secondary filters behind one button with a count. Keep selection optional and the dated trash button beside the bookmark in Watch history.

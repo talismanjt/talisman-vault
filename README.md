@@ -37,6 +37,8 @@ Talisman Vault is a local Mac companion for Obsidian. Pick a focus, read the not
 2. **Choose a vault.** Talisman Vault expects two folders at the root: `00 Human` for your notes and `01 Machine` for project records and Planner data. Try a separate vault with one sample note before connecting your own.
 3. **Find your note.** Choose **Connect vault**, select the parent folder, then open **Human → Library**. Choose **Plan a follow-up**, add a date and open **Planner → Week**.
 
+**Updating from 2.11.0 or earlier?** If the local build fails, use the Mac ZIP from the official release page. The [2.12.0 candidate](docs/releases/v2.12.0.md) adds [verified downloads in Settings](docs/Help.md#install-and-update) for future updates. Installation finishes in Finder.
+
 ## Screenshots
 
 Follow the fictional Field Guide vault from a morning walk to a finished map. The screenshots show version 2.7.0 running on Apple silicon.

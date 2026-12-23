@@ -28,7 +28,7 @@ export async function isolateServices(desktop, root) {
       'github-account': { state: 'signed-out' }, 'github-sign-in': { state: 'signed-out' },
       'github-device': null, 'github-cancel': null,
       'connect-source': null, 'choose-repository': null, 'open-github-profile': null, release: null,
-      update: null, notify: false,
+      update: null, 'sync-source': null, notify: false,
     })) {
       const channel = `settings:${name}`
       ipcMain.removeHandler(channel)

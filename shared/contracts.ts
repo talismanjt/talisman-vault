@@ -366,10 +366,17 @@ export interface RepositoryStatus {
   head: string
 }
 
-export interface ReleaseInfo { version: string; url: string }
+export interface ReleaseAsset { name: string; size: number; digest: string }
+export interface ReleaseInfo { version: string; url: string; asset?: ReleaseAsset; notes?: string }
+export type DownloadState = { phase: 'idle' } | {
+  phase: 'checking' | 'downloading' | 'verifying' | 'ready' | 'cancelled' | 'failed'
+  version: string
+  received: number
+  total: number
+  message?: string
+}
 
 export interface AppInfo {
-  pendingRestart?: string
   lastUpdateCheck?: number
   lastRelease?: ReleaseInfo
   version: string
@@ -378,13 +385,6 @@ export interface AppInfo {
   arch: string
   packaged: boolean
   sourceCommit?: string
-}
-
-export interface UpdateResult {
-  repository: RepositoryStatus
-  release: ReleaseInfo | null
-  synced: boolean
-  installed: { version: string; path: string; restarting: boolean } | null
 }
 
 export interface GitHubProfile {
@@ -430,7 +430,12 @@ export interface UtilitiesApi {
   recoverBackup(reference: BackupReference): Promise<RecoveryResult | null>
   repository(): Promise<RepositoryStatus | null>
   chooseRepository(): Promise<RepositoryStatus | null>
-  update(): Promise<UpdateResult | null>
+  syncSource(): Promise<RepositoryStatus | null>
+  downloadUpdate(version: string): Promise<void>
+  cancelDownload(): Promise<void>
+  revealDownload(): Promise<void>
+  downloadState(): Promise<DownloadState>
+  onDownloadState(change: (state: DownloadState) => void): () => void
   release(): Promise<ReleaseInfo>
   openReleases(): Promise<void>
   githubAccount(): Promise<GitHubAccount>

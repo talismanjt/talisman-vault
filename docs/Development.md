@@ -74,11 +74,11 @@ Use **Settings → Storage & Memory** to verify a ZIP with a disposable vault. E
 
 **Settings → Profile** shows the verified GitHub CLI identity when signed in. Device authorization opens the fixed GitHub device page externally. Keep the real CLI session intact during testing. Use the fixture handlers for cancel, retry and expiry. Public source setup and release checks work independently.
 
-**Settings → Update** fast-forwards a clean checkout after confirmation. A second confirmation builds a newer stable tag in a fresh temporary folder using the locked dependencies and `pnpm package:mac`. The installer verifies the copied bundle and keeps the previous one. Automatic checks fetch public metadata when due at launch and daily while running. Off persists across Settings visits.
+**Settings → Update** downloads a verified ZIP on request. Automatic checks fetch public metadata when due at launch and daily while running. Off persists across Settings visits. Only the separate developer action syncs source. Use `pnpm test:desktop download workspace` after building. Keep the synthetic release, download folder and Finder stub isolated. Test cancelled transfers, verification failures, retry, keyboard navigation and showing a verified file.
 
 After packaging a clean commit, run `ELECTRON_RUN_AS_NODE=1 node_modules/.bin/electron scripts/check-bundle.mjs 2.6.1` with a locally packaged baseline, or omit the baseline to skip rollback. This checks ASAR rejection, cleanup, staged installation and a synthetic book preview. With a baseline it disables the disposable copy’s executable, checks for a failed launch, explicitly rolls back and opens the book again. The native restart prompt and unattended recovery are outside this drill.
 
-Every update gets a version. Set it in `package.json`, add `docs/releases/v<version>.md`, and run `pnpm check:release` before packaging. The packaged app records its source commit so Update can compare builds.
+Every update gets a version. Set it in `package.json`, add `docs/releases/v<version>.md`, and run `pnpm check:release` before packaging. Compare the embedded source commit with the reviewed commit before approving distribution.
 
 ## Maintain the offline guide
 

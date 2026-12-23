@@ -17,13 +17,23 @@ Read the running version in **Settings → About**, the candidate version in [pa
 
 **Publishing a newer stable release can trigger an installation on Macs running 2.4.0 with automatic installation enabled.** Tell users before launch how to opt out: choose **Settings → Update → Off** in 2.4.0. Do not rely on a confirmation prompt from the new version to protect the first upgrade.
 
-From [2.4.1](releases/v2.4.1.md) onward, the old automatic installation preference becomes **Check automatically**; **Off** stays off. Manual updates ask before syncing source and again before building and installing. Include the [video bookmark migration](releases/v2.5.0.md) in the upgrade notes.
+From [2.4.1](releases/v2.4.1.md) onward, the old automatic installation preference becomes **Check automatically**; **Off** stays off. Users on 2.11.0 and earlier should take the official ZIP for their first upgrade. Starting in 2.12.0, the app can download future releases and guide installation in Finder. Include the [video bookmark migration](releases/v2.5.0.md) in the upgrade notes.
+
+## GitHub Actions
+
+The [macOS workflow](../.github/workflows/ci.yml) runs checks on pull requests and pushes to `main`. It uses a standard Apple silicon runner, the repository's Node and pnpm versions, the frozen lockfile, release checks, lint, typecheck, unit tests, production build and source desktop tests. Regular checks require no release secret.
+
+For a fresh version, the owner can authorize a draft build instead of local packaging and manual upload. Before the first draft, create an Actions repository secret named `DRAFT_ARTIFACT_KEY` with 32 random bytes encoded as 64 hexadecimal characters. Generate it privately, for example with `openssl rand -hex 32 | gh secret set DRAFT_ARTIFACT_KEY` from the official repository. Avoid printing or storing the key. Public Actions artifacts are readable; the workflow encrypts the ZIP before transferring it between jobs.
+
+After approval to push and stage the draft, open **Actions → macOS CI and draft release → Run workflow** on `main`. Enter the stable version without `v` and the full reviewed 40-character commit at the tip of `main`. The workflow checks ancestry and existing releases, packages once, verifies the extracted app with [the bundle check](../scripts/check-ci-bundle.mjs), runs packaged tests, and compares SHA-256 across jobs. Only the draft job has repository write access. It creates a draft targeting that commit with the tested ZIP, notes and checksum. A draft can defer creation of the tag until publication.
+
+Check the run summary, draft target, checksum, upgrade warning, private reporting and all remaining manual checks below. Stop if any differ. Do not rerun a packaged version, create a second draft or publish without approval. To publish the approved draft, confirm its tag target and use **Publish release**, then follow section 4.
 
 ## 2. Verify locally
 
 - [ ] Follow [Development](Development.md) for setup, typecheck, lint, unit tests, build and source desktop tests. Run `pnpm check:release`. Local checks must not require a live GitHub login.
 - [ ] Review the [README](../README.md) and [tour](Tour.md) at desktop and mobile widths in both themes. Check links, image captions, alt text and capture versions. Use synthetic content only. Check the [offline guide](Help.md) and version notes without a network or vault.
-- [ ] Commit the reviewed changes locally. Record the full commit ID and confirm a clean checkout. On an Apple silicon Mac, run `pnpm package:mac`. Expect `release/v2.7.0/Talisman-Vault-2.7.0-mac-arm64.zip` for this candidate.
+- [ ] Commit the reviewed changes locally. Record the full commit ID and confirm a clean checkout. For a local archive on Apple silicon run `pnpm package:mac`. Expect `release/v<version>/Talisman-Vault-<version>-mac-arm64.zip`. Choose one build for distribution. If the version was already packaged locally, keep its tested ZIP and reserve automated packaging for a fresh version.
 - [ ] Test ZIP integrity and extract into a fresh, disposable directory. Verify the extracted app's architecture, icons, MIT license, third-party notices, bundle ID, version, embedded commit and clean-source flag. Verify the deep, strict code signature. **Ad hoc signing does not identify the publisher; the app is not notarized.**
 - [ ] Run the packaged desktop suite against the extracted executable. Follow the `scripts/check-bundle.mjs` drill in Development with the preserved **2.6.1** baseline. Verify the staged upgrade, failed launch and explicit rollback on disposable copies only. Review the **2.4.0** upgrade path separately.
 - [ ] Record the exact ZIP filename, byte size and SHA-256 digest. Give the owner the commit ID, archive, digest, release text, screenshots, check results and any unverified steps. Keep the previous working bundle.
@@ -35,7 +45,7 @@ From [2.4.1](releases/v2.4.1.md) onward, the old automatic installation preferen
 Obtain explicit approval for each action below. Approval to build locally does not authorize a push, tag, upload, publication or installation.
 
 1. **Push source.** Confirm the verified commit is on the official `main` branch. Stop if the source differs from the reviewed build.
-2. **Create and push the tag.** Point the exact stable tag at the verified commit. Resolve the remote tag to its commit and compare the full ID. The updater builds from that tag, not from the ZIP or the current branch tip.
+2. **Create and push the tag.** Point the exact stable tag at the verified commit. Resolve the remote tag to its commit and compare the full ID. Older updaters still use the tag to build from source.
 3. **Stage the GitHub release.** Select the verified tag, copy the versioned notes and attach the exact tested ZIP. Include its SHA-256 digest. Verify the draft's asset name and size. GitHub's automatic source archives are not the app.
 4. **Publish as latest stable.** Recheck the upgrade warning and approval before making the release public. Do not mark it as a prerelease.
 
@@ -45,7 +55,7 @@ Obtain explicit approval for each action below. Approval to build locally does n
 
 - [ ] While signed out, check the [latest release API](https://api.github.com/repos/talismanjt/talisman-vault/releases/latest). Verify the exact tag and official release URL, `draft: false` and `prerelease: false`. Reconfirm the remote tag resolves to the packaged commit.
 - [ ] Download the public ZIP and compare its SHA-256 digest with the local record. Test extraction and confirm the embedded version and commit again.
-- [ ] In an isolated profile, verify an anonymous release check finds the expected version. Check that the updater accepts the tag against a clean, synchronized checkout. Do not install on a user's Mac as a publication check.
+- [ ] In an isolated profile, verify an anonymous release check finds the expected version, immutable status and matching Apple silicon ZIP metadata. Test a download from a simulated older version and confirm checksum, quarantine and Finder handoff. Keep the older tag verification check for compatibility. Do not install on a user's Mac as a publication check.
 - [ ] Only after verification, record the public release link and publication date in the changelog. Update the README download, badge and tour. The changelog determines the offline publication status in About. Test both a fresh source build and the original ZIP against their respective build-time histories in `tests/help.desktop.spec.mjs`. Keep historical notes and artifacts intact.
 
 If a check fails, stop promotion and notify the owner. For a faulty public release, seek approval to withdraw it and warn affected users. Restore the previous verified app separately from any vault data recovery. Publish a correction under a new version; never silently replace the ZIP or retarget the tag.

@@ -1,16 +1,15 @@
 import { app, BrowserWindow, dialog, ipcMain, Notification, shell } from 'electron'
 import { lstat, readFile, realpath, rename, writeFile } from 'node:fs/promises'
-import { dirname, join, sep } from 'node:path'
+import { join, sep } from 'node:path'
 import {
   autoUpdatePreferences, type AppInfo, type AutoUpdatePreference, type ReleaseInfo, type UpdateEvent,
 } from '../shared/contracts.js'
-import { newerVersion } from '../shared/version.js'
+import { updateDownloads } from './download.js'
 import { shouldCheck, updatePreference } from './auto-update.js'
 import { devicePage, githubAccount, signIn } from './github.js'
-import { connectSource, latestRelease, releaseInfo, repositoryStatus, syncRepository, verifyReleaseSource, withReleaseBuild } from './repository.js'
+import { connectSource, latestRelease, releaseInfo, repositoryStatus, syncRepository } from './repository.js'
 import { registerBackupControls, type BackupSettings } from './backup-controls.js'
 import { storageReport } from './storage.js'
-import { buildPackage, installBundle, installTarget, packagedApp, runningBundle } from './updates.js'
 
 interface LocalSettings extends BackupSettings {
   repository?: string
@@ -25,7 +24,6 @@ const repositoryUrl = 'https://github.com/talismanjt/talisman-vault'
 export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent) => BrowserWindow, vaultRoot: () => string | undefined) {
   const settingsPath = join(app.getPath('userData'), 'utility-settings.json')
   let active = false
-  let pendingRestart: string | undefined
   let scheduled: Promise<ReleaseInfo | undefined> | undefined
   let lastNotification = 0
   const storageScans = new Map<string, ReturnType<typeof storageReport>>()
@@ -87,12 +85,12 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
   handlers('app-info', async (): Promise<AppInfo> => {
     const info: AppInfo = {
       version: app.getVersion(), electron: process.versions.electron, platform: process.platform,
-      arch: process.arch, packaged: app.isPackaged, sourceCommit: await installedCommit(), pendingRestart,
+      arch: process.arch, packaged: app.isPackaged, sourceCommit: await installedCommit(),
     }
     try {
       const { lastUpdateCheck, lastRelease } = await readSettings()
       if (lastRelease && typeof lastUpdateCheck === 'number' && lastUpdateCheck > 0 && lastUpdateCheck <= Date.now()) {
-        return { ...info, lastUpdateCheck, lastRelease: releaseInfo(lastRelease.version, lastRelease.url) }
+        return { ...info, lastUpdateCheck, lastRelease: releaseInfo(lastRelease.version, lastRelease.url, lastRelease.notes, lastRelease.asset) }
       }
     } catch { /* A missing or invalid cache must not hide installed app information. */ }
     return info
@@ -147,57 +145,31 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
     return status
   }
   handlers('choose-repository', window => exclusive(() => chooseRepository(window)))
-  handlers('update', window => exclusive(async () => {
-    if (pendingRestart) throw new Error('Restart Talisman Vault to finish the previous update.')
+  handlers('sync-source', window => exclusive(async () => {
     const repo = (await readSettings()).repository
     const before = repo ? await repositoryStatus(await externalFolder(repo, true)) : await chooseRepository(window)
     if (!before) return null
     const path = before.path
     const decision = await dialog.showMessageBox(window, {
       type: 'question',
-      message: 'Update Talisman Vault?',
+      message: 'Sync the source repository?',
       detail: `${path}\nBranch ${before.branch} · ${before.head.slice(0, 10)}`
         + `${before.behind ? ` · ${before.behind} commit(s) behind` : ''}${before.dirty ? ' · Uncommitted changes' : ''}`
-        + '\n\nGit fetches the public source and fast-forwards only a clean checkout. A newer stable release requires a second confirmation to build and install.',
-      buttons: ['Cancel', 'Update'], cancelId: 0, defaultId: 0,
+        + '\n\nGit fetches the public source and fast-forwards only a clean checkout. Your installed app stays unchanged.',
+      buttons: ['Cancel', 'Sync source'], cancelId: 0, defaultId: 0,
     })
     if (decision.response !== 1) return null
-    const release = await checkRelease()
-    const status = await syncRepository(await externalFolder(path, true), true)
-    let installed: { version: string; path: string; restarting: boolean } | null = null
-    if (app.isPackaged && !status.dirty && status.ahead === 0 && status.behind === 0 &&
-        newerVersion(release.version, app.getVersion())) {
-      const { commit, version } = await verifyReleaseSource(status, release)
-      const target = installTarget(runningBundle(process.execPath))
-      const running = target === runningBundle(process.execPath)
-      const confirm = await dialog.showMessageBox(window, {
-        type: 'question',
-        message: `Install Talisman Vault ${version}?`,
-        detail: `This Mac downloads a separate copy of ${release.version} at ${commit.slice(0, 10)}, builds it and replaces:\n${target}\n\n`
-          + `${running ? 'You can restart now or later.' : `Open it from ${dirname(target)} afterwards.`} The connected Obsidian vault is not changed.`,
-        buttons: ['Cancel', 'Build & install'], cancelId: 0, defaultId: 0,
-      })
-      if (confirm.response !== 1) return null
-      const confirmed = await repositoryStatus(await externalFolder(path, true))
-      if (confirmed.dirty || confirmed.head !== status.head) throw new Error('The source changed. Nothing was built or installed.')
-      await withReleaseBuild(release, commit, buildPackage, async staging => {
-        const next = await packagedApp(staging, version)
-        if (!next) throw new Error('The build finished without a packaged app.')
-        const built = await repositoryStatus(await externalFolder(path, true))
-        if (built.dirty || built.head !== status.head) throw new Error('The source changed during the build. Nothing was installed.')
-        await installBundle(next, target, { version, commit })
-        if (running) pendingRestart = version
-      })
-      const restarting = running && !window.isDestroyed() && (await dialog.showMessageBox(window, {
-        type: 'question', message: `Version ${version} is installed.`,
-        detail: 'Restart to use the update. Choose Later if you have unsaved work.',
-        buttons: ['Later', 'Restart now'], cancelId: 0, defaultId: 0,
-      })).response === 1
-      installed = { version, path: target, restarting }
-      if (restarting) setTimeout(() => { app.relaunch(); app.exit(0) }, 1500)
-    }
-    return { repository: status, release, synced: status.head !== before.head, installed }
+    return syncRepository(await externalFolder(path, true), true)
   }))
+  const downloads = updateDownloads(() => app.getVersion(), () => externalFolder(app.getPath('downloads')), state => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (!window.isDestroyed() && !window.webContents.isDestroyed()) window.webContents.send('settings:download-state', state)
+    }
+  })
+  handlers('download-state', () => downloads.state())
+  handlers('download-update', (_window, version) => downloads.start(version))
+  handlers('cancel-download', () => downloads.cancel())
+  handlers('reveal-download', () => downloads.reveal(path => shell.showItemInFolder(path)))
   // Device codes belong only to the initiating renderer and its current page.
   // This operation does not touch update settings or hold the public updater lock.
   let login: { owner: BrowserWindow; id: number; controller: AbortController; waiting: boolean } | undefined
@@ -341,8 +313,15 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
   autoTimer.unref()
   const firstCheck = setTimeout(autoUpdateCheck, 5_000)
   firstCheck.unref()
-  app.on('before-quit', () => { clearInterval(autoTimer); clearTimeout(firstCheck) })
-
-  // A process starting is insufficient evidence that the new UI works.
-  // Keep the rollback bundle until the new version has a verified healthy launch.
+  let closing = false
+  app.on('before-quit', event => {
+    clearInterval(autoTimer)
+    clearTimeout(firstCheck)
+    const cleanup = downloads.stop()
+    if (!cleanup || closing) return
+    closing = true
+    event.preventDefault()
+    const limit = setTimeout(() => app.quit(), 3000)
+    void cleanup.then(() => { clearTimeout(limit); app.quit() })
+  })
 }

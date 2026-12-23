@@ -49,7 +49,7 @@ export function App() {
     planner: view.workspace === 'Human'
       ? 'Organize your tasks, goals, projects, needs, wants, and things. Original Human notes stay read-only.'
       : 'Create and organize app-managed Machine records stored as Obsidian Markdown.',
-    settings: 'Manage appearance, vault storage, backups, notifications, and source updates.',
+    settings: 'Manage appearance, vault storage, backups, notifications, and software updates.',
   }
 
   return (

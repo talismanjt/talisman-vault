@@ -55,12 +55,6 @@ function run(file: string, args: string[], cwd: string, timeout: number, message
   })
 }
 
-/** Builds the current checkout with the owner's own toolchain through a login shell. */
-export async function buildPackage(repo: string) {
-  await run('/bin/zsh', ['-lc', 'pnpm install --frozen-lockfile --prefer-offline && pnpm package:mac'], repo, 15 * 60_000,
-    'The update build did not finish. Run pnpm package:mac in the repository to see the details.')
-}
-
 const versionPattern = /^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/
 
 /** Locate a candidate only. Its directory name is not evidence of the packaged build. */

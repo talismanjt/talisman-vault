@@ -42,7 +42,16 @@ const vault: VaultApi = {
     recoverBackup: reference => ipcRenderer.invoke('settings:recover-backup', reference),
     repository: () => ipcRenderer.invoke('settings:repository'),
     chooseRepository: () => ipcRenderer.invoke('settings:choose-repository'),
-    update: () => ipcRenderer.invoke('settings:update'),
+    syncSource: () => ipcRenderer.invoke('settings:sync-source'),
+    downloadUpdate: version => ipcRenderer.invoke('settings:download-update', version),
+    cancelDownload: () => ipcRenderer.invoke('settings:cancel-download'),
+    revealDownload: () => ipcRenderer.invoke('settings:reveal-download'),
+    downloadState: () => ipcRenderer.invoke('settings:download-state'),
+    onDownloadState: change => {
+      const listener = (_event: Electron.IpcRendererEvent, state: Parameters<typeof change>[0]) => change(state)
+      ipcRenderer.on('settings:download-state', listener)
+      return () => ipcRenderer.removeListener('settings:download-state', listener)
+    },
     release: () => ipcRenderer.invoke('settings:release'),
     openReleases: () => ipcRenderer.invoke('settings:open-releases'),
     githubAccount: () => ipcRenderer.invoke('settings:github-account'),

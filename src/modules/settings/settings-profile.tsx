@@ -7,9 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
 interface GitHubProps {
-  repository: RepositoryStatus | null
   busy: string
-  onConnect: () => void
   onOpenProfile: (login: string) => void
   onOpenCli: () => void
 }
@@ -52,7 +50,10 @@ function SignInCode({ code, attemptId, browserFailed }: { code: string; attemptI
 }
 
 /** Public source setup never depends on the optional Profile session. */
-export function SourceConnection(props: Pick<GitHubProps, 'repository' | 'busy' | 'onConnect'> & {
+export function SourceConnection(props: {
+  repository: RepositoryStatus | null
+  busy: string
+  onConnect: () => void
   progress: SourceProgress | null
   unavailable: boolean
   onChoose: () => void
@@ -64,7 +65,7 @@ export function SourceConnection(props: Pick<GitHubProps, 'repository' | 'busy' 
       <span className="settings-github-mark" aria-hidden="true"><GitBranch /></span>
       <div>
         <strong>{unavailable ? 'Saved source unavailable' : 'Official public source'}</strong>
-        <small role="status">{working || (repository ? 'Updates use this checkout without signing in.'
+        <small role="status">{working || (repository ? 'Sync source fetches changes for this checkout only.'
           : 'Connect the app-managed copy or choose an existing official clone outside Obsidian.')}</small>
       </div>
       {repository && <Badge variant="outline"><CheckCircle2 aria-hidden="true" /> Source connected</Badge>}
@@ -80,7 +81,7 @@ export function SourceConnection(props: Pick<GitHubProps, 'repository' | 'busy' 
 let nextAttempt = 0
 
 export function ProfilePanel(props: GitHubProps) {
-  const { repository, busy } = props
+  const { busy } = props
   const api = window.vault.utilities
   const [account, setAccount] = useState<GitHubAccount | null>(null)
   const [progress, setProgress] = useState<SourceProgress | null>(null)
@@ -199,15 +200,11 @@ export function ProfilePanel(props: GitHubProps) {
       </>}
     </>}
     {account?.state === 'signed-in' && <>
-      <dl className="settings-values">
-        <div><dt>Source repository</dt><dd className="mono">{repository?.path ?? 'Not connected'}</dd></div>
-        {repository && <div><dt>Source state</dt><dd>{repository.ahead} ahead · {repository.behind} behind · {repository.head.slice(0, 10)}</dd></div>}
-      </dl>
       <div className="settings-actions">
-        {!repository && <Button variant="primary" disabled={!!busy} onClick={props.onConnect}>Connect source repository</Button>}
         <Button ref={action} disabled={!!busy} onClick={() => props.onOpenProfile(account.login)}>Open GitHub profile</Button>
         <Button disabled={!!busy} onClick={refresh}>Refresh profile</Button>
       </div>
+      <small>Manage source checkouts in Update → Advanced → Developer settings.</small>
     </>}
   </div>
 }

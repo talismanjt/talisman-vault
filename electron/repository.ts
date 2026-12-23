@@ -296,21 +296,39 @@ export async function connectSource(
   }
 }
 
-export function releaseInfo(version: unknown, url: unknown): ReleaseInfo {
+export function releaseInfo(version: unknown, url: unknown, notes?: unknown, asset?: unknown): ReleaseInfo {
   if (typeof version !== 'string' || !stableTag.test(version) ||
       url !== `https://github.com/${project}/releases/tag/${version}`) {
     throw new Error('GitHub did not return a valid official stable release.')
   }
-  return { version, url }
+  const info: ReleaseInfo = { version, url }
+  if (typeof notes === 'string' && notes.trim()) {
+    info.notes = notes.trim().replace(/^# Talisman Vault [\d.]+\s*/, '').replace(/^#+ /gm, '')
+      .replaceAll('**', '').slice(0, 4000)
+  }
+  const name = `Talisman-Vault-${version.replace(/^v/, '')}-mac-arm64.zip`
+  if (process.platform === 'darwin' && process.arch === 'arm64' &&
+      asset && typeof asset === 'object' && 'name' in asset && asset.name === name &&
+      'size' in asset && typeof asset.size === 'number' && Number.isSafeInteger(asset.size) &&
+      asset.size > 0 && asset.size <= 512 * 1024 * 1024 &&
+      'digest' in asset && typeof asset.digest === 'string' && /^sha256:[a-f0-9]{64}$/.test(asset.digest)) {
+    info.asset = { name, size: asset.size, digest: asset.digest }
+  }
+  return info
+}
+
+export function assetUrl(version: string, name: string) {
+  return `https://github.com/${project}/releases/download/${version}/${name}`
 }
 
 /** Anonymous, bounded metadata only. No CLI, local Git operations or renderer cookies. */
-export async function latestRelease(): Promise<ReleaseInfo> {
+export async function latestRelease(cancel?: AbortSignal): Promise<ReleaseInfo> {
   const offline = 'Could not reach GitHub to check releases. Check your connection and try again.'
   const invalid = 'GitHub did not return a valid official stable release.'
   const response = await fetch(publicApi, {
     headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Talisman-Vault' },
-    credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(20_000),
+    credentials: 'omit', redirect: 'error',
+    signal: AbortSignal.any([AbortSignal.timeout(20_000), ...(cancel ? [cancel] : [])]),
   }).catch(() => { throw new Error(offline) })
   if (!response.ok || !response.body) {
     await response.body?.cancel().catch(() => undefined)
@@ -346,7 +364,15 @@ export async function latestRelease(): Promise<ReleaseInfo> {
     !('prerelease' in release) || release.prerelease !== false || !('tag_name' in release) || !('html_url' in release)) {
     throw new Error(invalid)
   }
-  return releaseInfo(release.tag_name, release.html_url)
+  const info = releaseInfo(release.tag_name, release.html_url, 'body' in release ? release.body : undefined)
+  if ('immutable' in release && release.immutable === true && 'assets' in release && Array.isArray(release.assets)) {
+    const matches = release.assets.filter(item => item?.name === `Talisman-Vault-${info.version.replace(/^v/, '')}-mac-arm64.zip`)
+    const asset = matches[0]
+    if (matches.length === 1 && asset.state === 'uploaded' && asset.browser_download_url === assetUrl(info.version, asset.name)) {
+      return releaseInfo(info.version, info.url, info.notes, asset)
+    }
+  }
+  return info
 }
 
 /** Resolve the published tag remotely, not the mutable default branch or a local tag. */

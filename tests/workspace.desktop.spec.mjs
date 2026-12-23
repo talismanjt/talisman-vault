@@ -214,6 +214,11 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     await page.setViewportSize({ width: 760, height: 700 })
     const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
     expect(fits).toBe(true)
+    await desktop.evaluate(({ ipcMain }) => {
+      globalThis.repositoryReads = 0
+      ipcMain.removeHandler('settings:repository')
+      ipcMain.handle('settings:repository', () => { globalThis.repositoryReads++; return null })
+    })
     await page.keyboard.press('Meta+,')
     await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
     await page.getByRole('radio', { name: 'Floating island' }).check()
@@ -350,7 +355,15 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
       ipcMain.removeHandler('settings:github-account')
       ipcMain.handle('settings:github-account', () => ({ state: 'unavailable', reason: 'gh-missing' }))
       ipcMain.removeHandler('settings:release')
-      ipcMain.handle('settings:release', () => ({ version: 'v1.0.0' }))
+      let checks = 0
+      ipcMain.handle('settings:release', () => {
+        if (++checks === 2) throw new Error('Fixture release check failed.')
+        return {
+          version: 'v99.0.0', url: 'https://github.com/talismanjt/talisman-vault/releases/tag/v99.0.0',
+          notes: 'Release <b>preview</b> [link](https://example.invalid)',
+          asset: { name: 'Talisman-Vault-99.0.0-mac-arm64.zip', size: 1048576, digest: `sha256:${'a'.repeat(64)}` },
+        }
+      })
     })
     await page.getByRole('tab', { name: 'Profile', exact: true }).click()
     await expect(page.getByText('GitHub CLI not found')).toBeVisible()
@@ -363,9 +376,29 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     await expect(retry).toBeEnabled()
     await expect(code).toHaveCount(0)
     await page.getByRole('tab', { name: 'Update', exact: true }).click()
-    await page.getByRole('button', { name: 'Check for updates' }).click()
+    const checkUpdates = page.getByRole('button', { name: 'Check for updates' })
+    const download = page.getByRole('button', { name: 'Download update' })
+    const developerSettings = page.getByText('Developer settings', { exact: true })
+    const syncSource = page.getByRole('button', { name: 'Sync source', exact: true })
+    await checkUpdates.press('Enter')
     await expect(page.getByText('Release check finished.')).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Update', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Software Update', exact: true })).toBeVisible()
+    await expect(page.getByText('v99.0.0', { exact: true })).toBeVisible()
+    await expect(page.getByText('1 MiB', { exact: true })).toBeVisible()
+    await expect(page.getByText('Release <b>preview</b> [link](https://example.invalid)', { exact: true })).toBeVisible()
+    await expect(download).toBeEnabled()
+    await expect(checkUpdates).toBeFocused()
+    await checkUpdates.press('Enter')
+    await expect(page.getByRole('alert').filter({ hasText: 'Fixture release check failed.' })).toBeVisible()
+    await expect(download).toBeDisabled()
+    await checkUpdates.press('Enter')
+    await expect(download).toBeEnabled()
+    await expect(page.getByRole('heading', { name: 'Advanced', exact: true })).toBeVisible()
+    await expect(developerSettings).toBeVisible()
+    await expect(syncSource).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Connect source repository' })).toHaveCount(0)
+    expect(await desktop.evaluate(() => globalThis.repositoryReads)).toBe(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await expect(page.getByRole('radio', { name: 'Check automatically' })).toBeChecked()
     await expect(page.getByRole('radio', { name: 'Install automatically' })).toHaveCount(0)
     await expect(page.evaluate(async () => {
@@ -375,13 +408,17 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     await page.getByRole('radio', { name: 'Off', exact: true }).click()
     await expect(page.getByRole('radio', { name: 'Off', exact: true })).toBeChecked()
     expect(JSON.parse(await readFile(join(profile, 'utility-settings.json'), 'utf8')).autoUpdate).toBe('off')
+    await developerSettings.press('Enter')
     await expect(page.getByText('Source repository', { exact: true })).toBeVisible()
     await expect(page.getByText('Not connected', { exact: true })).toBeVisible()
+    expect(await desktop.evaluate(() => globalThis.repositoryReads)).toBe(1)
     for (const name of ['Check for updates', 'Connect source repository', 'Choose repository']) {
       await expect(page.getByRole('button', { name, exact: true })).toBeEnabled()
     }
-    await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeDisabled()
-    await expect(page.getByText('Connect a source repository to update.', { exact: true })).toBeVisible()
+    await expect(syncSource).toBeDisabled()
+    await expect(download).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Update', exact: true })).toHaveCount(0)
+    await expect(page.getByText('Connect a source repository to update.', { exact: true })).toHaveCount(0)
     await desktop.evaluate(({ ipcMain }) => {
       const stub = (channel, value) => { ipcMain.removeHandler(channel); ipcMain.handle(channel, async () => value) }
       stub('settings:github-account', { state: 'signed-in', login: 'fixture-reader', name: 'Fixture Owner' })
@@ -398,7 +435,9 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     expect(await desktop.evaluate(() => globalThis.profileAttempts.length)).toBe(4)
     await page.getByRole('tab', { name: 'Update', exact: true }).click()
     await expect(page.getByRole('radio', { name: 'Off', exact: true })).toBeChecked()
-    await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeEnabled()
+    await expect(syncSource).toHaveCount(0)
+    await developerSettings.press('Enter')
+    await expect(syncSource).toBeEnabled()
     await page.getByRole('tab', { name: 'About', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Talisman Vault', exact: true })).toBeVisible()
     await expect(page.getByText(await desktop.evaluate(({ app }) => app.getVersion()), { exact: true })).toBeVisible()

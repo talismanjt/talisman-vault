@@ -138,9 +138,12 @@ The Apple silicon ZIP includes Electron. Unzip it and move the app to Applicatio
 
 1. In **Settings → About**, check the running version. Bundled notes can include builds that were never published.
 2. In **Settings → Update**, check for public releases. Automatic checks fetch metadata. Choose **Off** to stop them.
-3. For a source update, install Git, Node.js and pnpm, and connect the official repository outside the vault. Choose **Update**. Review the source sync and the separate installation confirmation. Restart now or later.
+3. Starting in 2.12.0, choose **Download update** for a newer compatible version. You can cancel or retry. The app verifies the ZIP size and SHA-256 against GitHub before offering **Show in Finder**. The ZIP stays in a separate folder in Downloads.
+4. Save your work, quit the app and keep the previous app in a separate folder. Unzip the download, move the new app into Applications and open it. Check **Settings → About**. If launch fails, restore the previous app. Leave your vault in place.
 
-Version 2.4.0 offered automatic installation. Newer builds migrate that choice to checks only and preserve Off. If the checkout has local changes, keep them safe and use a clean official clone. You can also download a published ZIP without setting up build tools.
+On 2.11.0 or earlier, download the ZIP directly from the official GitHub release page and compare its SHA-256 with the release notes. Version 2.4.0 offered automatic installation. Newer builds migrate that choice to checks only and preserve Off.
+
+GitHub sign-in and developer tools are optional. Developers can sync an official Git checkout outside the vault in **Developer settings**. This leaves the installed app unchanged.
 
 ## Troubleshoot missing content
 
