@@ -155,10 +155,6 @@
   .schedule-day { padding-block: 10px; }
 }
 @container workspace (width < 700px) {
-  .personal-planner .planner-heading { gap: 5px; }
-  .personal-planner .planner-heading .planner-view-switch .button { padding-inline: 6px; }
-  .personal-planner .planner-heading input[type="search"] { flex-basis: 90px; }
-  .personal-planner .planner-heading > .mono { font-size: 11px; }
   .schedule-navigation h3 { font-size: 16px; }
   .schedule-month .schedule-day span { font-size: 11px; }
 }

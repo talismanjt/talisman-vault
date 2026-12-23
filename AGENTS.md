@@ -17,6 +17,7 @@ Owning Machine project: `01 Machine/Projects/Talisman Vault/` in `~/Library/Mobi
 - Use bounded agency design, implementation and verification assignments. Record actual tests and remaining gaps.
 - Keep app docs current. Commit verified slices and run `graphify update .` in this repository after scaffolding and milestones. Keep its graph separate from the Obsidian project graph. Do not push without approval.
 - Check the first actionable Planner card at minimum window size. Verify keyboard moves across compact lanes and drag controls on wider boards.
+- Use `src/components/ui` for local shadcn/ui primitives and new Radix imports. Compose reusable controls in `src/components/shared`. Preserve native form values and DOM refs. Separate feature moves from visual changes.
 - Test Planner return across workspaces and temporary Today visits. Never restore a pending batch or destructive focus. Compare optional Graphify manifests against indexed inputs only; never open a manifest-supplied path.
 - Test calendar projections against the original series. Keep receipt hashes and active revisions bound to Undo. Never pass a projected occurrence to a whole-card write.
 - Watch removal requires both compatible importer markers and the existing macOS importer lock. Use synthetic fixtures for recovery tests; never execute code from a connected vault. Do not delete suppression receipts or real backup ZIPs.

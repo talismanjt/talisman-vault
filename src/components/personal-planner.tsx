@@ -1,5 +1,5 @@
 import {
-  Archive, ArrowRight, ArrowUpRight, CalendarDays, CheckCircle2, CircleAlert, Clock3,
+  Archive, ArrowUpRight, CalendarDays, CheckCircle2, CircleAlert, Clock3,
   FileText, Flag, GripVertical, Inbox, Link2, ListChecks, Pencil, Plus, RotateCcw, Tag, Trash2, X,
 } from 'lucide-react'
 import { AlertDialog, Dialog } from 'radix-ui'
@@ -11,6 +11,10 @@ import {
   type PlanningSource, type PlanningSourceTags, type VaultSnapshot, type PlanningBatchReceipt, type PlanningBatchItem, type PlanningBatchChange,
 } from '../../shared/contracts'
 import { Button } from './ui/button'
+import { Badge } from './ui/badge'
+import { NativeSelect } from './ui/native-select'
+import { SearchField } from './shared/search-field'
+import { ViewSwitch } from './shared/view-switch'
 import { Input } from './ui/input'
 import { ProjectPlannerSelector } from './project-planner-selector'
 import './personal-planner.css'
@@ -256,7 +260,7 @@ function PlannerCard({ record, sourceTitle, today, busy, moving, error, onEdit, 
           title={busy ? undefined : 'Drag to another status lane'} onPointerDown={onDragStart}>
           <GripVertical />
         </span>
-        <span className="planner-kind">{record.kind}</span>
+        <Badge variant="context">{record.kind}</Badge>
         <Button variant="ghost" size="icon" className="planner-complete" disabled={busy}
           aria-label={`${record.status === 'Done' ? 'Reopen' : 'Complete'} ${record.title}`}
           title={record.status === 'Done' ? 'Reopen in Active' : 'Complete'}
@@ -264,7 +268,7 @@ function PlannerCard({ record, sourceTitle, today, busy, moving, error, onEdit, 
           {record.status === 'Done' ? <RotateCcw /> : <CheckCircle2 />}
         </Button>
         <Button
-          variant="ghost" size="icon" className="planner-delete" aria-label={`Remove ${record.title}`}
+          variant="ghost" size="icon" className="planner-delete" aria-label={`Remove ${record.title}`} title="Remove card"
           disabled={busy} onClick={(event) => onRemove(event.currentTarget)}
         ><Trash2 aria-hidden="true" /></Button>
       </div>
@@ -274,20 +278,20 @@ function PlannerCard({ record, sourceTitle, today, busy, moving, error, onEdit, 
         </Button>
       </h4>
       <form className="planner-card-status" aria-label={`Change status for ${record.title}`} onSubmit={move}>
-        <select
-          ref={registerStatus} className="planner-select" aria-label={`Status for ${record.title}`} data-status={targetStatus}
+        <NativeSelect
+          ref={registerStatus} aria-label={`Status for ${record.title}`} data-status={targetStatus}
           value={targetStatus} disabled={busy && !moving}
           aria-disabled={moving || undefined}
           onChange={(event) => {
             if (!busy) setChoice({ revision: record.revision, value: event.target.value as PlanningStatus })
           }}
-        ><StatusOptions /></select>
+        ><StatusOptions /></NativeSelect>
         <Button
-          type="submit" size="icon" variant="outline" title="Move card" aria-label={`Move ${record.title}`}
+          type="submit" variant={targetStatus === record.status ? 'ghost' : 'primary'} aria-label={`Move ${record.title}`}
           disabled={!moving && (busy || targetStatus === record.status)} aria-disabled={moving || undefined}
-        ><ArrowRight aria-hidden="true" /></Button>
+        >Move</Button>
       </form>
-      {record.body && <p className="planner-card-preview">{record.body}</p>}
+      {record.body.trim() && <p className="planner-card-preview">{record.body}</p>}
       {record.recurrence && <p className="planner-card-spec">Repeating · Done ends the series</p>}
       {record.planningDetails?.milestone && <p className="planner-card-spec">Milestone</p>}
       {record.planningDetails?.nextAction && <p className="planner-card-spec">Next · {record.planningDetails.nextAction}</p>}
@@ -772,19 +776,12 @@ function PlannerWorkspace({
       {capturePath && <Button variant="ghost" onClick={() => onReadNote(capturePath, captureFragment)}>Back to source note</Button>}
       <div className="planner-heading">
         <h2 className="sr-only" id={headingId}>Planning {view.toLowerCase()}</h2>
-        <div className="planner-view-switch" role="group" aria-label="Planner view">
-          {plannerViews.map(option => (
-            <Button key={option} variant="ghost" aria-pressed={view === option}
-              onClick={() => { stopDrag(); setSavedView(current => ({ ...current, view: option })) }}>
-              {option}
-            </Button>
-          ))}
-        </div>
-        <Input type="search" aria-label="Find a card" placeholder="Find a card" value={query} maxLength={512}
+        <ViewSwitch label="Planner view" options={plannerViews} value={view}
+          onChange={option => { stopDrag(); setSavedView(current => ({ ...current, view: option })) }} />
+        <SearchField controlSize="lg" aria-label="Find a card" placeholder="Find a card" value={query} maxLength={512}
           onChange={event => setQuery(event.currentTarget.value)} />
-        <span className="mono" role="status">{visible.length - done} open · {done} done</span>
         <Button ref={addButton} data-planner-new="" aria-keyshortcuts="Meta+N Control+N" title="New card (⌘N)"
-          variant="primary" disabled={busy} onClick={(event) => createCard(event.currentTarget)}>
+          variant="primary" size="lg" disabled={busy} onClick={(event) => createCard(event.currentTarget)}>
           <Plus aria-hidden="true" /> New card
         </Button>
       </div>
@@ -849,6 +846,7 @@ function PlannerWorkspace({
         </>
       )}
       </details>
+      <span className="planner-total" role="status">{visible.length - done} open · {done} done</span>
       </div>
           {missed.length > 0 && (
             <details className="planner-surface planner-missed">
@@ -882,12 +880,12 @@ function PlannerWorkspace({
             <>
               <p className="planner-board-help">Drag a card by its grip, or choose a status and use Move.</p>
               <label className="planner-lane-picker">Show lane
-                <select className="planner-select" value={compactLane} onChange={event => {
+                <NativeSelect value={compactLane} onChange={event => {
                   const status = planningStatuses.find(value => value === event.target.value)
                   if (status) setLaneChoice({ status, filters: laneFilters })
                 }}>
                   {laneSettings.order.map(status => <option key={status} value={status}>{status} · {byStatus.get(status)?.length}</option>)}
-                </select>
+                </NativeSelect>
               </label>
               <div className="planner-board" data-dragging={draggingId !== null || undefined}
                 onPointerMove={trackDrag} onPointerUp={dropCard} onPointerCancel={onDragCancel} onLostPointerCapture={onDragCancel}>
@@ -955,7 +953,7 @@ function PlannerWorkspace({
                             </Button>
                           </h4>
                           <span className="planner-agenda-meta">
-                            <span className="planner-kind">{record.kind}</span>
+                            <Badge variant="context">{record.kind}</Badge>
                             {record.linkedProject && <span>Project · {record.linkedProject.split('/').at(-1)}</span>}
                             <span className={isHuman ? 'planner-status-chip' : undefined} data-status={record.status}>{record.status}</span>
                           </span>
@@ -1009,7 +1007,7 @@ function PlannerWorkspace({
             {visibleSources.slice(0, sourceLimit).map((source, index) => (
               <li key={`${source.path}:${source.kind}:${index}`}>
                 <div className="planner-source-copy">
-                  <span className="planner-kind">{source.kind}</span>
+                  <Badge variant="context">{source.kind}</Badge>
                   <strong>{source.title}</strong>
                   {source.detail && source.detail !== source.title && <p>{source.detail}</p>}
                   <span className="planner-source-path mono">{source.path}</span>
@@ -1249,7 +1247,7 @@ function PlannerWorkspace({
             <AlertDialog.Description className="planner-dialog-description">Your edits have not been saved to this card.</AlertDialog.Description>
             <div className="planner-actions planner-dialog-actions">
               <AlertDialog.Cancel asChild><Button variant="outline">Keep editing</Button></AlertDialog.Cancel>
-              <AlertDialog.Action asChild><Button className="planner-destructive" onClick={() => {
+              <AlertDialog.Action asChild><Button variant="destructive" onClick={() => {
                 setDirty(false)
                 setTopicInput('')
                 setEditor(null)
@@ -1272,7 +1270,7 @@ function PlannerWorkspace({
               {blocked && <PlannerError>{blocked}</PlannerError>}
               <AlertDialog.Cancel asChild><Button variant="outline" disabled={!!operation}>Cancel</Button></AlertDialog.Cancel>
               <AlertDialog.Action asChild>
-                <Button variant="outline" className="planner-destructive" aria-disabled={busy || undefined} onClick={(event) => {
+                <Button variant="destructive" aria-disabled={busy || undefined} onClick={(event) => {
                   event.preventDefault()
                   void remove()
                 }}>{operation?.kind === 'remove' ? 'Removing…' : 'Remove card'}</Button>

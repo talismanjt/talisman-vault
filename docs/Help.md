@@ -34,7 +34,7 @@ The app leaves original Human notes untouched. It saves editable Planner cards a
 
 ## Read and edit in Obsidian
 
-1. Open **Library**. Narrow results with filters, switch between cards and table, or reopen a saved search.
+1. Open **Library**. Search or choose **Filters** for folder, type, topic, tag and status. Remove a single condition with its × or choose **Clear filters**. Switch between cards and table, or reopen a saved search.
 2. Select a note. Follow links, inspect backlinks or use **Source** to read the indexed Markdown. **Back** returns through the notes you visited.
 3. For a Human Markdown note, choose **Edit in Obsidian**. Save your changes there. Return and choose **Check for changes** if the preview still looks old.
 
@@ -46,7 +46,7 @@ Create new Human notes in Obsidian. Refresh the index after saving. Previews sup
 2. Give the card a concrete action, such as “Check the trail map.” Keep the source link so you can return to the original.
 3. Save the card and open **Planner**. Use **Board** to change status or **Agenda** to see what is due.
 
-The card and its source have separate statuses. Moving the card leaves the original task and checkboxes intact. The project selector shows context; assign a project on the card itself. On a narrow board use **Show lane** and **Move** to work without dragging.
+The card and its source have separate statuses. Moving the card leaves the original task and checkboxes intact. The project selector shows context; assign a project on the card itself. In a narrow window, choose a view beside search and use **Show lane** on the board. Choose a card’s destination status, then press **Move** to save. On a wide board, you can also drag by the grip.
 
 ## Schedule work and reminders
 

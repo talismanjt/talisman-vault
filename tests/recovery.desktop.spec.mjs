@@ -50,7 +50,13 @@ test('compact Planner restores lane, focus and scroll across workspaces, Today a
     let page = await launch()
     const compact = () => page.setViewportSize({ width: 720, height: 520 })
     await compact()
-    const go = name => button(page, name).press('Enter', { timeout: 5000 })
+    const go = async name => {
+      await button(page, name).press('Enter', { timeout: 5000 })
+      // Let the shell finish transferring focus before sending the next key.
+      if (['Today', 'Machine', 'Human'].includes(name)) {
+        await expect(page.getByRole('heading', { name: 'Today', level: 1, exact: true })).toBeFocused()
+      }
+    }
     const lane = () => page.getByRole('combobox', { name: 'Show lane' })
     const search = () => page.getByRole('searchbox', { name: 'Find a card' })
     const item = () => button(page, 'Edit Drill 22')
@@ -207,17 +213,18 @@ test('complete one repeat, reload and check the week and history without ending 
     const page = await launch()
     await button(page, 'Planner').press('Enter')
     await expect(page.locator('.planner-card')).toContainText('Practise')
-    await button(page, 'Week').press('Enter')
+    const view = name => page.getByRole('radio', { name, exact: true })
+    await view('Week').press('Space')
     const today = page.locator('.schedule-all-day [data-selected="true"]')
     await expect(today).toContainText('Scales')
     await page.locator('.series-queue summary').press('Enter')
     await button(page, 'Complete occurrence').first().press('Enter')
     await expect(page.locator('.series-queue')).toContainText('Occurrence completed')
     await expect(today.getByRole('button')).toHaveCount(0)
-    await button(page, 'Agenda').press('Enter')
+    await view('Agenda').press('Space')
     const tomorrow = new Date(Date.parse(day) + 86400000).toISOString().slice(0, 10)
     await expect(page.locator('.planner-agenda time')).toHaveAttribute('datetime', tomorrow)
-    await button(page, 'Week').press('Enter')
+    await view('Week').press('Space')
     const next = await launch()
     await button(next, 'Planner').press('Enter')
     await next.locator('.series-queue summary').press('Enter')

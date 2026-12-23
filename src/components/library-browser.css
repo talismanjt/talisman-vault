@@ -1,3 +1,4 @@
+.library-browser { container: library / inline-size; }
 .library-browser .panel-header, .library-actions {
   display: flex;
   align-items: center;
@@ -8,24 +9,31 @@
 .library-actions { margin-top: 10px; }
 .library-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .library-saved-trigger span { display: none; }
-.library-tools .button[aria-pressed="true"] { background: var(--selection); border-color: var(--primary); color: var(--primary); }
-.library-filters {
+.library-filters { margin-top: 12px; }
+.library-toolbar, .library-facets {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  margin-top: 12px;
 }
-.library-filters input { grid-column: span 2; }
-.library-browser select, .library-entry select {
-  min-width: 0;
-  max-width: 100%;
-  min-height: 34px;
-  padding: 5px 8px;
-  background: var(--inset);
-  color: var(--foreground);
-  border: 1px solid var(--border-control);
-  border-radius: 6px;
-  text-overflow: ellipsis;
+.library-facets, .library-active-filters { margin-top: 8px; }
+.library-facets > :first-child { grid-column: 1 / -1; }
+.library-active-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.library-active-filters .button { min-width: 0; max-width: 100%; }
+.library-active-filters span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@container library (min-width: 370px) {
+  .library-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(max-content, 108px); }
+  .library-search { grid-column: 1 / -1; }
+  .library-facets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .library-facets > :first-child { grid-column: span 2; }
+}
+@container library (min-width: 500px) {
+  .library-saved-trigger span { display: inline; }
+}
+@container library (min-width: 700px) {
+  .library-toolbar { grid-template-columns: minmax(0, 1fr) 164px 150px minmax(max-content, 108px); }
+  .library-search { grid-column: auto; }
+  .library-facets { grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr)); }
+  .library-facets > :first-child { grid-column: auto; }
 }
 .library-browser .library-scroll {
   max-height: max(200px, calc(100dvh - 420px));
@@ -61,8 +69,8 @@
 .library-bookmark {
   display: grid;
   position: relative;
-  width: 34px;
-  height: 34px;
+  width: var(--control-height);
+  height: var(--control-height);
   place-items: center;
   color: var(--muted);
   border-radius: 8px;
@@ -117,22 +125,6 @@
 .library-entry label { gap: 4px; }
 .library-entry .button { min-width: 0; }
 .library-warning { color: var(--blocked); }
-@container workspace (min-width: 620px) {
-  .library-tools .library-saved-trigger { width: auto; padding-inline: 10px; }
-  .library-saved-trigger span { display: inline; }
-}
-@container workspace (min-width: 1080px) {
-  .library-filters { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) repeat(5, minmax(0, 1fr)); }
-  .library-filters input { grid-column: auto; }
-}
-@container workspace (400px <= width <= 550px) {
-  .library-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .library-filters select:nth-of-type(2) { grid-column: span 2; }
-}
-@container workspace (width < 400px) {
-  .library-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .library-actions { gap: 4px; }
-}
 
 .shell:not([data-surface="solid"]) .library-browser {
   --library-rim: color-mix(in srgb, var(--border-control) 40%, var(--line));
@@ -146,16 +138,6 @@
   box-shadow: inset 0 1px var(--shine), var(--shadow);
 
   .panel-header h2 { font-size: 20px; letter-spacing: -.024em; font-weight: 760; }
-  .panel-header .button-primary { min-height: 40px; }
-  .library-filters { gap: 9px; margin-top: 16px; }
-  input[type="search"], select {
-    border-radius: 10px;
-    background: var(--panel-solid);
-    box-shadow: inset 0 1px var(--shine);
-  }
-  select { font-size: 13px; font-weight: 550; }
-  .library-filters select { min-height: 40px; }
-  select:hover { border-color: var(--primary); }
   .note-list { grid-template-columns: minmax(0, 1fr); gap: 11px; }
   .note-row:not(.library-table *) {
     padding: 12px 14px;

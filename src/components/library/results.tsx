@@ -33,7 +33,7 @@ export function Results({ list, rows, table, selectedPath, bookmarks, onOpen, on
             event.preventDefault()
             event.currentTarget.closest('li,tr')?.querySelector<HTMLButtonElement>('.note-row')?.focus()
           }} />
-        <Bookmark aria-hidden="true" size={17} fill={marked ? 'currentColor' : 'none'} />
+        <Bookmark aria-hidden="true" size={16} fill={marked ? 'currentColor' : 'none'} />
       </label>
     )
     const open = (

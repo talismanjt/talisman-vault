@@ -8,6 +8,12 @@ An olive V surrounds a T cut into a timber tile. Keep the broad shoulders, round
 
 `src/assets/talisman.svg` is the source for the navigation rail, empty state, Appearance, About, favicon, README and macOS icon set. Adjacent product names carry the accessible label. Preserve the silhouette in monochrome.
 
+## Shared controls
+
+Use the local [shadcn/ui](https://ui.shadcn.com/docs/components) New York components with the VaultOS palette. Standard actions and fields are 34 px, with 16 px icons. Prominent controls are 40 px. Align controls in the same row. Preserve the visible focus outline across materials. Use plain text for counts and reserve solid olive for primary actions and selections.
+
+The Planner view group uses one keyboard stop with arrow navigation and Space to choose. Below 640 px of workspace width the same value appears in a native select. Keep Move explicit. In Library, keep scope, sorting and search beside a Filters disclosure. Active filter names and removal controls remain available when collapsed.
+
 ## Workspace
 
 At workspace widths under 640 px, show one Planner lane with a labeled selector and filtered counts. Keep the title and status controls before the card description. At wider sizes use three or five lanes. Keep keyboard Move available at every width.

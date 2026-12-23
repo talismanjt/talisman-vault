@@ -34,6 +34,8 @@ Red Hat Display gives headings a compact, rounded silhouette. Page titles scale 
 ## 4. Components
 Primary buttons are solid olive; secondary actions use thin borders and quiet utility controls have a transparent fill. Buttons use a 6 px radius, 34 px minimum height, 13 px semibold labels and 16 px icons. Use a visible 2 px focus outline with a 3 px gap. Give panels an 8 px radius and a fine edge. Use inset search fields, explicit labels and a clearly marked selected row.
 
+Match the local shadcn/ui New York components. Use 34 px fields and actions by default and 40 px for prominent controls. Align each row across themes. Use plain text for totals. Below 640 px of workspace width, show a single Planner view picker. Keep Move visible beside status. Show active Library filters even with the five choices collapsed.
+
 ## 5. Layout
 Keep a 202 px labeled sidebar, collapsible to 58 px, a 56 px command bar and a 24 px inset. Content is capped at 1540 px. At 1120 px the current inspector sits beside the main area. At narrow widths bring reading content into view immediately and preserve a route back to the list. Respect reduced motion; existing state transitions use 100 ms, entry 200 ms and exit 140 ms.
 

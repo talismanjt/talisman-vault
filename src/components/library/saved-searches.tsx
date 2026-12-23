@@ -1,8 +1,8 @@
-import { ListFilter, Trash2, X } from 'lucide-react'
+import { FolderSearch, Trash2, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useRef, useState } from 'react'
-import { Button } from '../ui/button'
-import { Input } from '../ui/input'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { facets, normalize, type Filters } from './catalog'
 import { nameLimit, type SavedSearch } from './preferences'
 
@@ -27,8 +27,8 @@ export function SavedSearches({ saved, filters, onChange, onApply }: Props) {
   return (
     <Dialog.Root open={open} onOpenChange={next => { setOpen(next); setName('') }}>
       <Dialog.Trigger asChild>
-        <Button className="library-saved-trigger" size="icon" aria-label="Saved searches" title="Saved searches">
-          <ListFilter /><span>Saved searches</span>
+        <Button className="library-saved-trigger" variant="ghost" aria-label="Saved searches" title="Saved searches">
+          <FolderSearch aria-hidden="true" /><span>Saved searches</span>
         </Button>
       </Dialog.Trigger>
       <Dialog.Portal>

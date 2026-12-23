@@ -38,6 +38,12 @@ The compact board derives lane counts from the same filtered cards as the wide b
 
 Video bookmarks use a vault-specific local storage key. The old profile-wide list has no vault identity. Only an explicit import copies IDs that match indexed videos; this preserves the original list and existing bookmarks.
 
+## Renderer controls
+
+`src/components/ui` owns the local shadcn/ui primitives. `src/components/shared` combines them into search fields and responsive view controls. Planner owns the selected view and pending card status. Both layouts use the same state. Library owns the query and facets; closing the disclosure only hides the choices. Native selects expose their original form values and focus targets.
+
+The planned module layout puts navigation in `src/app`, framing in `src/components/shell` and screens in `src/modules/<feature>`. The initial control changes leave existing screen paths and preload commands intact.
+
 ## Planner and recovery
 
 Planner stores a reading position per vault and workspace. It matches the active filters and view before restoring the lane, vertical offset and visible item. Temporary Today and capture sessions bypass that preference. Bulk selections, dialogs and drafts remain in memory.

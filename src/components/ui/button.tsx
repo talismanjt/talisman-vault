@@ -9,9 +9,11 @@ const buttonVariants = cva('button inline-flex items-center justify-center gap-2
       primary: 'button-primary',
       outline: 'button-outline',
       ghost: 'button-ghost',
+      destructive: 'button-destructive',
     },
     size: {
       default: '',
+      lg: 'button-lg',
       icon: 'button-icon',
     },
   },
@@ -26,6 +28,7 @@ export function Button({ asChild, variant, size, className, type, ...props }: Bu
   const Component = asChild ? Slot.Root : 'button'
   return (
     <Component
+      data-slot="button"
       type={asChild ? undefined : (type ?? 'button')}
       className={cn(buttonVariants({ variant, size }), className)}
       {...props}

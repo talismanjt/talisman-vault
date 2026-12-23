@@ -24,6 +24,8 @@ Planner tests use a disposable vault and cover persistence, archives, external r
 
 ## Reproduce the Field Guide gallery
 
+For a control comparison, build each revision and run `node scripts/capture-marketing.mjs --controls --output <separate-directory>` with a fresh destination for each. Compare compact and wide Planner and Library, including the shell. The compact view switches at 640 px of workspace width. Check keyboard selection, explicit Move, grip dragging, filter removal, saved searches and bookmark focus in the desktop suite.
+
 The [tour](Tour.md) shows 2.7.0. Run `pnpm build`, then `pnpm capture:marketing` on a Mac with transparency available. To preview elsewhere use `node scripts/capture-marketing.mjs --output <directory>`. The fixture fixes September 16, 2026 in Manila, US English, motion off, fictional books and a disposable vault. It captures only the Electron renderer. Library uses light Solid. The light board uses light Illustrated Glass; other views use dark Illustrated Glass. Both use Emerald Peaks. Discard captures if the system has forced Solid for the illustrated views.
 
 Review each PNG for privacy and clipping. Expect 1440 × 940 except the 720 × 520 compact board. With Google Chrome installed, run `node scripts/compose-marketing.mjs` to lay out the reviewed Today image with local fonts and Keystone. Check the 1600 × 900 feature and 1280 × 640 social image. To refresh the README mark run `sips -s format png -z 192 192 src/assets/talisman.svg --out docs/screenshots/talisman.png`.

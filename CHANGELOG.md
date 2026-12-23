@@ -16,6 +16,7 @@ The original 2.7.0 ZIP records the public releases known when it was built. Abou
 
 | Version and notes | Availability | Highlights |
 | --- | --- | --- |
+| [2.8.0](docs/releases/v2.8.0.md) | In development | Switch Planner views in a narrow window, confirm a move by name and clear individual Library filters. |
 | [2.7.1](docs/releases/v2.7.1.md) | Local build | Prevent ghost trails when scrolling with Layered Glass. |
 | [2.7.0](docs/releases/v2.7.0.md) | [Published Dec 23, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.7.0) | Search the offline guide, recognize the Keystone icon and connect GitHub through an optional browser sign-in. |
 | [2.6.1](docs/releases/v2.6.1.md) | Local build | Return to your Planner position and compare Machine graph snapshots with indexed notes. |

@@ -1,14 +1,16 @@
 import { BookOpen, ExternalLink, LayoutList, Plus, Table2, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { NativeSelect } from '@/components/ui/native-select'
 import type { VaultNote, VaultSnapshot } from '../../shared/contracts.js'
 import type { Selection, Workspace } from '../lib/workspace'
-import { collections, defaults, facets, filterRows, indexNotes, normalize, noteType, sorts, type Filters } from './library/catalog'
-import { queryLimit, recentLimit, scopes, useLibraryPreferences } from './library/preferences'
+import { collections, defaults, facets, filterRows, indexNotes, normalize, noteType, type Filters } from './library/catalog'
+import { LibraryFilters } from './library/filters'
+import { recentLimit, useLibraryPreferences } from './library/preferences'
 import { Results } from './library/results'
 import { SavedSearches } from './library/saved-searches'
-import { Button } from './ui/button'
-import { Input } from './ui/input'
 import './library-browser.css'
 
 interface LibraryProps {
@@ -22,7 +24,6 @@ interface LibraryProps {
 }
 
 const pageSize = 50
-const allLabels = { folder: 'All folders', type: 'All types', topic: 'All topics', tag: 'All tags', status: 'All statuses' }
 
 export function LibraryBrowser({ vaultId, notes, workspace, selectedPath, onSelect, onRefresh, onOpenVault }: LibraryProps) {
   const { preferences, setPreferences, list, unavailable } = useLibraryPreferences(vaultId, workspace)
@@ -31,10 +32,10 @@ export function LibraryBrowser({ vaultId, notes, workspace, selectedPath, onSele
   const revealed = useRef<string | undefined>(undefined)
   const index = useMemo(() => indexNotes(notes), [notes])
   const { filters, table, recent, saved } = preferences
-  const { query, scope, sort } = filters
+  const { scope } = filters
   const bookmarks = useMemo(() => new Set(preferences.bookmarks.filter(path => index.paths.has(path))), [index, preferences.bookmarks])
   const recentCount = recent.filter(path => index.paths.has(path)).length
-  const filtered = query || scope !== defaults.scope || facets.some(key => filters[key])
+  const filtered = filters.query || scope !== defaults.scope || facets.some(key => filters[key])
   const results = useMemo(() => filterRows(index.rows, filters, bookmarks, recent), [index, filters, bookmarks, recent])
   const pages = Math.ceil(results.length / pageSize)
   const page = Math.max(0, Math.min(preferences.page, pages - 1))
@@ -102,7 +103,7 @@ export function LibraryBrowser({ vaultId, notes, workspace, selectedPath, onSele
         <div className="library-tools">
           <SavedSearches saved={saved} filters={filters} onApply={change}
             onChange={saved => setPreferences(current => ({ ...current, saved }))} />
-          <Button size="icon" aria-label="Compact table" title={table ? 'Show cards' : 'Compact table'} aria-pressed={table}
+          <Button size="icon" variant={table ? 'primary' : 'ghost'} aria-label="Compact table" title={table ? 'Show cards' : 'Compact table'} aria-pressed={table}
             onClick={() => setPreferences(current => ({ ...current, table: !current.table }))}>
             {table ? <LayoutList /> : <Table2 />}
           </Button>
@@ -110,42 +111,21 @@ export function LibraryBrowser({ vaultId, notes, workspace, selectedPath, onSele
         </div>
       </div>
       {unavailable && <p className="library-warning" role="status">Library preferences could not be saved on this Mac.</p>}
-      <div className="library-filters">
-        <Input ref={search} type="search" aria-label="Search library" placeholder="Search notes and metadata…" value={query} maxLength={queryLimit}
-          onChange={event => change({ query: event.target.value })}
-          onKeyDown={event => {
-            if (!event.nativeEvent.isComposing && (event.key === 'ArrowDown' || event.key === 'Enter')) {
-              event.preventDefault()
-              list.current?.querySelector('button')?.focus()
-            }
-          }} />
-        <select aria-label="Browse library" value={scope} onChange={event => change({ scope: event.target.value })}>
-          {scopes.map((label, i) => <option value={label} key={label}>{label} · {[notes.length, recentCount, bookmarks.size][i]}</option>)}
-        </select>
-        {facets.map(key => (
-          <select key={key} aria-label={`Filter by ${key}`} value={filters[key]} onChange={event => change({ [key]: event.target.value })}>
-            <option value="">{allLabels[key]}</option>
-            {filters[key] && !index[key].includes(filters[key]) && <option value={filters[key]}>{filters[key]} (missing)</option>}
-            {index[key].map(value => <option key={value}>{value}</option>)}
-          </select>
-        ))}
-      </div>
+      <LibraryFilters filters={filters} index={index} recentCount={recentCount} bookmarkCount={bookmarks.size}
+        search={search} onChange={change}
+        onResults={() => list.current?.querySelector<HTMLButtonElement>('.note-row')?.focus()} />
       {outside && <button type="button" className="note-row library-outside" aria-pressed="true"
         onClick={() => onSelect({ kind: 'note', path: outside.note.path })}>
         Outside filters · {outside.note.title}
       </button>}
       <div className="library-actions">
         <span className="mono muted" role="status">{results.length} of {notes.length} indexed</span>
-        {scope === 'Recents' ? <span className="muted">Last opened first</span> :
-          <select aria-label="Sort library" value={sort} onChange={event => change({ sort: event.target.value })}>
-            {sorts.map(label => <option key={label}>{label}</option>)}
-          </select>}
-        <Button variant="ghost" disabled={!filtered} onClick={() => {
-          change({ ...defaults, sort })
+        {filtered && <Button variant="ghost" onClick={() => {
+          change({ ...defaults, sort: filters.sort })
           search.current?.focus()
         }}>
           Clear filters
-        </Button>
+        </Button>}
       </div>
       <Results list={list} rows={shown} table={table} selectedPath={selection} bookmarks={bookmarks}
         onOpen={path => onSelect({ kind: 'note', path })} onBookmark={toggleBookmark} />
@@ -240,9 +220,9 @@ function EntryCheck({ notes, onRefresh, onOpenVault, onSelect }: EntryProps) {
   return (
     <form ref={form} onSubmit={event => { event.preventDefault(); if (target && !busy) void check() }}>
       <label>Collection
-        <select disabled={busy || !!baseline} value={collection} onChange={event => setCollection(Number(event.target.value))}>
+        <NativeSelect disabled={busy || !!baseline} value={collection} onChange={event => setCollection(Number(event.target.value))}>
           {collections.map(([name], i) => <option key={name} value={i}>{name}</option>)}
-        </select>
+        </NativeSelect>
       </label>
       <p>Destination: <span className="mono">{folder}</span><br />Template: <span className="mono">00 Human/5 - Templates/{template}.md</span></p>
       <p>Required in Obsidian: title{book && ', author, status and genre'}. Use the template to complete the remaining fields.</p>

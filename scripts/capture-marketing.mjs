@@ -9,7 +9,8 @@ import { _electron as electron, expect } from '@playwright/test'
 import { isolatedDesktop, isolateServices } from '../tests/fixture.mjs'
 import { books, createFieldGuide, fieldTrip, followUp, instant, jacket, mapTask, trail, zone } from '../tests/marketing-fixture.mjs'
 
-const { values } = parseArgs({ options: { output: { type: 'string' } } })
+const { values } = parseArgs({ options: { output: { type: 'string' }, controls: { type: 'boolean' } } })
+if (values.controls) assert(values.output, 'Specify a separate --output directory for control comparisons')
 const repo = resolve(import.meta.dirname, '..')
 const output = values.output ? resolve(values.output) : join(repo, 'docs/screenshots')
 assert(!output.split('/').some(part => part.toLowerCase() === '00 human'), 'Never export into a Human workspace')
@@ -111,11 +112,26 @@ async function gallery(desktop, vault) {
   await expect(page.getByRole('region', { name: 'Note preview' })).toContainText('North lookout')
   await expect(page.locator('.library-browser .note-row[aria-pressed=true]')).toBeInViewport({ ratio: 1 })
   await capture('library')
+  if (values.controls) {
+    await appearance('light', 'solid')
+    await page.setViewportSize(compact)
+    await button('Library').click()
+    await expect(page.getByRole('searchbox', { name: 'Search library' })).toBeInViewport()
+    await capture('library-compact', compact)
+    if (await button('Filters').isVisible()) {
+      await button('Filters').click()
+      await page.getByRole('combobox', { name: 'Filter by tag' }).selectOption('Botany')
+      await expect(button('Filters')).toHaveText('Filters (1)')
+      await capture('library-filters', compact)
+    }
+    await page.setViewportSize(wide)
+  }
 
   async function board(theme) {
     await appearance(theme)
     await button('Planner').click()
-    await button('Board').click()
+    // The pre-pilot build uses a button for Board.
+    await page.getByRole('radio', { name: 'Board', exact: true }).or(button('Board')).click()
     await expect(page.locator('.planner-card')).toHaveCount(9)
     await expect(page.locator('.planner-card').filter({ hasText: followUp })).toContainText(trail)
     for (const card of await page.locator('.planner-card').all()) await expect(card).toBeInViewport({ ratio: 1 })
@@ -128,8 +144,16 @@ async function gallery(desktop, vault) {
   await expect(page.locator('.planner-card:visible')).toHaveCount(2)
   for (const card of await page.locator('.planner-card:visible').all()) await expect(card).toBeInViewport({ ratio: 1 })
   await capture('compact', compact)
+  if (values.controls) {
+    if (await page.getByRole('combobox', { name: 'Planner view' }).isVisible()) {
+      await page.getByRole('combobox', { name: 'Status for Compare pencils' }).selectOption('Planned')
+      await expect(button('Move Compare pencils')).toBeEnabled()
+      await capture('pending-move', compact)
+    }
+    return frames
+  }
   await page.setViewportSize(wide)
-  await button('Week').click()
+  await page.getByRole('radio', { name: 'Week', exact: true }).click()
   await expect(page.locator('.schedule-track:visible')).toHaveCount(7)
   await expect(page.locator('.schedule-block').filter({ hasText: followUp })).toBeInViewport({ ratio: 1 })
   await capture('week')
