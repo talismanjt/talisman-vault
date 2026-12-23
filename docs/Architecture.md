@@ -42,7 +42,9 @@ Video bookmarks use a vault-specific local storage key. The old profile-wide lis
 
 `src/components/ui` owns the local shadcn/ui primitives. `src/components/shared` combines them into search fields and responsive view controls. Planner owns the selected view and pending card status. Both layouts use the same state. Library owns the query and facets; closing the disclosure only hides the choices. Native selects expose their original form values and focus targets.
 
-The planned module layout puts navigation in `src/app`, framing in `src/components/shell` and screens in `src/modules/<feature>`. The initial control changes leave existing screen paths and preload commands intact.
+`src/app/use-workspace.ts` owns navigation, selection, shortcuts, history and workspace resets. `src/app/App.tsx` composes screens, with lazy entries for Graph, Operations, Planner and Settings. `src/components/shell` frames both workspaces. Each `src/modules/<feature>/index.ts` exposes its public components. Projects owns Kanban and task status; Today consumes the Videos and Health entry points. The note reader loads lazily within Library.
+
+`src/lib/calendar.ts` supplies calendar display and validation. Shared date arithmetic lives in `shared/scheduling.ts`. Both processes use `shared/attachment-targets.ts` for pure matching. Only Electron authorizes and reads an attachment.
 
 ## Planner and recovery
 

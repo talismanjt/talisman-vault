@@ -1,4 +1,4 @@
-import { attachmentPath, attachmentTargets } from '../src/components/library/attachment-targets.js'
+import { attachmentPath, attachmentTargets } from '../shared/attachment-targets.js'
 import { readBoundedFile } from './inventory.js'
 
 const maxBytes = 4 * 1024 * 1024

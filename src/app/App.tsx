@@ -1,0 +1,170 @@
+import { FolderOpen, LockKeyhole, TriangleAlert } from 'lucide-react'
+import { lazy, Suspense } from 'react'
+import { LibraryBrowser, Details } from '@/modules/library'
+import { HumanDashboard, MachineDashboard } from '@/modules/today'
+import { Board, Projects } from '@/modules/projects'
+import { SearchDialog } from '@/modules/search'
+import { Shell } from '@/components/shell/shell'
+import { Button } from '@/components/ui/button'
+import { VideoLibrary } from '@/modules/videos'
+import { HealthDashboard } from '@/modules/health'
+import { useWorkspace } from './use-workspace'
+import '@/components/shared/machine.css'
+import talisman from '@/assets/talisman.svg'
+import { pageLabels, type Page } from '@/lib/workspace'
+
+const PersonalPlanner = lazy(() => import('@/modules/planner').then(module => ({ default: module.PersonalPlanner })))
+const KnowledgeGraph = lazy(() => import('@/modules/graph').then(module => ({ default: module.KnowledgeGraph })))
+const Settings = lazy(() => import('@/modules/settings').then(module => ({ default: module.Settings })))
+const WorkflowCanvas = lazy(() => import('@/modules/operations').then(module => ({ default: module.WorkflowCanvas })))
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+export function App() {
+  const {
+    view, snapshot, operation, preferences, searchKey, searchTrigger, openSearch, chooseVault, load,
+    navigate, switchWorkspace, heading, projects, activeProject, filterProject, setSelection, error, setPreferences,
+    activeSelection, showBoard, openCard, readNote, select, openNote, showTodayPlanner, showVideos,
+    videos: { videoVisit, videoId, videoDay, openVideo },
+    planner: { capturePath, captureVisit, quickAdd, openCardId, captureFragment,
+      restorePlanning, changeBatch, undoBatch, openTodayPlanner, savePlanning, removePlanning },
+    detailsHeading, fragment, backNote, planFromNote, closeDetails, scanTime, search,
+  } = useWorkspace()
+
+  const descriptions: Record<Page, string> = {
+    today: view.workspace === 'Machine'
+      ? 'Pick up active work, check system reports and read the latest brief.'
+      : 'Pick up your notes, practise what’s due, or follow a topic.',
+    kanban: 'Follow project work as recorded in your Machine task notes.',
+    library: `Browse ${view.workspace} notes and open the originals in Obsidian.`,
+    operations: 'Review documented workflows and schedules. Live scheduler status is unknown.',
+    youtube: 'Revisit watched videos and read their summaries without leaving the vault.',
+    health: 'Inspect dated system checks and tasks that need attention.',
+    graph: 'Follow links between indexed notes in this workspace.',
+    projects: 'See work in progress, blockers, and completed tasks by project.',
+    planner: view.workspace === 'Human'
+      ? 'Organize your tasks, goals, projects, needs, wants, and things. Original Human notes stay read-only.'
+      : 'Create and organize app-managed Machine records stored as Obsidian Markdown.',
+    settings: 'Manage appearance, vault storage, backups, notifications, and source updates.',
+  }
+
+  return (
+    <Shell view={view} snapshot={snapshot} busy={operation !== null} searchKey={searchKey} appearance={preferences}
+      searchTrigger={searchTrigger} onSearch={openSearch} onChoose={() => void chooseVault()}
+      onRefresh={() => void load('refresh')} onNavigate={navigate} onWorkspace={switchWorkspace}>
+      <main className="page" id="main-content" tabIndex={-1}>
+        <header className="page-header">
+          <div>
+            <h1 ref={heading} tabIndex={-1}>{pageLabels[view.page]}</h1>
+            <p className="page-description">{descriptions[view.page]}</p>
+          </div>
+          {snapshot && view.page === 'kanban' && (
+            <label className="project-filter">
+              <span>Project</span>
+              <select value={activeProject} onChange={event => filterProject(event.target.value)}>
+                <option value="">All projects</option>
+                {projects.map((project) => <option key={project} value={project}>{project}</option>)}
+              </select>
+            </label>
+          )}
+        </header>
+        <div className="page-notices">
+          {operation && <p className="notice" role="status">
+            {operation === 'chooseVault' ? 'Choosing a vault…' : operation === 'refresh' ? 'Refreshing the vault…' : 'Reading the saved vault…'}
+          </p>}
+          {error && <p className="notice notice-error" role="alert"><TriangleAlert size={16} aria-hidden="true" />{error}</p>}
+          {snapshot?.diagnostics?.length ? <details className="scan-issues">
+            <summary>Vault scan · {snapshot.diagnostics.length} {snapshot.diagnostics.length === 1 ? 'issue' : 'issues'} to review</summary>
+            <ul>{snapshot.diagnostics.map(({ path, reason }, index) =>
+              <li key={`${path}:${index}`}>{reason} <span className="mono">{path}</span></li>)}</ul>
+            <Button disabled={!!operation} onClick={() => void load('refresh')}>Retry scan</Button>
+          </details> : !!snapshot?.unavailable && <p className="notice notice-error" role="status">
+            <TriangleAlert size={16} aria-hidden="true" />
+            {snapshot.unavailable} {snapshot.unavailable === 1 ? 'entry was' : 'entries were'} skipped or unavailable. Results may be incomplete.
+          </p>}
+        </div>
+        {view.page === 'settings' && <Suspense fallback={<p role="status">Opening Settings…</p>}>
+          <Settings preferences={preferences} onChange={setPreferences} snapshot={snapshot}
+            onChoose={() => void chooseVault()} onRefresh={() => void load('refresh')} />
+        </Suspense>}
+        {view.page !== 'settings' && !snapshot && operation !== 'snapshot' && (
+          <section className="empty-vault">
+            <img className="empty-mark" src={talisman} alt="" width={52} height={52} />
+            <h2>Choose your Obsidian vault</h2>
+            <p>Select its root folder to see your notes, tasks and daily brief. Planner changes are stored in Machine.</p>
+            <Button variant="primary" onClick={() => void chooseVault()} disabled={operation !== null}>
+              <FolderOpen /> Connect vault
+            </Button>
+          </section>
+        )}
+        {view.page !== 'settings' && snapshot && (
+          <>
+            <div className={`work-area${activeSelection && view.page !== 'operations' ? ' has-inspector' : ''}${view.page === 'library' ? ' library-area' : ''}`}>
+              <div className="work-content">
+                {view.page === 'today' && (view.workspace === 'Machine'
+                  ? <MachineDashboard snapshot={snapshot} onShowBoard={showBoard} onOpenCard={openCard} onReadNote={readNote}
+                      onShowBrief={path => select({ kind: 'brief', path })}
+                      onShowHealth={() => navigate('health')} />
+                  : <HumanDashboard snapshot={snapshot} onOpenCard={openCard} onReadNote={readNote} onOpenSource={path => void openNote(path)}
+                      onShowLibrary={() => navigate('library')} onShowGraph={() => navigate('graph')}
+                      onShowPlanner={showTodayPlanner} onShowVideos={showVideos} />)}
+                {view.page === 'kanban' && <Board tasks={snapshot.tasks} project={activeProject}
+                  selectedPath={activeSelection?.path} onSelect={select} />}
+                {view.page === 'library' && <LibraryBrowser key={`${snapshot.vaultId}:${view.workspace}`}
+                  vaultId={snapshot.vaultId}
+                  notes={view.workspace === 'Human' ? snapshot.humanNotes : snapshot.machineNotes ?? []}
+                  workspace={view.workspace} onRefresh={() => load('refresh')} onOpenVault={() => window.vault.openVault(snapshot.vaultId)}
+                  selectedPath={activeSelection?.path} onSelect={select} />}
+                {view.page === 'operations' && <Suspense fallback={<p role="status">Opening Operations…</p>}>
+                  <WorkflowCanvas snapshot={snapshot} selectedPath={activeSelection?.path} onSelect={setSelection} onOpenSource={path => void openNote(path)} />
+                </Suspense>}
+                {view.page === 'youtube' && <VideoLibrary key={`${snapshot.vaultId}:${videoVisit}`} vaultId={snapshot.vaultId}
+                  onRefresh={() => load('refresh')}
+                  videos={snapshot.videos} initialId={videoId} initialDay={videoDay} lastIntake={snapshot.lastIntake}
+                  onOpenSource={path => void openNote(path)} onWatch={id => void openVideo(id)} />}
+                {view.page === 'health' && <HealthDashboard snapshot={snapshot} onOpenSource={path => void openNote(path)}
+                  onShowBoard={showBoard} onShowOperations={() => navigate('operations')} />}
+                {view.page === 'graph' && <Suspense fallback={<p role="status">Opening graph…</p>}>
+                  <KnowledgeGraph snapshot={snapshot} workspace={view.workspace} onReadNote={readNote}
+                    onOpenSource={path => void openNote(path)} />
+                </Suspense>}
+                {view.page === 'projects' && <Projects snapshot={snapshot} onShowBoard={showBoard}
+                  onOpenSource={path => void openNote(path)} />}
+                {view.page === 'planner' && <Suspense fallback={<p role="status">Opening Planner…</p>}>
+                  <PersonalPlanner key={`${view.workspace}:${snapshot.vaultId}:${capturePath}:${captureVisit}`}
+                  quickAdd={quickAdd}
+                  openCardId={openCardId}
+                  snapshot={snapshot}
+                  capturePath={capturePath}
+                  captureFragment={capturePath ? captureFragment : ''}
+                  onReadNote={readNote}
+                  onRestore={archiveId => restorePlanning(view.workspace, snapshot.vaultId, archiveId)}
+                  onBatch={(items, change) => changeBatch(view.workspace, items, change)}
+                  onUndo={(id, revision) => undoBatch(view.workspace, id, revision)}
+                  records={snapshot.planning[view.workspace]} workspace={view.workspace}
+                  initialPreset={view.workspace === 'Human' && openTodayPlanner ? 'Today' : undefined}
+                  sourceItems={view.workspace === 'Human' ? snapshot.planningSources : []}
+                  sourceTagsByPath={view.workspace === 'Human' ? Object.fromEntries(snapshot.humanNotes
+                    .filter(note => note.tags?.length).map(note => [note.path, note.tags ?? []])) : undefined}
+                  onSave={(draft, previous) => savePlanning(view.workspace, draft, previous)}
+                  onRemove={record => removePlanning(view.workspace, record)} onOpenSource={path => void openNote(path)} />
+                </Suspense>}
+              </div>
+                {view.page !== 'operations' && <Details snapshot={snapshot} selection={activeSelection} headingRef={detailsHeading}
+                 onRefresh={() => load('refresh')}
+                 fragment={fragment} onFollow={(path, anchor, scroll) => readNote(path, anchor, scroll, true)}
+                 onBack={backNote} onPlan={planFromNote}
+                 onClose={closeDetails} onOpenSource={(path) => void openNote(path)} />}
+            </div>
+            <footer className="page-footer mono">
+              <span><LockKeyhole size={13} aria-hidden="true" /> {view.workspace === 'Human' ? 'Human notes read-only' : 'Planner edits stay in Machine'}</span>
+              {scanTime && !Number.isNaN(scanTime.getTime()) && (
+                <span>Last scanned <time dateTime={scanTime.toISOString()}>{dateFormat.format(scanTime)}</time></span>
+              )}
+            </footer>
+          </>
+        )}
+      </main>
+      <SearchDialog indexed={!!snapshot} {...search} />
+    </Shell>
+  )
+}

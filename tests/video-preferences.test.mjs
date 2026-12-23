@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   activityKey, parseActivity, recordOpen, requestLimit, requestSummary, revisitLimit, validYouTubeId,
-} from '../src/components/videos/preferences.ts'
-import { createThumbnailStore, thumbnailLimit } from '../src/components/videos/preferences-thumbnails.ts'
+} from '../src/modules/videos/preferences.ts'
+import { createThumbnailStore, thumbnailLimit } from '../src/modules/videos/preferences-thumbnails.ts'
 
 const id = '0123456789A'
 const missing = { id, summary: '  ', watchDates: [], title: 'Not stored' }

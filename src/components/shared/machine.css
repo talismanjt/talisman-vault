@@ -1,0 +1,17 @@
+.machine-stack { display: grid; gap: clamp(20px, 3vw, 34px); }
+.machine-surface {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid color-mix(in srgb, var(--line), transparent 25%);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.machine-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.machine-section-header h2 { display: flex; align-items: center; gap: 8px; font-size: 22px; line-height: 1.25; }
+.machine-section-header p { color: var(--muted); margin-top: 4px; }

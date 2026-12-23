@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { watchEditReturn } from '../src/components/library/edit-return.ts'
+import { watchEditReturn } from '../src/modules/library/edit-return.ts'
 
 const note = {
   path: '00 Human/Books/Café #1 50%.md', title: 'Practice', body: 'Original',
