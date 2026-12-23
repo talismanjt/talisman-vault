@@ -28,9 +28,8 @@ export function normalizeAppearance(input: unknown): AppearancePreferences {
 }
 
 export function effectiveAppearance(prefs: AppearancePreferences, state: MaterialState, reducedMotion: boolean) {
-  const native = prefs.surface === 'desktop' || prefs.surface === 'layered'
-  const surface = state.reduceTransparency || (native && !state.desktop && prefs.surface === 'desktop')
-    ? 'solid' : native && !state.desktop ? 'illustrated' : prefs.surface
+  const surface = state.reduceTransparency || (prefs.surface === 'desktop' && !state.desktop)
+    ? 'solid' : prefs.surface
   const economy = prefs.lowPower || state.onBattery
   const motion = reducedMotion || prefs.motion === 'off' ? 'off'
     : economy ? 'minimal' : prefs.motion === 'system' ? 'balanced' : prefs.motion

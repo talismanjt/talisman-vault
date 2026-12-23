@@ -30,7 +30,7 @@ export function useMaterial(prefs: AppearancePreferences) {
   const reduce = useMedia('(prefers-reduced-transparency: reduce)')
   const lessMotion = useMedia('(prefers-reduced-motion: reduce)')
   const dark = prefs.theme === 'dark' || (prefs.theme === 'system' && darkMode)
-  const wantsNative = !reduce && (prefs.surface === 'desktop' || prefs.surface === 'layered')
+  const wantsNative = !reduce && prefs.surface === 'desktop'
   useEffect(() => {
     let active = true
     const update = (value: MaterialState) => { if (active) setState(value) }

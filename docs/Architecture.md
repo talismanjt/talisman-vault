@@ -30,6 +30,8 @@ Profile checks the active GitHub CLI identity. For an explicit sign-in, the CLI 
 
 Vite bundles `docs/Help.md` and the versioned release notes as text. About indexes the guide by topic and renders a small subset of Markdown with React text nodes and local topic links. This content needs no connected vault, external fetch, HTML injection or new filesystem access. Promotional images stay in the repository outside the renderer bundle.
 
+Desktop Glass alone requests native macOS vibrancy and a transparent window background. Illustrated and Layered Glass put the wallpaper and navigation blur over an opaque renderer and window background, so old scroll content cannot show through the wallpaper.
+
 Planner writes are serialized. Per-workspace locks and an excluded `.recovery` journal protect publication. A removal receipt identifies a restorable archive. Restore checks the original bytes and refuses an occupied ID. Recovery runs before indexing; a conflicted workspace remains readable with edits paused. The post-write scan checks the expected ID and revision.
 
 The compact board derives lane counts from the same filtered cards as the wide board. Container width controls lane visibility. A move or restore selects its destination using the saved record, and changing filters defaults to the first matching lane.

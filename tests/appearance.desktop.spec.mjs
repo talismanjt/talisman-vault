@@ -1,5 +1,5 @@
 import { _electron as electron, expect, test } from '@playwright/test'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -11,6 +11,12 @@ test('native material, wallpaper pairs, reduced motion, privacy and reset', asyn
   const path = process.env.TALISMAN_TEST_EXECUTABLE
   let desktop
   try {
+    for (const day of ['18', '19', '20', '21']) {
+      const folder = join(root, `01 Machine/Outputs/2026-12-${day} YouTube`)
+      await mkdir(folder)
+      await writeFile(join(folder, 'Watch Log.md'),
+        '# Watch log\n\n- [[00 Human/2 - Source Material/Videos/YouTube/Practice video|Practice video]] · #youtube/piano\n')
+    }
     await writeFile(join(profile, 'vault-location.json'), JSON.stringify(root))
     await writeFile(join(profile, 'utility-settings.json'), JSON.stringify({ autoUpdate: 'off' }))
     desktop = await electron.launch({ executablePath: path || createRequire(import.meta.url)('electron'), ...isolatedDesktop(profile, path) })
@@ -41,6 +47,29 @@ test('native material, wallpaper pairs, reduced motion, privacy and reset', asyn
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       await radio('Golden Coast').check()
       if (!native.reduced) await expect(page.locator('.vault-landscape')).toHaveAttribute('src', `./wallpapers/coast-${theme.toLowerCase()}.jpg`)
+    }
+    await radio('Floating island').check()
+    if (native.mac && !native.reduced) {
+      await radio('Desktop Glass').check()
+      await expect(surface).toHaveAttribute('data-surface', 'desktop')
+    }
+    await radio('Layered Glass').check()
+    if (!native.reduced) {
+      await expect(surface).toHaveAttribute('data-surface', 'layered')
+      await expect(page.locator('body')).toHaveCSS('background-color', /^rgb\(/)
+      await expect.poll(() => desktop.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0].getBackgroundColor().toLowerCase())).toBe('#15130c')
+      await expect(page.locator('.vault-landscape')).toHaveAttribute('src', './wallpapers/coast-dark.jpg')
+      await page.getByRole('button', { name: 'Videos', exact: true }).click()
+      await page.getByRole('button', { name: 'Watch history', exact: true }).click()
+      await expect(page.getByText('5 watch records')).toBeVisible()
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+      await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(500)
+      await page.evaluate(() => scrollTo(0, 0))
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+      await expect(page.locator('body')).toHaveCSS('background-color', /^rgb\(/)
+      await page.keyboard.press('Meta+,')
+      await expect(radio('Layered Glass')).toBeChecked()
     }
     await radio('Cinematic').check()
     await page.emulateMedia({ reducedMotion: 'reduce' })

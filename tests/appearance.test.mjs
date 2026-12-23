@@ -27,5 +27,5 @@ test('native preferences override visual effects, including on battery and unsup
   }
   const unsupported = { ...state, desktop: false }
   assert.equal(effectiveAppearance(defaultAppearance, unsupported, false).surface, 'solid')
-  assert.equal(effectiveAppearance({ ...defaultAppearance, surface: 'layered' }, unsupported, false).surface, 'illustrated')
+  assert.equal(effectiveAppearance({ ...defaultAppearance, surface: 'layered' }, unsupported, false).surface, 'layered')
 })

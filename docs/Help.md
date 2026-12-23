@@ -97,7 +97,7 @@ Human notes, bookmarks, summaries and your YouTube account history stay intact. 
 
 ## Adjust appearance and privacy
 
-Choose **Settings → Appearance**. Desktop Glass and Layered Glass can show colors from windows behind the app. Choose **Solid** when sharing your screen, or **Illustrated Glass** for a local wallpaper. System accessibility settings can override transparency and motion.
+Choose **Settings → Appearance**. Desktop Glass can show colors from windows behind the app. From 2.7.1 onward, both **Illustrated Glass** and **Layered Glass** keep the wallpaper and glass effects inside an opaque window. Choose **Solid** for a plain background. System accessibility settings can override transparency and motion.
 
 Indexing runs on your Mac. Book lookups can send the title and author to Open Library. Video thumbnail requests can send video IDs to YouTube; you can disable thumbnails in Videos. Public release checks contact GitHub. Open a link only if you want to visit its destination.
 

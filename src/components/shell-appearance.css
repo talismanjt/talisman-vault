@@ -134,7 +134,9 @@
   :root:has(.shell[data-layout="island"]) { scroll-padding-block-end: 0; }
 }
 
-body:has(.shell:is([data-surface="desktop"], [data-surface="layered"])) { background: transparent; }
+/* Only Desktop Glass can show the native backdrop. Wallpaper modes paint over
+   the opaque body so old scroll frames cannot bleed through the artwork. */
+body:has(.shell[data-surface="desktop"]) { background: transparent; }
 .shell:not([data-surface="solid"]) {
   isolation: isolate;
   --radius: 13px;
@@ -163,7 +165,7 @@ body:has(.shell:is([data-surface="desktop"], [data-surface="layered"])) { backgr
   filter: saturate(var(--art-saturation));
   transition: translate 350ms ease-out;
 }
-/* The native window supplies the desktop blur. Keep a steady tint under page text. */
+/* Keep a steady tint under page text. */
 .shell:not([data-surface="solid"])::before {
   content: "";
   background: linear-gradient(180deg,
