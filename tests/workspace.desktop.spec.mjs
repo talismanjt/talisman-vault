@@ -1,5 +1,4 @@
 import { _electron as electron, expect, test } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -87,6 +86,17 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     await page.getByRole('button', { name: 'View today’s history' }).click()
     await expect(page.getByRole('button', { name: 'Watch history', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByText('1 watch record', { exact: true })).toBeVisible()
+    await page.getByRole('checkbox', { name: /select practice video/i }).check()
+    await expect(page.getByText('1 selected', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Preview removal' }).click()
+    const removal = page.getByRole('dialog')
+    await expect(removal.getByRole('heading', { name: 'Removal preview' })).toBeVisible()
+    await expect(removal).toContainText('Practice video')
+    await expect(removal).toContainText('Human video notes, summaries and your YouTube account history are not changed.')
+    await expect(removal.getByRole('button', { name: 'Remove records' })).toBeDisabled()
+    await expect(removal.getByRole('button', { name: 'Cancel' })).toBeFocused()
+    await removal.getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByRole('button', { name: 'Preview removal' })).toBeFocused()
     await page.getByRole('button', { name: 'Today', exact: true }).click()
     await page.getByRole('button', { name: 'Videos', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Unlogged video' })).toBeVisible()
@@ -134,11 +144,19 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     const archive = (await readdir(profile)).find(name => name.endsWith('.zip'))
     expect(archive).toBeDefined()
     if (process.platform === 'darwin') {
-      const recovery = join(profile, 'recovery')
-      await mkdir(recovery)
-      execFileSync('/usr/bin/ditto', ['-x', '-k', join(profile, archive), recovery])
+      const recoveryDestination = join(profile, 'Recovered')
+      await mkdir(recoveryDestination)
+      await desktop.evaluate(({ dialog }, destination) => {
+        dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [destination] })
+        dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false })
+      }, recoveryDestination)
+      await page.getByRole('button', { name: 'Recover backup' }).click()
+      await expect(page.getByText('Backup recovered into a new folder.')).toBeVisible()
+      const folders = await readdir(recoveryDestination)
+      expect(folders).toHaveLength(1)
+      expect(folders[0]).toMatch(/^Talisman Vault recovery /)
       for (const [path, content] of Object.entries(fixtureNotes)) {
-        expect(await readFile(join(recovery, path), 'utf8')).toBe(content)
+        expect(await readFile(join(recoveryDestination, folders[0], path), 'utf8')).toBe(content)
       }
     }
     await page.getByRole('tab', { name: 'About', exact: true }).click()

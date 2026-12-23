@@ -1,9 +1,9 @@
 import { app, dialog, ipcMain, Notification, shell, type BrowserWindow } from 'electron'
 import { lstat, readFile, realpath, rename, writeFile } from 'node:fs/promises'
-import { join, sep } from 'node:path'
+import { basename, join, sep } from 'node:path'
 import type { AppInfo, BackupResult } from '../shared/contracts.js'
 import { latestRelease, repositoryStatus, syncRepository } from './repository.js'
-import { createBackup, storageReport } from './storage.js'
+import { createBackup, recoverBackup, storageReport } from './storage.js'
 
 interface LocalSettings {
   repository?: string
@@ -108,6 +108,25 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
     const backup = (await readSettings()).lastBackup
     if (backup) shell.showItemInFolder(await externalFolder(backup.path))
   })
+  handlers('recover-backup', window => exclusive(async () => {
+    const root = connectedVault()
+    const backup = (await readSettings()).lastBackup
+    if (!backup) throw new Error('Create a backup first.')
+    const result = await dialog.showOpenDialog(window, {
+      title: 'Choose a recovery folder outside the vault', properties: ['openDirectory'],
+    })
+    if (result.canceled || !result.filePaths[0]) return null
+    const destination = await externalFolder(result.filePaths[0])
+    if (vaultRoot() !== root) throw new Error('The connected vault changed. Try again.')
+    const decision = await dialog.showMessageBox(window, {
+      type: 'question',
+      message: 'Recover the last backup?',
+      detail: `${basename(backup.path)}\nInto: ${destination}\n\nA new folder is created there and the connected vault is not changed.`,
+      buttons: ['Cancel', 'Recover backup'], cancelId: 0, defaultId: 0,
+    })
+    if (decision.response !== 1) return null
+    return recoverBackup(root, backup, destination)
+  }))
   handlers('repository', async () => {
     const repo = (await readSettings()).repository
     return repo ? repositoryStatus(await externalFolder(repo, true)) : null

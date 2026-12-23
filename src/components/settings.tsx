@@ -1,7 +1,7 @@
-import { Archive, Bell, Database, GitBranch, Info, Monitor, RefreshCw, Settings2 } from 'lucide-react'
+import { Archive, Bell, Database, FolderDown, GitBranch, Info, Monitor, RefreshCw, Settings2 } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import type { AppInfo, BackupResult, ReleaseInfo, RepositoryStatus, StorageReport, VaultSnapshot } from '../../shared/contracts.js'
+import type { AppInfo, BackupResult, RecoveryResult, ReleaseInfo, RepositoryStatus, StorageReport, VaultSnapshot } from '../../shared/contracts.js'
 import type { Preferences } from '../hooks/use-preferences'
 import { AboutCredits, AboutGuide, AboutIdentity, AboutNotes } from './settings-about'
 import { Badge } from './ui/badge'
@@ -55,6 +55,7 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
   const [measurement, setMeasurement] = useState<{ report: StorageReport; indexedAt: string }>()
   const [memory, setMemory] = useState<{ name: string; bytes: number }[]>([])
   const [backup, setBackup] = useState<BackupResult | null>(null)
+  const [recovery, setRecovery] = useState<RecoveryResult | null>(null)
   const [repo, setRepo] = useState<RepositoryStatus | null>(null)
   const [release, setRelease] = useState<ReleaseInfo>()
   const [releaseFailed, setReleaseFailed] = useState(false)
@@ -220,8 +221,18 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
               return 'Archive created and checked.'
             })}><Archive /> Backup now</Button>
             {backup && <Button disabled={!!busy} onClick={() => void run('Opening Finder', async () => { await api.revealBackup() })}>Reveal backup</Button>}
+            {backup && <Button disabled={!!busy || !snapshot} onClick={() => void run('Recovering backup', async () => {
+              const result = await api.recoverBackup()
+              if (!result) return 'Recovery cancelled.'
+              setRecovery(result)
+              return 'Backup recovered into a new folder.'
+            })}><FolderDown /> Recover backup</Button>}
           </div>
-          <p className="muted">The ZIP is unencrypted. For recovery, expand it into a separate folder before deciding what to restore.</p>
+          {recovery && <dl className="settings-values">
+            <div><dt>Recovered</dt><dd>{recovery.files} files · {recovery.markdown} Markdown · {size(recovery.bytes)}</dd></div>
+            <div><dt>Recovery folder</dt><dd className="mono">{recovery.path}</dd></div>
+          </dl>}
+          <p className="muted">The ZIP is unencrypted. Recovery extracts it into a new folder outside the vault and never replaces existing files. Decide in Obsidian what to restore.</p>
         </Panel>
       </Tabs.Content>
       <Tabs.Content value="notifications">

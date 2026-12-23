@@ -16,10 +16,10 @@
 | **Kanban** | Filter **Next**, **Now**, **Blocked**, and **Done** by project. Inspect a task, see its project workflow, and open the original note in Obsidian. |
 | **Human Library** | Browse read-only personal Markdown notes and use `⌘K` to find sources. |
 | **Planner** | Create, edit, move and archive tasks, goals, projects, needs, wants and things. Link Human notes or create separate cards from source checkboxes. |
-| **Human → Videos** | Browse Human video notes and Machine’s dated watch records. Filter by Obsidian tags, creator, date range or summary, bookmark a video, and open the source. |
+| **Human → Videos** | Browse Human video notes and Machine’s dated watch records. Filter by Obsidian tags, creator, date range or summary, bookmark a video, open the source, and preview removing selected watch records. |
 | **Operations** | Explore a workflow’s trigger, definition and reported run evidence on a node canvas. |
 | **Knowledge graph** | Explore links among indexed notes in each workspace. |
-| **Settings** | Configure appearance, notifications, backups and source sync. About shows the running build, offline help, release notes and licensing. Open with `⌘,`. |
+| **Settings** | Configure appearance, notifications, backups, recovery and source sync. About shows the running build, offline help, release notes and licensing. Open with `⌘,`. |
 
 Obsidian Markdown remains the source of truth. Planner changes are restricted to `01 Machine/Planner`; remove archives a copy outside the active boards. `00 Human` stays read-only. The project Kanban and scheduler integration still use recorded evidence; they do not run scripts or modify schedules.
 

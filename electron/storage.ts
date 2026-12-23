@@ -1,13 +1,17 @@
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { constants, createWriteStream, type BigIntStats } from 'node:fs'
-import { lstat, mkdir, mkdtemp, open, opendir, realpath, rename, rm, statfs, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, open, opendir, realpath, rename, rm, statfs, writeFile, type FileHandle } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { pipeline } from 'node:stream/promises'
+import { crc32 } from 'node:zlib'
+import type { BackupResult, RecoveryResult } from '../shared/contracts.js'
 
 const sides = ['00 Human', '01 Machine'] as const
 type Group = { name: string, bytes: number, files: number, markdown: number }
+
+class RecoveryError extends Error {}
 
 const markdown = new Set(['.md', '.markdown'])
 // Explicit attachment formats; arbitrary configuration, databases and nested archives are not a backup input.
@@ -248,5 +252,227 @@ export async function createBackup(chosenRoot: string, destinationFolder: string
   } finally {
     if (working) await removeScratch(working)
     if (staging) await removeScratch(staging)
+  }
+}
+
+interface ZipEntry {
+  name: string
+  directory: boolean
+  bytes: number
+  crc: number
+  method: number
+}
+
+const backupName = /^Talisman-Vault-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.zip$/
+const invalidArchive = () => new RecoveryError('This file is not a complete Talisman Vault backup. Choose the ZIP recorded as the last backup.')
+const maxRecoveryBytes = 64 * 1024 ** 3
+
+function archivePath(name: string) {
+  // Reject traversal, absolute paths, separators that differ by platform, and names a filesystem cannot round-trip.
+  const clean = name.endsWith('/') ? name.slice(0, -1) : name
+  if (!clean || clean.startsWith('/') || /[\\\p{Cc}]/u.test(clean)) return null
+  const segments = clean.split('/')
+  if (segments.some(segment => !segment || segment === '.' || segment === '..')) return null
+  if (segments[0] !== '00 Human' && segments[0] !== '01 Machine') return null
+  return { clean, segments }
+}
+
+async function zipEntries(file: FileHandle, length: number) {
+  if (length < 22) throw invalidArchive()
+  const tail = Buffer.alloc(Math.min(length, 22 + 0xffff))
+  await file.read(tail, 0, tail.length, length - tail.length)
+  let eocd = -1
+  for (let at = tail.length - 22; at >= 0; at--) {
+    if (tail.readUInt32LE(at) === 0x06054b50) { eocd = at; break }
+  }
+  if (eocd < 0) throw invalidArchive()
+  const disk = tail.readUInt16LE(eocd + 4)
+  const directoryDisk = tail.readUInt16LE(eocd + 6)
+  const diskEntries = tail.readUInt16LE(eocd + 8)
+  const total = tail.readUInt16LE(eocd + 10)
+  const directoryBytes = tail.readUInt32LE(eocd + 12)
+  const directoryAt = tail.readUInt32LE(eocd + 16)
+  if (disk !== 0 || directoryDisk !== 0 || diskEntries !== total) throw new RecoveryError('Multi-part backups are not supported.')
+  if (total === 0xffff || directoryBytes === 0xffffffff || directoryAt === 0xffffffff) {
+    throw new RecoveryError('This backup uses ZIP64 and is too large to recover here. Expand it manually.')
+  }
+  if (!total || total > 100_000) throw invalidArchive()
+  const directoryEnd = directoryAt + directoryBytes
+  if (directoryEnd > length - tail.length + eocd) throw invalidArchive()
+  const directory = Buffer.alloc(directoryBytes)
+  await file.read(directory, 0, directory.length, directoryAt)
+  const entries: ZipEntry[] = []
+  const seen = new Set<string>()
+  const localOffsets = new Set<number>()
+  let totalBytes = 0
+  for (let index = 0, at = 0; index < total; index++) {
+    if (at + 46 > directory.length || directory.readUInt32LE(at) !== 0x02014b50) throw invalidArchive()
+    const host = directory.readUInt16LE(at + 4) >> 8
+    const flags = directory.readUInt16LE(at + 8)
+    const method = directory.readUInt16LE(at + 10)
+    const crc = directory.readUInt32LE(at + 16)
+    const compressedBytes = directory.readUInt32LE(at + 20)
+    const bytes = directory.readUInt32LE(at + 24)
+    const nameBytes = directory.readUInt16LE(at + 28)
+    const extraBytes = directory.readUInt16LE(at + 30)
+    const commentBytes = directory.readUInt16LE(at + 32)
+    const startDisk = directory.readUInt16LE(at + 34)
+    const attributes = directory.readUInt32LE(at + 38)
+    const localAt = directory.readUInt32LE(at + 42)
+    if (host !== 3 || flags & 1 || startDisk !== 0 || (method !== 0 && method !== 8)
+      || compressedBytes === 0xffffffff || bytes === 0xffffffff || localAt === 0xffffffff) throw invalidArchive()
+    if (at + 46 + nameBytes + extraBytes + commentBytes > directory.length) throw invalidArchive()
+    const rawName = directory.subarray(at + 46, at + 46 + nameBytes)
+    let name: string
+    try {
+      name = new TextDecoder('utf-8', { fatal: true }).decode(rawName)
+    } catch {
+      throw new RecoveryError('A backup filename is not valid UTF-8. Expand this archive manually instead.')
+    }
+    const checked = archivePath(name)
+    if (!checked) throw invalidArchive()
+    const mode = attributes >>> 16
+    const kind = mode & 0o170000
+    if (kind !== 0o040000 && kind !== 0o100000) throw invalidArchive()
+    const directoryEntry = kind === 0o040000
+    if (directoryEntry !== name.endsWith('/') || (directoryEntry && (bytes !== 0 || compressedBytes !== 0))) throw invalidArchive()
+    const key = checked.clean.normalize('NFC').toLowerCase()
+    if (seen.has(key)) throw invalidArchive()
+    seen.add(key)
+    if (localOffsets.has(localAt)) throw invalidArchive()
+    localOffsets.add(localAt)
+    // The extractor follows local headers, so they must name exactly what the validated directory entry names.
+    const local = Buffer.alloc(30)
+    await file.read(local, 0, 30, localAt)
+    if (local.readUInt32LE(0) !== 0x04034b50 || local.readUInt16LE(6) & 1
+      || local.readUInt16LE(8) !== method || local.readUInt16LE(26) !== nameBytes) throw invalidArchive()
+    const localName = Buffer.alloc(nameBytes)
+    await file.read(localName, 0, nameBytes, localAt + 30)
+    if (!localName.equals(rawName)) throw invalidArchive()
+    const dataAt = localAt + 30 + nameBytes + local.readUInt16LE(28)
+    if (dataAt + compressedBytes > directoryAt) throw invalidArchive()
+    totalBytes += bytes
+    if (totalBytes > maxRecoveryBytes) throw new RecoveryError('This backup is too large to recover safely.')
+    entries.push({ name: checked.clean, directory: directoryEntry, bytes, crc, method })
+    at += 46 + nameBytes + extraBytes + commentBytes
+  }
+  if (!sides.every(side => entries.some(entry => entry.directory && entry.name === side))) throw invalidArchive()
+  return entries
+}
+
+async function checksum(path: string) {
+  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+  try {
+    const info = await file.stat({ bigint: true })
+    if (!info.isFile()) throw invalidArchive()
+    const buffer = Buffer.alloc(1024 * 1024)
+    let crc = 0
+    let total = 0n
+    for (;;) {
+      const { bytesRead } = await file.read(buffer, 0, buffer.length, null)
+      if (!bytesRead) break
+      crc = crc32(buffer.subarray(0, bytesRead), crc)
+      total += BigInt(bytesRead)
+    }
+    if (total !== info.size) throw invalidArchive()
+    return { crc: crc >>> 0, bytes: total }
+  } finally {
+    await file.close()
+  }
+}
+
+export async function recoverBackup(chosenRoot: string, record: BackupResult, destinationFolder: string): Promise<RecoveryResult> {
+  const root = await realpath(chosenRoot)
+  const rootInfo = await directory(root)
+  const destination = await outsideFolder(destinationFolder, root, rootInfo, chosenRoot)
+  if (!record || typeof record.path !== 'string' || !backupName.test(basename(record.path))
+    || !Number.isSafeInteger(record.bytes) || record.bytes <= 0) {
+    throw new RecoveryError('The recorded backup is not available. Create a new backup first.')
+  }
+  let working: CheckedFolder | undefined
+  try {
+    const archive = await realpath(record.path)
+    const file = await open(archive, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+    try {
+      const before = await file.stat({ bigint: true })
+      if (!before.isFile() || before.nlink !== 1n || before.size !== BigInt(record.bytes)) {
+        throw new RecoveryError('The recorded backup changed or is unavailable. Create a new backup first.')
+      }
+      const entries = await zipEntries(file, Number(before.size))
+      const needed = entries.reduce((sum, entry) => sum + entry.bytes, 0)
+      const free = await statfs(destination.path, { bigint: true })
+        .then(info => info.bavail >= 0n && info.bsize > 0n ? info.bavail * info.bsize : null, () => null)
+      if (free === null || free < BigInt(needed)) throw new RecoveryError('There is not enough free space at the recovery destination.')
+      working = await scratch(destination, '.talisman-vault-recovery-')
+      await systemTool('unzip', ['-qq', '-o', archive, '-d', working.path], working.path)
+
+      // Verify the extracted tree against the validated directory instead of trusting the extractor.
+      const expected = new Map(entries.filter(entry => !entry.directory).map(entry => [entry.name.normalize('NFC'), entry]))
+      const allowedDirs = new Set<string>()
+      for (const entry of entries) {
+        const parts = entry.name.split('/')
+        for (let index = 1; index < (entry.directory ? parts.length : parts.length - 1); index++) allowedDirs.add(parts.slice(0, index + 1).join('/').normalize('NFC'))
+        if (entry.directory) allowedDirs.add(entry.name.normalize('NFC'))
+      }
+      const found = new Set<string>()
+      let files = 0
+      const groups = new Map<string, Group>(sides.map(side => [side, { name: side, bytes: 0, files: 0, markdown: 0 }]))
+      async function inspect(path: string, relativePath: string) {
+        const name = relativePath.normalize('NFC')
+        const info = await lstat(path, { bigint: true })
+        if (info.isDirectory()) {
+          if (relativePath && !allowedDirs.has(name)) throw invalidArchive()
+          for await (const entry of await opendir(path)) {
+            await inspect(join(path, entry.name), relativePath ? `${relativePath}/${entry.name}` : entry.name)
+          }
+          return
+        }
+        const entry = expected.get(name)
+        if (!entry || !info.isFile() || info.nlink !== 1n || BigInt(entry.bytes) !== info.size || found.has(name)) {
+          throw invalidArchive()
+        }
+        const sum = await checksum(path)
+        if (sum.bytes !== BigInt(entry.bytes) || sum.crc !== entry.crc) throw invalidArchive()
+        found.add(name)
+        files++
+        const group = groups.get(entry.name.split('/')[0])
+        if (group) {
+          group.bytes += entry.bytes
+          group.files++
+          if (markdown.has(extname(entry.name).toLowerCase())) group.markdown++
+        }
+      }
+      await inspect(working.path, '')
+      if (files !== expected.size) throw invalidArchive()
+      if (!unchanged(before, await file.stat({ bigint: true }))) throw new RecoveryError('The backup changed during recovery. Nothing was kept.')
+
+      await recheck(destination)
+      await recheck(working)
+      const final = await mkdtemp(join(destination.path, 'Talisman Vault recovery '))
+      try {
+        await rename(working.path, final)
+        working = undefined
+      } catch (error) {
+        // Non-recursive: only the empty folder created above can be removed.
+        await rm(final, { force: true }).catch(() => undefined)
+        throw error
+      }
+      return {
+        path: final,
+        archive,
+        bytes: entries.reduce((sum, entry) => sum + entry.bytes, 0),
+        files,
+        markdown: [...groups.values()].reduce((sum, group) => sum + group.markdown, 0),
+        contents: [...groups.values()],
+        recoveredAt: new Date().toISOString(),
+      }
+    } finally {
+      await file.close()
+    }
+  } catch (error) {
+    if (error instanceof RecoveryError) throw error
+    throw new RecoveryError('Recovery failed. No complete folder was kept. Check file access and free space, then try again.', { cause: error })
+  } finally {
+    if (working) await removeScratch(working)
   }
 }

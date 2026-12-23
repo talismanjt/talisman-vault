@@ -1,13 +1,57 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { chmod, link, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { chmod, link, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
-import { createBackup, storageReport } from '../dist/main/electron/storage.js'
+import { crc32 } from 'node:zlib'
+import { createBackup, recoverBackup, storageReport } from '../dist/main/electron/storage.js'
 
 const run = promisify(execFile)
+
+function storedZip(entries) {
+  const locals = []
+  const centrals = []
+  let offset = 0
+  for (const { name, data = '', mode = 0o100644 } of entries) {
+    const nameBytes = Buffer.from(name)
+    const body = Buffer.from(data)
+    const crc = crc32(body)
+    const local = Buffer.alloc(30)
+    local.writeUInt32LE(0x04034b50, 0)
+    local.writeUInt16LE(20, 4)
+    local.writeUInt16LE(0x800, 6)
+    local.writeUInt32LE(crc, 14)
+    local.writeUInt32LE(body.length, 18)
+    local.writeUInt32LE(body.length, 22)
+    local.writeUInt16LE(nameBytes.length, 26)
+    locals.push(local, nameBytes, body)
+    const central = Buffer.alloc(46)
+    central.writeUInt32LE(0x02014b50, 0)
+    central.writeUInt16LE((3 << 8) | 20, 4)
+    central.writeUInt16LE(20, 6)
+    central.writeUInt16LE(0x800, 8)
+    central.writeUInt32LE(crc, 16)
+    central.writeUInt32LE(body.length, 20)
+    central.writeUInt32LE(body.length, 24)
+    central.writeUInt16LE(nameBytes.length, 28)
+    central.writeUInt32LE((mode << 16) >>> 0, 38)
+    central.writeUInt32LE(offset, 42)
+    centrals.push(central, nameBytes)
+    offset += 30 + nameBytes.length + body.length
+  }
+  const directory = Buffer.concat(centrals)
+  const eocd = Buffer.alloc(22)
+  eocd.writeUInt32LE(0x06054b50, 0)
+  eocd.writeUInt16LE(entries.length, 8)
+  eocd.writeUInt16LE(entries.length, 10)
+  eocd.writeUInt32LE(directory.length, 12)
+  eocd.writeUInt32LE(offset, 16)
+  return Buffer.concat([...locals, directory, eocd])
+}
+
+const archiveName = 'Talisman-Vault-2026-12-23T00-00-00-000Z-00000000-0000-4000-8000-000000000000.zip'
 
 async function fixture(t) {
   const sandbox = await realpath(await mkdtemp(join(tmpdir(), 'talisman-storage-test-')))
@@ -158,4 +202,91 @@ test('missing side or incomplete read fails without publishing or replacing a pr
   await assert.rejects(createBackup(root, destination), /No new ZIP was published/)
   assert.deepEqual(await readdir(destination), previousNames)
   assert.deepEqual(await readFile(prior.path), previousContents)
+})
+
+test('recovers a verified backup into a new folder without changing the vault or archive', async t => {
+  const { root, destination, sandbox, put } = await fixture(t)
+  const contents = {
+    '00 Human/Notes/café.md': '# Written in Human',
+    '00 Human/Notes/Files/figure.PNG': Buffer.from([0, 1, 2, 3, 255]),
+    '01 Machine/Plan.md': '# Working plan',
+    '01 Machine/Empty.md': '',
+  }
+  for (const [path, content] of Object.entries(contents)) await put(path, content)
+  const backup = await createBackup(root, destination)
+  const archive = await readFile(backup.path)
+  const recoveryDestination = join(sandbox, 'Recovered copies')
+  await mkdir(recoveryDestination)
+
+  const result = await recoverBackup(root, backup, recoveryDestination)
+  assert.equal(dirname(result.path), recoveryDestination)
+  assert.equal(result.archive, backup.path)
+  assert.equal(result.files, Object.keys(contents).length)
+  assert.equal(result.markdown, 3)
+  assert.deepEqual(result.contents, backup.contents)
+  assert.ok(Number.isFinite(Date.parse(result.recoveredAt)))
+  assert.deepEqual(await readdir(recoveryDestination), [basename(result.path)])
+  for (const [path, content] of Object.entries(contents)) {
+    assert.deepEqual(await readFile(join(result.path, path)), Buffer.from(content))
+    assert.deepEqual(await readFile(join(root, path)), Buffer.from(content))
+  }
+  assert.deepEqual(await readFile(backup.path), archive)
+
+  const second = await recoverBackup(root, backup, recoveryDestination)
+  assert.notEqual(second.path, result.path)
+  assert.equal((await readdir(recoveryDestination)).length, 2)
+})
+
+test('recovery refuses the vault, its descendants and symlink aliases', async t => {
+  const { root, destination, sandbox } = await fixture(t)
+  const backup = await createBackup(root, destination)
+  const alias = join(sandbox, 'alias into vault')
+  await symlink(join(root, '00 Human'), alias)
+  for (const candidate of [root, join(root, '00 Human'), alias]) {
+    await assert.rejects(recoverBackup(root, backup, candidate), /outside the connected vault/)
+  }
+})
+
+test('recovery refuses an unavailable archive, a changed record and a tampered ZIP', async t => {
+  const { root, destination, sandbox, put } = await fixture(t)
+  await put('00 Human/Note.md')
+  const backup = await createBackup(root, destination)
+  const recoveryDestination = join(sandbox, 'Recovered')
+  await mkdir(recoveryDestination)
+  await assert.rejects(recoverBackup(root, { ...backup, bytes: backup.bytes + 1 }, recoveryDestination), /changed or is unavailable/)
+
+  const unsigned = join(sandbox, 'Backup copy.zip')
+  await rename(backup.path, unsigned)
+  await assert.rejects(recoverBackup(root, { ...backup, path: unsigned }, recoveryDestination), /not available/)
+
+  const tamperedFolder = join(sandbox, 'Tampered')
+  await mkdir(tamperedFolder)
+  const tampered = join(tamperedFolder, basename(backup.path))
+  const bytes = await readFile(unsigned)
+  bytes[Math.floor(bytes.length / 2)] ^= 0xff
+  await writeFile(tampered, bytes)
+  await assert.rejects(recoverBackup(root, { ...backup, path: tampered }, recoveryDestination), /not a complete|Recovery failed/)
+  assert.deepEqual(await readdir(recoveryDestination), [])
+})
+
+test('recovery refuses symlinked and traversing archive entries without publishing a folder', async t => {
+  const { root, destination, sandbox } = await fixture(t)
+  await createBackup(root, destination)
+  const recoveryDestination = join(sandbox, 'Recovered')
+  await mkdir(recoveryDestination)
+  const sides = [{ name: '00 Human/', mode: 0o040755 }, { name: '01 Machine/', mode: 0o040755 }]
+  const cases = [
+    [...sides, { name: '00 Human/link.md', data: 'target', mode: 0o120755 }],
+    [...sides, { name: '../Outside.md', data: 'escape' }],
+    [...sides, { name: '00 Human/Note.md', data: 'first' }, { name: '00 human/note.md', data: 'second' }],
+  ]
+  for (const entries of cases) {
+    const folder = await mkdtemp(join(sandbox, 'archive-'))
+    const path = join(folder, archiveName)
+    const zip = storedZip(entries)
+    await writeFile(path, zip)
+    await assert.rejects(recoverBackup(root, { path, bytes: zip.length, createdAt: new Date().toISOString() }, recoveryDestination),
+      /not a complete|Recovery failed/)
+    assert.deepEqual(await readdir(recoveryDestination), [])
+  }
 })

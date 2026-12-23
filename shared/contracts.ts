@@ -206,6 +206,16 @@ export interface BackupResult {
   excludedEntries?: number
 }
 
+export interface RecoveryResult {
+  path: string
+  archive: string
+  bytes: number
+  files: number
+  markdown: number
+  contents: { name: string; bytes: number; files: number; markdown: number }[]
+  recoveredAt: string
+}
+
 export interface RepositoryStatus {
   path: string
   branch: string
@@ -233,6 +243,7 @@ export interface UtilitiesApi {
   backup(): Promise<BackupResult | null>
   lastBackup(): Promise<BackupResult | null>
   revealBackup(): Promise<void>
+  recoverBackup(): Promise<RecoveryResult | null>
   repository(): Promise<RepositoryStatus | null>
   chooseRepository(): Promise<RepositoryStatus | null>
   syncRepository(apply: boolean): Promise<RepositoryStatus | null>

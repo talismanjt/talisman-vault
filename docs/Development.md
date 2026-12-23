@@ -23,7 +23,7 @@ The packaging script uses macOS `sips` and `iconutil` to make the `.icns` from `
 
 Settings → About reads the running version from Electron. Packaging puts the project’s MIT license and the bundled dependency, Electron and Chromium notices in the app’s `Contents/Resources/Licenses` folder so they travel with the ZIP.
 
-Settings → Storage & Memory shows a recovery preview for newly created backups. Counts come from the staged files used for the verified ZIP, not from a new vault scan. The preview works offline and recovery remains a manual extraction to a separate folder.
+Settings → Storage & Memory shows a recovery preview for newly created backups. Counts come from the staged files used for the verified ZIP, not from a new vault scan. **Recover backup** extracts the recorded ZIP into a new folder outside the connected vault after native confirmation. It validates the archive directory, rejects traversal, symlinks, duplicates and encrypted entries, checks every file’s size and CRC, and keeps nothing if any check fails. Restoring individual files remains the owner’s manual decision in Obsidian. Human → Videos → Watch history can select records and open a read-only removal preview; removal itself is disabled until archiving and Undo are implemented and tested.
 
 Verify the packaged executable with `TALISMAN_TEST_EXECUTABLE="/path/to/Talisman Vault.app/Contents/MacOS/Talisman Vault" pnpm test:desktop`. A packaged app runs without Node or pnpm installed separately. Release outputs stay outside Git and the application Graphify index.
 

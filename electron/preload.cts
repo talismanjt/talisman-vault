@@ -15,6 +15,7 @@ const vault: VaultApi = {
     backup: () => ipcRenderer.invoke('settings:backup'),
     lastBackup: () => ipcRenderer.invoke('settings:last-backup'),
     revealBackup: () => ipcRenderer.invoke('settings:reveal-backup'),
+    recoverBackup: () => ipcRenderer.invoke('settings:recover-backup'),
     repository: () => ipcRenderer.invoke('settings:repository'),
     chooseRepository: () => ipcRenderer.invoke('settings:choose-repository'),
     syncRepository: apply => ipcRenderer.invoke('settings:sync-repository', apply),
