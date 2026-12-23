@@ -21,7 +21,10 @@ export function matchNotes(notes: VaultNote[], term: string) {
 export function Results({ notes, label, onSelect, detail, selected }: {
   notes: VaultNote[]; label: string; onSelect: PickNote; detail?: (note: VaultNote) => string; selected?: string
 }) {
-  const [page, setPage] = useState(0)
+  const [page, setPage] = useState(() => {
+    const index = selected ? notes.findIndex(note => note.path === selected) : 0
+    return Math.floor(Math.max(0, index) / 20)
+  })
   const list = useRef<HTMLUListElement>(null)
   function changePage(next: number) {
     setPage(next)

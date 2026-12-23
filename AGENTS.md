@@ -6,6 +6,7 @@ Owning Machine project: `01 Machine/Projects/Talisman Vault/` in `~/Library/Mobi
 - Verify current stable versions and compatibility before changing dependencies. Confirm architecture or design direction changes with the owner.
 - Keep Human data read-only. Use synthetic vault data in committed tests, screenshots and external design tools. Never commit private vault content, credentials, build products or local paths in application defaults.
 - Compute graph routes from resolved in-workspace links and the active filter set. Keep tag suggestions, project membership, cross-workspace references and Graphify snapshots out of traversal. Verify graph return after a refresh and keyboard access to List.
+- Check that a compact graph route remains visible after closing its panel and that returning from Library focuses the selected List result beyond the first page.
 - Keep planner mutations scoped to app-managed Markdown under `01 Machine/Planner`. Test writes on disposable vaults, including conflicts and archive recovery.
 - Bind Planner and note requests to the current vault. Treat removal receipts as untrusted until validated. Preserve existing source links when a note is temporarily offline. Test both the locked workspace and the unaffected one.
 - Keep the reader inert. Restrict embeds and navigation to indexed paths, show unsupported Base views explicitly and leave all Human saves to the owner in Obsidian.

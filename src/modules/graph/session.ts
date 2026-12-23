@@ -24,9 +24,10 @@ export interface GraphState {
 
 export const fit = { x: 0, y: 0, zoom: 1 }
 export const scope = { folder: '', tag: '', project: '', status: '', review: '' }
+export const emptyPath = { from: '', to: '' }
 export const globalMap = { ...scope, center: '', depth: 1, direction: 'all' as const, view: fit }
 export const initialGraph: GraphState = {
-  ...globalMap, selected: '', panel: '', from: '', to: '', skipIndexes: false,
+  ...globalMap, ...emptyPath, selected: '', panel: '', skipIndexes: false,
   mode: 'Map', labels: true, colors: true,
 }
 

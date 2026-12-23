@@ -11,7 +11,7 @@ import { buildGraph, type NoteGraph } from '../../../shared/graph.js'
 import { neighborhood, shortestPath } from '../../../shared/graph-explore.js'
 import { NoteMap, groupColors } from './note-map'
 import { Manifests, matchNotes, NotePanel, PathPanel, Results } from './graph-panels'
-import { fit, globalMap, initialGraph, projectName, scope, type GraphSession, type GraphState, type Panel } from './session'
+import { emptyPath, fit, globalMap, initialGraph, projectName, scope, type GraphSession, type GraphState, type Panel } from './session'
 import './knowledge-graph.css'
 
 interface KnowledgeGraphProps {
@@ -116,9 +116,19 @@ function GraphWorkspace({ snapshot, workspace, start, session, onRemember, onRea
     return [...local.keys()].map(path => graph.notes.get(path)!)
   }, [graph, eligible, center, depth, direction])
   const paths = useMemo(() => new Set(visible.map(note => note.path)), [visible])
-  const route = useMemo(() => pathMode && state.from && state.to && paths.has(state.from) && paths.has(state.to)
+  const route = useMemo(() => state.from && state.to && state.from !== state.to && paths.has(state.from) && paths.has(state.to)
     ? shortestPath(graph, state.from, state.to, paths, state.skipIndexes) : [],
-  [graph, paths, pathMode, state.from, state.to, state.skipIndexes])
+  [graph, paths, state.from, state.to, state.skipIndexes])
+  const showingRoute = route.length > 1 && !pathMode && mode === 'Map'
+  useEffect(() => {
+    if (session?.state.mode !== 'List' || session.state.panel || !session.state.selected) return
+    const frame = requestAnimationFrame(() => {
+      const result = body.current?.querySelector<HTMLButtonElement>('.graph-list [aria-pressed="true"]')
+      const target = result ?? search.current
+      target?.focus()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [session])
   const matches = useMemo(() => matchNotes(visible, query), [visible, query])
   const taskNotes = useMemo(() => eligible.filter(n => tasks.get(n.path)?.status === status), [eligible, tasks, status])
   const stale = snapshot.projectGraphs?.some(p => p.manifest === 'differs') || graph.mismatched.size ||
@@ -138,13 +148,20 @@ function GraphWorkspace({ snapshot, workspace, start, session, onRemember, onRea
   function leave(action: (path: string) => void) {
     return (path: string) => {
       if (!graph.notes.has(path)) return
-      onRemember({ vaultId: snapshot.vaultId, workspace, state, history, positions })
+      const returning = mode === 'List' && panel === 'Note' ? { ...state, panel: '' as const } : state
+      onRemember({ vaultId: snapshot.vaultId, workspace, state: returning, history, positions })
       action(path)
     }
   }
 
   function returnFocus() {
-    requestAnimationFrame(() => (trigger.current?.isConnected ? trigger.current : search.current)?.focus())
+    const previous = document.activeElement
+    requestAnimationFrame(() => {
+      // A user who has already moved into search should keep their focus and query.
+      if (document.activeElement !== document.body && document.activeElement !== previous) return
+      const target = trigger.current?.isConnected ? trigger.current : search.current
+      target?.focus()
+    })
   }
 
   function close() {
@@ -169,13 +186,13 @@ function GraphWorkspace({ snapshot, workspace, start, session, onRemember, onRea
     if (!panel) trigger.current = document.activeElement as HTMLElement
     // A suggestion outside the current neighborhood opens in its own local map.
     const outside = !paths.has(path)
-    visit({ ...(outside ? { ...globalMap, center: path } : {}), selected: path, panel: 'Note' })
+    visit({ ...emptyPath, ...(outside ? { ...globalMap, center: path } : {}), selected: path, panel: 'Note' })
     if (recenter && !outside && mode === 'Map') setLocate({ path })
     requestAnimationFrame(() => heading.current?.focus())
   }
 
   function focus(path: string, trace = false) {
-    visit({ ...globalMap, project: trace ? project : '', folder: trace ? folder : '', tag: trace ? tag : '',
+    visit({ ...globalMap, ...emptyPath, project: trace ? project : '', folder: trace ? folder : '', tag: trace ? tag : '',
       center: path, selected: path, depth: trace ? 3 : 1,
       panel: trace ? 'Note' : '' })
     if (trace) requestAnimationFrame(() => heading.current?.focus())
@@ -187,6 +204,11 @@ function GraphWorkspace({ snapshot, workspace, start, session, onRemember, onRea
       trigger.current = document.activeElement as HTMLElement
     }
     visit({ panel: 'Find a path', from: selected && paths.has(selected.path) ? selected.path : '', to, view: fit })
+  }
+
+  function resumePath() {
+    trigger.current = body.current?.querySelector('canvas') ?? search.current
+    update({ panel: 'Find a path' })
   }
 
   function describe(note: VaultNote) {
@@ -242,7 +264,7 @@ function GraphWorkspace({ snapshot, workspace, start, session, onRemember, onRea
           <p role="status">{matches.length} {matches.length === 1 ? 'match' : 'matches'}</p>
           <Results key={query} label={`${workspace} graph notes`} notes={matches} onSelect={path => pick(path)} />
           {(center || scoped) && <Button onClick={() => {
-            update({ ...globalMap, panel: '', selected: '' })
+            update({ ...globalMap, ...emptyPath, panel: '', selected: '' })
             search.current?.focus()
           }}>Search full map</Button>}
         </div>}
@@ -250,7 +272,7 @@ function GraphWorkspace({ snapshot, workspace, start, session, onRemember, onRea
       <Button variant="ghost" aria-label="Filters" title="Filters and display" aria-pressed={panel === 'Filters' || scoped}
         onClick={() => open('Filters')}><SlidersHorizontal /><span>Filters</span></Button>
       <Button variant="ghost" aria-label="Find a path" title="Find a path" aria-pressed={pathMode}
-        onClick={() => pathMode ? close() : showPath()}><Route /><span>Find a path</span></Button>
+        onClick={() => pathMode ? close() : route.length ? resumePath() : showPath()}><Route /><span>Find a path</span></Button>
       <Button variant="ghost" aria-label="Review links" title="Review links and indexing" aria-pressed={panel === 'Review links'}
         onClick={() => open('Review links')}><ListChecks /><span>Review links</span>
         {machine && !!stale && <small title="Check project snapshots">!</small>}</Button>
@@ -272,7 +294,7 @@ function GraphWorkspace({ snapshot, workspace, start, session, onRemember, onRea
         </NativeSelect>
       </>}
       <Button onClick={() => {
-        visit({ ...globalMap, panel: '', selected: '' })
+        visit({ ...globalMap, ...emptyPath, panel: '', selected: '' })
         search.current?.focus()
       }}>Full map</Button>
     </div>}
@@ -285,6 +307,15 @@ function GraphWorkspace({ snapshot, workspace, start, session, onRemember, onRea
           <NoteMap graph={graph} notes={visible} center={center?.path ?? ''} selected={paths.has(state.selected) ? state.selected : ''}
             route={route} onSelect={path => pick(path, false)} view={state.view} onViewChange={view => update({ view })}
             groups={state.colors ? facets.groups : undefined} labels={state.labels} locate={locate} positions={moved} />
+          {showingRoute && <div className="graph-route-tools">
+            <Button variant="ghost" onClick={resumePath}>
+              <Route /> Show path · {route.length - 1} {route.length === 2 ? 'link' : 'links'}
+            </Button>
+            <Button variant="ghost" size="icon" aria-label="Clear path" onClick={() => {
+              update(emptyPath)
+              body.current?.querySelector('canvas')?.focus()
+            }}><X /></Button>
+          </div>}
           <Button className="graph-legend" aria-label="Legend" title="Legend and display options"
             onClick={() => open('Legend')}><CircleHelp /><span>{visible.length} {visible.length === 1 ? 'note' : 'notes'}</span><ChevronUp /></Button>
         </> : <div className="graph-list">
@@ -308,7 +339,7 @@ function GraphWorkspace({ snapshot, workspace, start, session, onRemember, onRea
           <p className="muted">An unindexed target may be excluded or unavailable. Review its source in Obsidian.</p>
           {reviews.map(label => <Button key={label} className="graph-change" disabled={!checks.get(label)?.length}
             onClick={() => {
-              visit({ ...globalMap, review: label, mode: 'List', panel: '', selected: '' })
+              visit({ ...globalMap, ...emptyPath, review: label, mode: 'List', panel: '', selected: '' })
               requestAnimationFrame(() => body.current?.querySelector<HTMLButtonElement>('.graph-list button')?.focus())
             }}>
             {label}<span>{checks.get(label)?.length}</span></Button>)}

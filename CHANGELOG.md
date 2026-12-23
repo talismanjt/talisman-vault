@@ -16,7 +16,7 @@ The original 2.7.0 ZIP records the public releases known when it was built. Abou
 
 | Version and notes | Availability | Highlights |
 | --- | --- | --- |
-| [2.9.0](docs/releases/v2.9.0.md) | In development | Explore a full-workspace graph, follow source-backed paths, discover related reading and trace project work. |
+| [2.9.0](docs/releases/v2.9.0.md) | Local build | Explore a full-workspace graph, follow source-backed paths, discover related reading and trace project work. |
 | [2.8.0](docs/releases/v2.8.0.md) | Local build | Shared controls across both workspaces, compact Planner views, explicit Move, removable Library filters and keyboard navigation in Settings and Videos. |
 | [2.7.1](docs/releases/v2.7.1.md) | Local build | Prevent ghost trails when scrolling with Layered Glass. |
 | [2.7.0](docs/releases/v2.7.0.md) | [Published Dec 23, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.7.0) | Search the offline guide, recognize the Keystone icon and connect GitHub through an optional browser sign-in. |

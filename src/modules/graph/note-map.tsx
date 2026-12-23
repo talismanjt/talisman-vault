@@ -121,7 +121,8 @@ function paint(canvas: HTMLCanvasElement, layout: MapLayout, hover: string,
   const field = labelField(width, height)
   field.reserve({ x: 0, y: height - 57, width: 168, height: 57 }, true)
   field.reserve({ x: width - 208, y: height - 63, width: 208, height: 63 }, true)
-  if (layout.simplified) field.reserve({ x: width / 2 - 145, y: 0, width: 290, height: 46 }, true)
+  if (route.length) field.reserve({ x: 0, y: 0, width: 222, height: 52 }, true)
+  else if (layout.simplified) field.reserve({ x: width / 2 - 145, y: 0, width: 290, height: 46 }, true)
   for (let i = dots.length - 1; i >= 0; i--) {
     const { x, y, node: { path, degree }, radius, priority } = dots[i]
     const group = groups?.get(path)
@@ -362,7 +363,7 @@ export function NoteMap(props: NoteMapProps) {
       Press 0 to fit. Use left and right brackets to cycle visible notes, then Enter to select. List includes all results.
     </p>
     <span className="sr-only" role="status">{keyboard}</span>
-    {layout.simplified && <small className="note-map-hint">Dense map · Hover a note to see all its links</small>}
+    {layout.simplified && !props.route.length && <small className="note-map-hint">Dense map · Hover a note to see all its links</small>}
     <div className="note-map-tools" role="group" aria-label="Map controls">
       <Button variant="ghost" size="icon" aria-label="Zoom out" title="Zoom out (−)" disabled={view.zoom <= minZoom}
         onClick={() => zoom(1 / 1.4)}><Minus /></Button>
