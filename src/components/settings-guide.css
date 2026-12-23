@@ -1,0 +1,70 @@
+.settings-about .settings-panel {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.settings-about :is(.settings-about-brand, .settings-values > div) { flex-wrap: wrap; }
+.settings-about-brand > div { flex: 1 1 12rem; }
+.settings-about .settings-values dd { margin-inline-start: auto; }
+.settings-about .button { max-width: 100%; }
+.settings-guide form, .guide-topic-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.settings-guide form input { flex: 1 1 12rem; }
+.settings-guide nav ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 6px;
+}
+.settings-guide nav a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 100%;
+  padding: 9px 10px;
+  border-radius: 6px;
+  background: var(--card-solid);
+  border: 1px solid var(--line);
+  font-weight: 550;
+}
+.settings-guide nav a:hover { background: var(--selection); }
+.settings-guide nav svg { flex: none; color: var(--primary); }
+.guide-topic-heading { justify-content: space-between; margin-bottom: 12px; }
+.guide-topic-heading h3 { font-size: 1.2rem; scroll-margin-top: 12px; }
+.settings-guide article, .settings-about .settings-disclosure[open] {
+  background: var(--card-solid);
+  border-radius: var(--radius);
+}
+.settings-guide article { padding: clamp(12px, 2vw, 20px); border: 1px solid var(--line); }
+.settings-guide article .settings-actions { padding-top: 14px; margin-top: 16px; border-top: 1px solid var(--line); }
+.settings-about .settings-disclosure .settings-prose { padding: 4px 4px 16px; }
+.settings-prose {
+  max-width: 72ch;
+  font-size: .95rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.settings-prose > * + * { margin-top: .75em; }
+.settings-prose > h3 { font-size: 1.05rem; line-height: 1.35; }
+.settings-prose > h3:not(:first-child) { margin-top: 1.25em; }
+.settings-prose ul { list-style: disc; }
+.settings-prose ol { list-style: decimal; }
+.settings-prose :is(ul, ol) { padding-inline-start: 1.5em; }
+.settings-prose li + li { margin-top: .55em; }
+.settings-prose li::marker { color: var(--primary); font-weight: 650; }
+.settings-prose code, .settings-prose kbd {
+  background: var(--raised);
+  padding: .05em .3em;
+  border-radius: 4px;
+  font: 500 .88em var(--mono-font);
+  white-space: normal;
+}
+.settings-prose :is(a, button) {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: .16em;
+  text-align: start;
+}

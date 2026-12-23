@@ -1,0 +1,130 @@
+# Talisman Vault help
+
+## Contents
+
+- [Connect your vault](#connect-your-vault)
+- [Choose a focus and find a note](#choose-a-focus-and-find-a-note)
+- [Read and edit in Obsidian](#read-and-edit-in-obsidian)
+- [Plan a follow-up](#plan-a-follow-up)
+- [Schedule work and reminders](#schedule-work-and-reminders)
+- [Review and undo changes](#review-and-undo-changes)
+- [Explore the knowledge graph](#explore-the-knowledge-graph)
+- [Check project progress](#check-project-progress)
+- [Manage videos and watch history](#manage-videos-and-watch-history)
+- [Back up and recover](#back-up-and-recover)
+- [Adjust appearance and privacy](#adjust-appearance-and-privacy)
+- [Connect GitHub](#connect-github)
+- [Install and update](#install-and-update)
+- [Troubleshoot missing content](#troubleshoot-missing-content)
+
+## Connect your vault
+
+1. Make sure your Obsidian vault contains both `00 Human` and `01 Machine` at its top level. To try the app first, create a separate test vault with those folders and a sample Markdown note in `00 Human`.
+2. Open Talisman Vault and choose **Connect vault**. Select the folder that contains both folders.
+3. Open **Human → Library** and find the note. An empty Today page is normal until you add work or reading material.
+
+The app leaves original Human notes untouched. It saves editable Planner cards as separate Markdown files in `01 Machine/Planner`. If you chose the wrong folder, open **Settings → Vault & Sync → Choose vault**. Back up your vault before making changes.
+
+## Choose a focus and find a note
+
+- **Human → Today** shows your daily focus, reading and reviews. Reveal a review answer before grading it. Grades and the next practice date stay on this Mac.
+- **Machine → Today** shows dated work and the records behind it. Change the date to inspect a different day.
+- Press `⌘K` to search indexed content. Open a result to see its source. Press `Esc` to dismiss search.
+- Press `⌘N` to capture a card in the current workspace. Press `⌘,` for Settings. You can read this guide in **About** even with no vault connected.
+
+## Read and edit in Obsidian
+
+1. Open **Library**. Narrow results with filters, switch between cards and table, or reopen a saved search.
+2. Select a note. Follow links, inspect backlinks or use **Source** to read the indexed Markdown. **Back** returns through the notes you visited.
+3. For a Human Markdown note, choose **Edit in Obsidian**. Save your changes there. Return and choose **Check for changes** if the preview still looks old.
+
+Create new Human notes in Obsidian. Refresh the index after saving. Previews support a subset of Markdown, embedded notes and Base tables. Load supported local images on demand. Open the original in Obsidian for unsupported views, complex embeds or a truncated preview.
+
+## Plan a follow-up
+
+1. Open a Human note or a Machine project task. Choose **Plan a follow-up**.
+2. Give the card a concrete action, such as “Check the trail map.” Keep the source link so you can return to the original.
+3. Save the card and open **Planner**. Use **Board** to change status or **Agenda** to see what is due.
+
+The card and its source have separate statuses. Moving the card leaves the original task and checkboxes intact. The project selector shows context; assign a project on the card itself. On a narrow board use **Show lane** and **Move** to work without dragging.
+
+## Schedule work and reminders
+
+1. In **Week** or **Month**, choose a day for an unscheduled card, or set the schedule in its editor. A scheduled day is when you plan to work. Moving it keeps the deadline and goal target intact.
+2. Add a time, time zone and estimate to see overlaps and workload warnings. Choose a different time if a daylight-saving change skips or repeats the one you entered.
+3. Use **Repeating work** to complete, move or skip one date. **Moving the card to Done ends the entire series.**
+
+For alerts, allow Talisman Vault in macOS System Settings → Notifications, enable reminders in **Settings → Notifications** and check quiet hours. Keep the app open for timely alerts. It checks again on launch. Notifications omit note text and titles.
+
+## Review and undo changes
+
+- Start in **Review** to find overdue or blocked work. Use **Timeline** to compare dates and **Portfolio** to inspect goals, dependencies and milestones.
+- In **List** or **Review**, select up to 100 cards. Preview every affected card, including any hidden by filters. Confirm only the changes you intend. Handle repeating dates separately in **Repeating work**.
+- Open **Batch history** to preview an Undo. If someone has changed a card since the batch, refresh and inspect the newer version before deciding what to do.
+- To recover an individual card, open **Recently removed** and choose **Restore**. Recovery works after a restart if the archive is intact and the original location is free.
+
+## Explore the knowledge graph
+
+Open **Knowledge graph** in either workspace. Search for a title, select a note in the list or map and inspect its links. A shared neighbor means two notes link to a common note. Check the underlying passages before drawing a conclusion.
+
+Each map includes indexed notes with no neighbors. Clear filters if a note disappears. In Machine, **Project manifests** compares optional Graphify snapshots with indexed Markdown. A difference can mean an edit, an addition or an excluded file. An unverified manifest gives no freshness guarantee. The comparison covers Markdown inputs only.
+
+## Check project progress
+
+1. In **Machine → Kanban**, filter by project and open a task. Its individual task note supplies status; the task index supplies order.
+2. Inspect the source and any project workflow. Choose **Open in Obsidian** to visit the original.
+3. In **Operations**, compare the documented schedule with dated run history. A schedule alone cannot confirm a successful run.
+
+The project board and workflow controls are read-only. Use [Plan a follow-up](#plan-a-follow-up) to track your own action separately.
+
+## Manage videos and watch history
+
+In **Human → Videos**, use **Saved** to revisit bookmarks. When upgrading, open **Bookmarks from earlier versions → Copy matching bookmarks** to bring matching items into this vault. The older shared list stays intact. A revisit or summary request records your intent only.
+
+1. Open **Watch history**, select records and review the titles and Manila dates, including hidden selections. Each record represents a video on one day.
+2. With a compatible importer, confirm removal to update Machine history and generated logs. Same-day re-import is suppressed. A watch on a later day can still appear.
+3. Choose **Removed watches → Undo removal** to restore records, even after restarting.
+
+Human notes, bookmarks, summaries and your YouTube account history stay intact. Keep the importer's hidden recovery folder and use one Mac for writes. If removal is unavailable, check importer compatibility or let an active import finish.
+
+## Back up and recover
+
+1. Open **Settings → Storage & Memory → Backup & Recovery**. Choose **Backup now** and a private folder outside the vault.
+2. Review the verified ZIP and file counts. Optional daily or weekly backups need your confirmation and an open app.
+3. Select the backup you want, choose **Recover backup**, then confirm a separate destination. Inspect the recovered files before copying anything back.
+
+**ZIP files are unencrypted.** Keep a separate full backup. The app excludes hidden recovery data, raw watch history JSON, credential-like files and generated caches. If a scheduled backup fails, check the destination and free space, run a manual backup and re-enable the schedule.
+
+## Adjust appearance and privacy
+
+Choose **Settings → Appearance**. Desktop Glass and Layered Glass can show colors from windows behind the app. Choose **Solid** when sharing your screen, or **Illustrated Glass** for a local wallpaper. System accessibility settings can override transparency and motion.
+
+Indexing runs on your Mac. Book lookups can send the title and author to Open Library. Video thumbnail requests can send video IDs to YouTube; you can disable thumbnails in Videos. Public release checks contact GitHub. Open a link only if you want to visit its destination.
+
+## Connect GitHub
+
+GitHub is optional. You can open your vault, connect public source and check public releases while signed out.
+
+1. Open **Settings → Profile**. An existing GitHub CLI session can supply your verified name and handle. If the CLI is missing, use the install guide or skip this step.
+2. Choose **Sign in with GitHub**. Enter the temporary code only at `https://github.com/login/device` in your browser. Use **Open GitHub device page** if it did not open.
+3. Review GitHub's permissions and approve only a request you started. Return to Profile and check the handle. If the code expires, retry with a fresh code.
+
+GitHub CLI manages a shared account on this Mac. Manage accounts through the CLI, then refresh Profile. Cancel a pending attempt in the app. Never include a code or credential in a screenshot or issue.
+
+## Install and update
+
+The Apple silicon ZIP includes Electron. Unzip it and move the app to Applications. These builds are ad hoc signed and lack Apple notarization. If macOS blocks launch, check the download source and checksum before proceeding. Keep system protections enabled.
+
+1. In **Settings → About**, check the running version. Bundled notes can include builds that were never published.
+2. In **Settings → Update**, check for public releases. Automatic checks fetch metadata. Choose **Off** to stop them.
+3. For a source update, install Git, Node.js and pnpm, and connect the official repository outside the vault. Choose **Update**. Review the source sync and the separate installation confirmation. Restart now or later.
+
+Version 2.4.0 offered automatic installation. Newer builds migrate that choice to checks only and preserve Off. If the checkout has local changes, keep them safe and use a clean official clone. You can also download a published ZIP without setting up build tools.
+
+## Troubleshoot missing content
+
+- **A note is missing:** Check the vault root and filters. Download iCloud files in Finder, then choose **Settings → Vault & Sync → Refresh index**. Templates, archives, hidden paths, links to files on disk and oversized files may be excluded.
+- **A link is ambiguous:** Open the original note in Obsidian and inspect the target path. Give it an unambiguous vault-relative path if appropriate.
+- **The wrong note appears:** Check the workspace and source path. Verify that the same vault is open in Obsidian.
+- **A save is blocked:** Let other writes finish. Refresh and review the current version. Keep any recovery files until you have verified the result.
+- **You need help:** Record the app version, macOS version and steps with fictional data. Leave out vault paths, private notes, GitHub codes and credentials.

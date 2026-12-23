@@ -46,9 +46,9 @@ const vault: VaultApi = {
     release: () => ipcRenderer.invoke('settings:release'),
     openReleases: () => ipcRenderer.invoke('settings:open-releases'),
     githubAccount: () => ipcRenderer.invoke('settings:github-account'),
-    signIn: () => ipcRenderer.invoke('settings:github-sign-in'),
-    cancelSignIn: () => ipcRenderer.invoke('settings:github-cancel'),
-    openGitHubDevice: () => ipcRenderer.invoke('settings:github-device'),
+    signIn: id => ipcRenderer.invoke('settings:github-sign-in', id),
+    cancelSignIn: id => ipcRenderer.invoke('settings:github-cancel', id),
+    openGitHubDevice: id => ipcRenderer.invoke('settings:github-device', id),
     connectSource: () => ipcRenderer.invoke('settings:connect-source'),
     onSourceProgress: change => {
       const listener = (_event: Electron.IpcRendererEvent, progress: Parameters<typeof change>[0]) => change(progress)

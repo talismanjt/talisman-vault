@@ -393,6 +393,9 @@ export type SourcePhase = 'awaiting-browser' | 'verifying-sign-in' | 'cloning' |
 
 export interface SourceProgress {
   phase: SourcePhase
+  /** Correlates Profile events across retries and tab changes; not an authorization check. */
+  attemptId?: number
+  browserFailed?: boolean
   /** One-time code GitHub shows during the browser sign-in. */
   code?: string
 }
@@ -422,9 +425,9 @@ export interface UtilitiesApi {
   release(): Promise<ReleaseInfo>
   openReleases(): Promise<void>
   githubAccount(): Promise<GitHubAccount>
-  signIn(): Promise<GitHubAccount>
-  cancelSignIn(): Promise<void>
-  openGitHubDevice(): Promise<void>
+  signIn(attemptId: number): Promise<GitHubAccount>
+  cancelSignIn(attemptId: number): Promise<void>
+  openGitHubDevice(attemptId: number): Promise<void>
   connectSource(): Promise<RepositoryStatus>
   onSourceProgress(change: (progress: SourceProgress) => void): () => void
   autoUpdate(): Promise<AutoUpdatePreference>

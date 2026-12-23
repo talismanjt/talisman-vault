@@ -86,7 +86,7 @@ test('a missing GitHub CLI reports unavailable without spawning', async t => {
   assert.equal(spawned, false)
 })
 
-test('browser flow suppresses CLI handoff, opens only the fixed device page and tolerates manual fallback', async t => {
+test('a blocked browser reports a safe manual fallback while the same login continues to verification', async t => {
   const calls = withGh(t, args => args[0] === 'auth' ? loginOutput : profile)
   const progress = []
   const opened = []
@@ -102,6 +102,25 @@ test('browser flow suppresses CLI handoff, opens only the fixed device page and 
     'auth', 'login', '--web', '--hostname', 'github.com', '--git-protocol', 'https', '--skip-ssh-key',
   ])
   assert.equal(login.options.env.GH_BROWSER, '/usr/bin/true')
+  assert.deepEqual(progress, [
+    { phase: 'awaiting-browser' },
+    { phase: 'awaiting-browser', code: 'AB12-CD34' },
+    { phase: 'awaiting-browser', browserFailed: true },
+    { phase: 'verifying-sign-in' },
+  ])
+})
+
+test('a delayed browser failure cannot restore the code after verification or interrupt a retry', async t => {
+  withGh(t, args => args[0] === 'auth' ? loginOutput : profile)
+  const browser = Promise.withResolvers()
+  const progress = []
+  const report = update => progress.push(update)
+  const first = await connect(report, () => browser.promise)
+  assert.deepEqual(first, { state: 'signed-in', ...person })
+  assert.equal(progress.at(-1).phase, 'verifying-sign-in')
+  progress.length = 0
+  const second = await connect(report, async () => browser.reject(new Error('private diagnostic')))
+  assert.deepEqual(second, first)
   assert.deepEqual(progress, [
     { phase: 'awaiting-browser' },
     { phase: 'awaiting-browser', code: 'AB12-CD34' },
@@ -160,24 +179,39 @@ test('only the initiating window can reopen or cancel; reload, cancel and quit d
   const handlers = new Map()
   const opened = []
   ipcMain.handle = (name, fn) => handlers.set(name, fn)
-  shell.openExternal = async url => { opened.push(url) }
+  shell.openExternal = async url => {
+    opened.push(url)
+    if (opened.length <= 2) throw new Error('private diagnostic')
+  }
   const audit = t.mock.method(console, 'info', () => {})
   withGh(t, args => args[0] === 'auth' ? { ...loginOutput, delay: 500 } : profile)
   const contents = Object.assign(new EventEmitter(), { isDestroyed: () => false })
   const owner = { webContents: contents }
-  const invoke = (name, window = owner, value) => handlers.get(`settings:${name}`)(window, value)
+  let attempt = 0
+  const invoke = (name, window = owner, value = attempt) => handlers.get(`settings:${name}`)(window, value)
   const timer = t.mock.method(globalThis, 'setTimeout', () => ({ unref() {} }))
   try { registerSettings(event => event, () => undefined) } finally { timer.mock.restore() }
   t.after(() => app.emit('before-quit'))
+  await assert.rejects(invoke('github-sign-in'), /Invalid sign-in attempt/)
   for (const exit of ['cancel', 'did-start-loading', 'destroyed', 'render-process-gone', 'before-quit']) {
+    attempt++
     const ready = Promise.withResolvers()
-    contents.send = (_channel, progress) => { if (progress.code) ready.resolve() }
+    const events = []
+    contents.send = (_channel, progress) => {
+      events.push(progress)
+      if (attempt === 1 ? progress.browserFailed : progress.code) ready.resolve()
+    }
     const pending = invoke('github-sign-in')
     await Promise.race([ready.promise, pending.then(() => { throw new Error('No code emitted') })])
+    assert.ok(events.every(progress => progress.attemptId === attempt))
+    if (attempt === 1) assert.deepEqual(events.at(-1), { phase: 'awaiting-browser', attemptId: 1, browserFailed: true })
     await assert.rejects(invoke('github-sign-in'), /already in progress/)
     assert.throws(() => invoke('github-device', {}), /Start a new/)
     invoke('github-cancel', {})
-    await invoke('github-device', owner, 'https://invalid.example')
+    assert.throws(() => invoke('github-device', owner, attempt - 1), /Start a new/)
+    invoke('github-cancel', owner, attempt - 1)
+    if (attempt === 1) await assert.rejects(invoke('github-device'), { message: 'Could not open GitHub in the browser.' })
+    await invoke('github-device')
     if (exit === 'cancel') invoke('github-cancel')
     else if (exit === 'before-quit') app.emit(exit)
     else contents.emit(exit)
@@ -185,12 +219,12 @@ test('only the initiating window can reopen or cancel; reload, cancel and quit d
     assert.throws(() => invoke('github-device'), /Start a new/)
     assert.deepEqual(contents.eventNames(), [])
   }
-  assert.equal(opened.length, 10)
+  assert.equal(opened.length, 11)
   assert.ok(opened.every(url => url === 'https://github.com/login/device'))
   await assert.rejects(invoke('open-github-profile', owner, 'different-reader'), /could not be verified/)
   await invoke('open-github-profile', owner, person.login)
   assert.equal(opened.at(-1), 'https://github.com/fixture-reader')
-  assert.doesNotMatch(JSON.stringify(audit.mock.calls.map(call => call.arguments)), /AB12|fixture-reader|Fixture Owner/)
+  assert.doesNotMatch(JSON.stringify(audit.mock.calls.map(call => call.arguments)), /AB12|fixture-reader|Fixture Owner|private diagnostic/)
 })
 
 test('malformed or missing identity cannot count as connected, including after sign-in', async t => {

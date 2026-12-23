@@ -125,11 +125,15 @@ export async function signIn(
     if (signal.aborted) return cancelled
     if (!gh) return missing
     onProgress({ phase: 'awaiting-browser' })
+    let waiting = true
     const error = await runGh(gh, signal, code => {
       onProgress({ phase: 'awaiting-browser', code })
-      // The same fixed page is available manually if the OS handoff fails.
-      if (!signal.aborted) void openExternal(devicePage).catch(() => undefined)
+      // The OS can finish the handoff after verification or cancellation.
+      if (!signal.aborted) void openExternal(devicePage).catch(() => {
+        if (waiting && !signal.aborted) onProgress({ phase: 'awaiting-browser', browserFailed: true })
+      })
     })
+    waiting = false
     if (signal.aborted) return cancelled
     if (error) return error
     onProgress({ phase: 'verifying-sign-in' })

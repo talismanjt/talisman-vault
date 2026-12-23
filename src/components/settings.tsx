@@ -7,8 +7,9 @@ import type {
 } from '../../shared/contracts.js'
 import { newerVersion } from '../../shared/version.js'
 import type { Preferences } from '../hooks/use-preferences'
-import { AboutCredits, AboutGuide, AboutIdentity, AboutNotes } from './settings-about'
+import { AboutCredits, AboutIdentity, AboutNotes } from './settings-about'
 import { BackupControls } from './settings-backup'
+import { AboutGuide } from './settings-guide'
 import { ProfilePanel, SourceConnection } from './settings-profile'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
@@ -323,11 +324,11 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
           onOpenProfile={login => void run('Opening GitHub profile', async () => { await api.openGitHubProfile(login) })}
           onOpenCli={() => void run('Opening GitHub CLI', async () => { await api.openAboutLink('github-cli') })} />
       </Tabs.Content>
-      <Tabs.Content value="about">
-        <AboutIdentity info={appInfo} />
-        {releasePanel(true)}
-        <AboutNotes version={version} />
+      <Tabs.Content value="about" className="settings-about">
+        <AboutIdentity info={appInfo} latest={release?.version} />
         <AboutGuide />
+        {releasePanel(true)}
+        <AboutNotes version={version} latest={release?.version} />
         <AboutCredits packaged={appInfo?.packaged} busy={!!busy} onOpen={link => void run('Opening link', async () => { await api.openAboutLink(link) })} />
       </Tabs.Content>
     </div>

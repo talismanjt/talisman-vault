@@ -12,7 +12,7 @@ import { Button } from './components/ui/button'
 import { VideoLibrary } from './components/video-library'
 import { useVault } from './hooks/use-vault'
 import { usePreferences } from './hooks/use-preferences'
-import keeper from './assets/vault-keeper.svg'
+import talisman from './assets/talisman.svg'
 import { makeSearchIndex, pageLabels, type Page, type SearchEntry, type Selection, type View, type Workspace } from './lib/workspace'
 
 const PersonalPlanner = lazy(() => import('./components/personal-planner').then(module => ({ default: module.PersonalPlanner })))
@@ -358,7 +358,7 @@ export function App() {
         </Suspense>}
         {view.page !== 'settings' && !snapshot && operation !== 'snapshot' && (
           <section className="empty-vault">
-            <img className="empty-mark" src={keeper} alt="" width={52} height={52} />
+            <img className="empty-mark" src={talisman} alt="" width={52} height={52} />
             <h2>Choose your Obsidian vault</h2>
             <p>Select its root folder to see your notes, tasks and daily brief. Planner changes are stored in Machine.</p>
             <Button variant="primary" onClick={() => void chooseVault()} disabled={operation !== null}>

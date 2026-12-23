@@ -1,7 +1,7 @@
 {
   "name": "talisman-vault",
   "productName": "Talisman Vault",
-  "version": "2.6.1",
+  "version": "2.7.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -10,7 +10,8 @@
   "engines": { "node": "^22.18.0 || >=24" },
   "scripts": {
     "build": "tsc -p tsconfig.main.json && vite build",
-    "package:mac": "pnpm build && node scripts/package-mac.mjs",
+    "package:mac": "pnpm check:release && pnpm build && node scripts/package-mac.mjs",
+    "capture:marketing": "node scripts/capture-marketing.mjs",
     "start": "electron .",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.main.json --noEmit",
     "lint": "eslint .",

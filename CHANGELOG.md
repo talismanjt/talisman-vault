@@ -1,0 +1,28 @@
+# Changelog
+
+[Download the latest public release](https://github.com/talismanjt/talisman-vault/releases/latest) · [Product tour](docs/Tour.md) · [Help](docs/Help.md)
+
+Check **Settings → About** for the version you run. Bundled notes include local builds that were never published on GitHub. The publication status below reflects GitHub Releases as of December 23, 2026.
+
+**Upgrading from 2.4.0?** If you enabled automatic installation, 2.4.0 can install a newer stable release without asking again. Choose **Settings → Update → Off** before the upgrade if you want to decide when to install. Starting with 2.4.1, automatic checks only report updates.
+
+## Upcoming
+
+- [2.7.0](docs/releases/v2.7.0.md) — **Release candidate.** Searchable offline help, a new app icon and clearer optional GitHub sign-in. See the [tour](docs/Tour.md) for a preview.
+
+## Build history
+
+| Version and notes | Availability | Highlights |
+| --- | --- | --- |
+| [2.6.1](docs/releases/v2.6.1.md) | Local build | Return to your Planner position and compare Machine graph snapshots with indexed notes. |
+| [2.6.0](docs/releases/v2.6.0.md) | Local build | Schedule recurring work, preview batch edits, undo watch removals and choose glass or solid surfaces. |
+| [2.5.1](docs/releases/v2.5.1.md) | Local build | Switch lanes and move cards in compact Planner windows. |
+| [2.5.0](docs/releases/v2.5.0.md) | Local build | Plan a follow-up from a note, restore removed cards and copy matching video bookmarks into each vault. |
+| [2.4.1](docs/releases/v2.4.1.md) | Local build | Require confirmation before installation and preserve unsaved Planner edits during shortcuts. |
+| [2.4.0](docs/releases/v2.4.0.md) | [Published Dec 23, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.4.0) | Connect GitHub CLI, set up the source repository and inspect project context in Planner. |
+| [2.3.0](docs/releases/v2.3.0.md) | [Published Dec 23, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.3.0) | Browse suggested reading, recover a verified backup and preview watch removals. |
+| [2.2.0](docs/releases/v2.2.0.md) | Local build | Review goals and videos on Human Today and read offline help in About. |
+| [2.1.0](docs/releases/v2.1.0.md) | Local build | Customize appearance, create backup ZIPs and plan work in Agenda. |
+| [2.0.0](docs/releases/v2.0.0.md) | Local build | Separate Human and Machine dashboards, editable Planner cards and linked-note graphs. |
+| [1.1.0](docs/releases/v1.1.0.md) | Local build | Introduce the original Vault Keeper icon and simplify navigation. |
+| [1.0.0](docs/releases/v1.0.0.md) | [Published Dec 22, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v1.0.0) | Browse the Library, inspect Machine tasks and open source notes in Obsidian. |

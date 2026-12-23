@@ -4,7 +4,7 @@ import { wallpapers } from '../../shared/contracts'
 import { MaterialContext, customKey } from '../hooks/use-material'
 import type { Preferences } from '../hooks/use-preferences'
 import { Button } from './ui/button'
-import keeper from '../assets/vault-keeper.svg'
+import talisman from '../assets/talisman.svg'
 import './appearance.css'
 
 // Store a reduced JPEG only. Never keep the path, original bytes or EXIF.
@@ -86,9 +86,9 @@ export default function Appearance({ preferences: prefs, onChange }: {
       {choices('surface', 'Surface', materials)}
       <div className="appearance-preview">
         {illustrated && <img className="appearance-scene" alt="" src={state.picture} />}
-        <div><img src={keeper} width="44" height="44" alt="" />
+        <div><img src={talisman} width="44" height="44" alt="" />
           <span><strong>{materials[state.surface]}</strong>
-          <small>{illustrated ? state.missing ? 'Emerald Peaks · fallback' : selected : 'Vault Keeper'} · {state.dark ? 'Dark' : 'Light'}</small></span>
+          <small>{illustrated ? state.missing ? 'Emerald Peaks · fallback' : selected : 'Keystone'} · {state.dark ? 'Dark' : 'Light'}</small></span>
         </div>
       </div>
       <p role="status" className="muted">

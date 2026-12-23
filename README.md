@@ -1,66 +1,64 @@
-<img src="docs/screenshots/vault-keeper.png" width="88" height="88" align="right" alt="The Vault Keeper: an otter holding an olive vault door" />
+<p align="center">
+  <img src="docs/screenshots/talisman.png" width="84" height="84" alt="Keystone: an olive V with a T cut into the center" />
+</p>
 
-# Talisman Vault
+<h1 align="center">Talisman Vault</h1>
+<p align="center"><strong>Turn an Obsidian note into a plan for the week.</strong></p>
+<p align="center">
+  <a href="https://github.com/talismanjt/talisman-vault/releases/latest"><img src="docs/marketing/release.svg" alt="Latest public release at December 23, 2026: v2.4.0" /></a>
+  <img src="docs/marketing/platform.svg" alt="macOS · Apple silicon" />
+  <a href="LICENSE"><img src="docs/marketing/license.svg" alt="License: MIT" /></a>
+</p>
 
-**A local Mac workspace for your Obsidian vault.** See what to work on today, browse Human notes, and follow Machine tasks and workflows back to the records that explain them.
+**[Download for Mac](https://github.com/talismanjt/talisman-vault/releases/latest)** · [Quick start](#quick-start) · [Product tour](docs/Tour.md) · [Help](docs/Help.md) · [Changelog](CHANGELOG.md)
 
-[GitHub releases](https://github.com/talismanjt/talisman-vault/releases) · [v2.6.1 release notes](docs/releases/v2.6.1.md) · [v2.6.0 overview](docs/releases/v2.6.0.md) · [Development](docs/Development.md) · [MIT license](LICENSE)
+Talisman Vault is a local Mac companion for Obsidian. Pick a focus, read the note that inspired it, and schedule a follow-up. Your original note stays in place. The card lives in a separate Markdown file you can inspect in your vault.
 
-![Talisman Vault Today dashboard with a recommended task and the latest brief, using synthetic vault data](docs/screenshots/today.png)
+![Human Today shows a morning walk on Cedar Ridge, related field notes and a reading shelf against Emerald Peaks](docs/screenshots/today.png)
 
-## What it does
+**Preview · [2.7.0](docs/releases/v2.7.0.md)** — Screenshots use the fictional Field Guide vault. The [public download](https://github.com/talismanjt/talisman-vault/releases/latest) is currently 2.4.0. Newer features shown here are available in the local candidate. See [what changed since 2.4.0](docs/releases/v2.7.0.md#upgrading-from-the-public-240-release).
 
-| Workspace | What you can do |
-| --- | --- |
-| **Today & Health** | Choose a daily focus, grade a review or revisit a book. Pin topics and map tags to them. In Machine, choose a date to inspect tasks, activity and health evidence. |
-| **Kanban** | Filter **Next**, **Now**, **Blocked**, and **Done** by project. Inspect a task, see its project workflow, and open the original note in Obsidian. |
-| **Library** | Browse collections as cards or a table. Save searches, revisit recent notes, bookmark sources and follow links through Markdown and supported Base tables. Create or edit your notes in Obsidian and check for changes on return. |
-| **Planner** | Capture with ⌘N. Use Board, List, Agenda, Week, Month, Timeline or Review. Schedule recurring work, set estimates and reminders, compare needs and wants and review dependencies. Preview batch changes and undo them from history. |
-| **Human → Videos** | Keep local revisit and summary requests separate from recorded watches. Preview removal by Manila day. Compatible importers support **Removed watches → Undo removal** after restart. |
-| **Operations** | Inspect a workflow on the canvas, browse scripts and documented schedules, and check dated run evidence. |
-| **Knowledge graph** | Explore each workspace’s indexed notes, including isolates. Focus on a note to inspect direct links, shared neighbors and separate Graphify evidence. Check Project manifests in Machine for changes to indexed Markdown. |
-| **Settings** | Configure appearance, notifications, backups, recovery and updates. **Profile** shows the GitHub CLI account or a blank profile when signed out. **Update** supports automatic checks. Syncing the source and installing a new build require confirmation. About shows the running build, offline help, release notes and licensing. Open with `⌘,`. |
+## Quick start
 
-Choose **Solid** in Appearance for an opaque window. Desktop Glass can reveal colors from other windows. Six light/dark wallpaper pairs work offline. Book covers and video thumbnails can contact external services. You can disable thumbnails in Videos.
+1. **Get the app.** On an Apple silicon Mac, download the macOS ZIP from GitHub Releases, unzip it and move **Talisman Vault.app** into Applications. The app bundles Electron. Builds are ad hoc signed and lack Apple notarization.
+2. **Choose a vault.** Talisman Vault expects two folders at the root: `00 Human` for your notes and `01 Machine` for project records and Planner data. Try a separate vault with one sample note before connecting your own.
+3. **Find your note.** Choose **Connect vault**, select the parent folder, then open **Human → Library**. In 2.7.0, choose **Plan a follow-up**, add a date and open **Planner → Week**.
 
-`00 Human` stays read-only. Planner cards live under `01 Machine/Planner`. Watch removal changes Machine history, generated logs, the YouTube index and the importer's private recovery records. Keep recovery folders when moving a vault. The app never removes a watch from YouTube. Project Kanban and Operations are read-only. Optional daily or weekly backups require explicit confirmation; ZIP files are unencrypted.
-
-## Install on macOS
-
-1. Download and unzip the Apple silicon ZIP from the desired GitHub release.
-2. Move **Talisman Vault.app** into Applications and open it. The Apple silicon bundle is ad hoc signed for local use; it is not notarized.
-3. Click **Connect vault**, choose the vault root containing `00 Human` and `01 Machine`, then choose a task on Today. Use **Refresh vault** after changing notes in Obsidian.
-
-The release bundles Electron; you do not need Node or pnpm to run it.
+Already on **2.4.0**? If you enabled automatic installation, choose **Settings → Update → Off** before the next release to keep control of when you upgrade. The new build asks before installing. [Upgrade guide](docs/Help.md#install-and-update)
 
 ## Screenshots
 
-<details>
-<summary>Kanban and the task inspector</summary>
+### Keep the source beside the task
 
-![Four Machine task lanes with a selected task and its workflow evidence](docs/screenshots/kanban.png)
+Read the route, follow a waypoint link or open the original in Obsidian. A linked card takes you back to the passage when it’s time to work.
 
-</details>
+![Library preview of the Cedar Ridge trail note, with a tip and a table of waypoints](docs/screenshots/library.png)
 
-<details>
-<summary>Operations and documented workflow status</summary>
+### Make time without moving the deadline
 
-![Operations canvas with workflow trigger, definition, and reported run evidence](docs/screenshots/operations.png)
+Give “Draw the trail map” two hours on Thursday. Check the rest of the week for overlaps, move a single repeat or preview a batch of changes before saving.
 
-</details>
+![Planner Week with time set aside for drawing the trail map after the walk](docs/screenshots/week.png)
 
-<details>
-<summary>Personal planner in light mode</summary>
+### See why notes belong together
 
-![Human planner with status lanes and a task card](docs/screenshots/planner.png)
+Focus on one note to inspect direct links and shared neighbors. Human and Machine each have their own map and searchable list. Notes with no links stay visible.
 
-</details>
+![Human knowledge graph focused on Cedar Ridge with evidence for its connection to Fern hollow](docs/screenshots/graph.png)
 
-Screenshots show the 2.0.0 local build with a synthetic demo vault.
+**[Continue the tour →](docs/Tour.md)** Explore a project task, compact planning and the same board in light and dark.
 
-## Run from source
+## What stays on your Mac
 
-Use Node 22.24.0 and pnpm 12.30.1. From this directory:
+- **Your writing:** Human notes stay read-only in the app. Edit them in Obsidian. Planner writes go to `01 Machine/Planner`. Machine Kanban and Operations show recorded evidence.
+- **Your history:** With a compatible importer, you can undo removal of dated Machine watch records. Your YouTube account history stays intact. Backup ZIPs are unencrypted and exclude hidden recovery records. [Recovery guide](docs/Help.md#back-up-and-recover)
+- **Your connections:** GitHub sign-in is optional. In 2.7.0, public update checks and source setup work while signed out. Book covers and video thumbnails can contact external services. [Privacy and appearance](docs/Help.md#adjust-appearance-and-privacy)
+
+Press `⌘K` to search, `⌘N` to capture a card and `⌘,` for Settings. In 2.7.0, open **About → Offline guide** for searchable help, even before connecting a vault.
+
+## Build from source
+
+Use Node.js 22.24.0 and pnpm 12.30.1. This checkout uses Electron 45, React 19, TypeScript 6, Vite 8, Tailwind CSS 4 and Radix-based shadcn/ui components. See [package.json](package.json) for exact versions.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -68,13 +66,8 @@ pnpm build
 pnpm start
 ```
 
-## Project notes
+Run `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm test:desktop` before submitting changes. `electron/` owns file access, `shared/` defines the contracts, `src/` renders the workspace, and `tests/` contains isolated fixtures and journeys.
 
-- `electron/`: local reader and Electron main/preload.
-- `shared/`: typed records and bounded IPC contract.
-- `src/`: Stitch-styled React workspace.
-- `tests/`: synthetic vault fixtures and desktop checks.
+[Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [Development](docs/Development.md) · [Architecture](docs/Architecture.md) · [Design](DESIGN.md) · [Publishing](docs/Publishing.md)
 
-[Design](DESIGN.md) · [Architecture](docs/Architecture.md) · [Development and checks](docs/Development.md) · [Agent workflow](AGENTS.md) · [v1.0.0 notes](docs/releases/v1.0.0.md)
-
-The Talisman Vault project in Obsidian retains decisions, tasks, daily activity and its project Graphify graph. The application repository has a separate code graph and excludes release outputs and private vault data.
+Released under the [MIT license](LICENSE). Your vault content remains yours. Third-party software and fonts retain their own licenses.

@@ -1,8 +1,9 @@
-import { CheckCircle2, GitBranch, Settings2, UserRound } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { CheckCircle2, ExternalLink, GitBranch, Settings2, UserRound } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { GitHubAccount, RepositoryStatus, SourceProgress } from '../../shared/contracts.js'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
+import { Input } from './ui/input'
 
 interface GitHubProps {
   repository: RepositoryStatus | null
@@ -24,25 +25,28 @@ function accountLabel(account: GitHubAccount | null) {
     if (account.reason === 'offline') return 'GitHub is offline or unreachable'
     return account.reason === 'gh-missing' ? 'GitHub CLI not found' : 'GitHub could not be checked'
   }
-  return `Signed in as @${account.login}`
+  return account.name || `@${account.login}`
 }
 
 function progressLabel(progress: SourceProgress | null) {
   if (!progress) return ''
-  if (progress.phase === 'awaiting-browser') return 'Waiting for GitHub in your browser…'
+  if (progress.phase === 'awaiting-browser') return progress.code
+    ? 'Approve the request in your browser, then return here.' : 'Requesting a code from GitHub…'
   if (progress.phase === 'verifying-sign-in') return 'Checking your GitHub sign-in…'
   if (progress.phase === 'cloning') return 'Cloning the source repository…'
   return 'Checking the cloned source…'
 }
 
-function SignInCode({ code }: { code: string }) {
-  const [failed, setFailed] = useState(false)
-  return <div className="settings-github-code">
-    <p>Enter this temporary code only at https://github.com/login/device:</p>
-    <code>{code}</code>
-    <Button onClick={() => void window.vault.utilities.openGitHubDevice()
-      .then(() => setFailed(false), () => setFailed(true))}>Open GitHub device page</Button>
-    {failed && <small role="alert">Open the address above in your browser.</small>}
+function SignInCode({ code, attemptId, browserFailed }: { code: string; attemptId: number; browserFailed?: boolean }) {
+  const [manualFailed, setManualFailed] = useState<boolean>()
+  return <div className="settings-github-code wrap-anywhere">
+    <p>Enter this code only at <strong>https://github.com/login/device</strong></p>
+    <Input aria-label="Temporary GitHub code" value={code} readOnly autoComplete="off"
+      spellCheck={false} onFocus={event => event.currentTarget.select()} />
+    {(manualFailed ?? browserFailed) && <p role="alert">The browser did not open. Try again or type the address above in your browser.</p>}
+    <Button onClick={() => void window.vault.utilities.openGitHubDevice(attemptId)
+      .then(() => setManualFailed(false), () => setManualFailed(true))}>Open GitHub device page <ExternalLink aria-hidden="true" /></Button>
+    <small className="muted">Keep Profile open while you approve. Never share this code.</small>
   </div>
 }
 
@@ -71,13 +75,20 @@ export function SourceConnection(props: Pick<GitHubProps, 'repository' | 'busy' 
   </div>
 }
 
-/** The Profile tab: a blank profile when signed out, the account when connected. */
+// Keep attempts distinct even when leaving and reopening Profile.
+let nextAttempt = 0
+
 export function ProfilePanel(props: GitHubProps) {
   const { repository, busy } = props
   const api = window.vault.utilities
   const [account, setAccount] = useState<GitHubAccount | null>(null)
   const [progress, setProgress] = useState<SourceProgress | null>(null)
-  const signingIn = useRef<'idle' | 'pending' | 'cancelling'>('idle')
+  const signingIn = useRef<number | null>(null)
+  const cancelRequested = useRef<'waiting' | 'verifying' | null>(null)
+  const [cancelFailed, setCancelFailed] = useState(false)
+  const restoreFocus = useRef(false)
+  const status = useRef<HTMLElement>(null)
+  const action = useRef<HTMLButtonElement>(null)
   const [check, setCheck] = useState(0)
   useEffect(() => {
     let live = true
@@ -85,76 +96,107 @@ export function ProfilePanel(props: GitHubProps) {
       if (live) setAccount(value)
     }, () => { if (live) setAccount({ state: 'unavailable', reason: 'error' }) })
     const stop = api.onSourceProgress(update => {
-      if (signingIn.current === 'pending' && (update.phase === 'awaiting-browser' || update.phase === 'verifying-sign-in')) {
-        setProgress(update)
-      }
+      if (signingIn.current !== update.attemptId || cancelRequested.current) return
+      if (update.phase === 'verifying-sign-in') setProgress({ phase: update.phase })
+      if (update.phase === 'awaiting-browser') setProgress(current => {
+        if (current?.phase !== 'awaiting-browser') return current
+        return update.browserFailed ? { ...current, browserFailed: true } : update
+      })
     })
     return () => {
       live = false
       stop()
-      if (signingIn.current === 'pending') void api.cancelSignIn().catch(() => undefined)
+      const id = signingIn.current
+      signingIn.current = null
+      if (id !== null) void api.cancelSignIn(id).catch(() => undefined)
     }
   }, [api, check])
 
+  useLayoutEffect(() => {
+    // Only move focus when our own control disappeared, never on tab entry.
+    if (!restoreFocus.current) return
+    const pending = progress || !account
+    if (document.activeElement === document.body || document.activeElement === status.current) {
+      (pending ? status : action).current?.focus()
+    }
+    if (!pending) restoreFocus.current = false
+  }, [account, progress])
+
   function refresh() {
+    restoreFocus.current = true
     setAccount(null)
     setCheck(value => value + 1)
   }
   async function signIn() {
-    if (signingIn.current !== 'idle') return
-    signingIn.current = 'pending'
-    setProgress({ phase: 'awaiting-browser' })
+    if (signingIn.current !== null) return
+    const id = ++nextAttempt
+    signingIn.current = id
+    setCancelFailed(false)
+    restoreFocus.current = true
+    setProgress({ phase: 'awaiting-browser', attemptId: id })
     try {
-      const next = await api.signIn()
-      setAccount(next.state === 'signed-out' && !next.reason ? { state: 'signed-out', reason: 'failed' } : next)
+      const next = await api.signIn(id)
+      if (signingIn.current !== id) return
+      // The CLI may already have accepted the browser approval before Cancel.
+      if (cancelRequested.current === 'verifying') refresh()
+      else setAccount(next.state === 'signed-out' && !next.reason ? { state: 'signed-out', reason: 'failed' } : next)
     } catch {
-      setAccount({ state: 'signed-out', reason: 'failed' })
+      if (signingIn.current === id) setAccount({ state: 'signed-out', reason: 'failed' })
     } finally {
-      signingIn.current = 'idle'
-      setProgress(null)
+      if (signingIn.current === id) {
+        signingIn.current = null
+        cancelRequested.current = null
+        setProgress(null)
+      }
     }
   }
   function cancel() {
-    signingIn.current = 'cancelling'
-    setProgress(current => current && { phase: current.phase })
-    void api.cancelSignIn().catch(() => {
-      if (signingIn.current === 'cancelling') signingIn.current = 'pending'
+    const id = signingIn.current
+    if (id === null || !progress) return
+    cancelRequested.current = progress.phase === 'verifying-sign-in' ? 'verifying' : 'waiting'
+    setCancelFailed(false)
+    setProgress({ phase: progress.phase })
+    void api.cancelSignIn(id).catch(() => {
+      if (signingIn.current === id) setCancelFailed(true)
     })
   }
   return <div className="settings-panel settings-profile">
     <h2>Profile</h2>
+    <div className={account?.state === 'signed-in' ? 'settings-profile-account' : 'settings-profile-blank'}>
+      <span className="settings-profile-avatar" aria-hidden="true">
+        {account?.state === 'signed-in' ? account.login.slice(0, 1).toUpperCase() : <UserRound />}
+      </span>
+      <div className="wrap-anywhere">
+        <strong ref={status} role="status" tabIndex={-1}>{progress
+          ? cancelRequested.current ? cancelFailed ? 'Could not cancel. Try again.' : 'Cancelling sign-in…' : progressLabel(progress)
+          : accountLabel(account)}</strong>
+        {!account && <p className="muted">Checking the GitHub CLI session on this Mac.</p>}
+        {account?.state === 'signed-in' && <p className="muted">{account.name && `@${account.login} · `}Verified with GitHub CLI</p>}
+        {account?.state === 'unavailable' && <p className="muted">{account.reason === 'gh-missing'
+          ? 'Install GitHub CLI, then retry to check your session.' : 'Check your connection and try again.'}</p>}
+        {!progress && account?.state === 'signed-out' && <p className="muted">{account.reason === 'expired'
+          ? 'Retry to request a new code.'
+          : 'Sign in to show your GitHub name and handle here. You’ll approve a code in your browser.'}</p>}
+      </div>
+      {account?.state === 'signed-in' && <Badge variant="outline"><CheckCircle2 aria-hidden="true" /> GitHub connected</Badge>}
+    </div>
     {progress ? <>
-      <p role="status">{progressLabel(progress)}</p>
-      {progress.code && <SignInCode code={progress.code} />}
-      <div className="settings-actions"><Button onClick={cancel}>Cancel</Button></div>
-    </> : !account || account.state === 'unavailable' ? <div className="settings-profile-blank">
-      <span className="settings-profile-avatar" aria-hidden="true"><UserRound /></span>
-      <div>
-        <strong role="status">{accountLabel(account)}</strong>
-        <p className="muted">{!account ? 'Reading the GitHub CLI session on this Mac.'
-          : account.reason === 'gh-missing'
-            ? 'Install the GitHub CLI to sign in. Public updates work without it.'
-            : 'Could not verify your account. Check your connection and try again.'}</p>
-      </div>
-      {account?.state === 'unavailable' && <>
-        {account.reason === 'gh-missing' && <Button disabled={!!busy} onClick={props.onOpenCli}>Open install guide</Button>}
-        <Button onClick={refresh}>Retry</Button>
+      {progress.code && progress.attemptId && <SignInCode code={progress.code} attemptId={progress.attemptId} browserFailed={progress.browserFailed} />}
+      <div className="settings-actions"><Button disabled={!!cancelRequested.current && !cancelFailed} onClick={cancel}>Cancel</Button></div>
+    </> : account && <>
+      <p className="muted">GitHub CLI manages a shared session on this Mac. {account.state === 'signed-in' && 'After switching accounts there, refresh your profile.'}</p>
+      {account.state !== 'signed-in' && <>
+        <div className="settings-actions">
+          {account.state === 'unavailable' ? <>
+            {account.reason === 'gh-missing' && <Button disabled={!!busy} onClick={props.onOpenCli}>Open install guide</Button>}
+            <Button ref={action} onClick={refresh}>Retry</Button>
+          </> : <Button ref={action} variant="primary" disabled={!!busy} onClick={() => void signIn()}>
+            {account.reason ? 'Retry' : 'Sign in with GitHub'} <ExternalLink aria-hidden="true" />
+          </Button>}
+        </div>
+        <small>Public downloads, release checks and source setup work without signing in.</small>
       </>}
-    </div> : account.state === 'signed-out' ? <div className="settings-profile-blank">
-      <span className="settings-profile-avatar" aria-hidden="true"><UserRound /></span>
-      <div>
-        <strong role="status">{accountLabel(account)}</strong>
-        <p className="muted">Sign in to show your GitHub profile. Public updates do not require an account.</p>
-      </div>
-      <Button variant="primary" disabled={!!busy} onClick={() => void signIn()}>{account.reason ? 'Retry' : 'Sign in with GitHub'}</Button>
-    </div> : <div className="settings-profile-account">
-      <span className="settings-profile-avatar" aria-hidden="true">{account.login.slice(0, 1).toUpperCase()}</span>
-      <div>
-        <strong>{account.name || `@${account.login}`}</strong>
-        <p className="muted">{account.name && `@${account.login} · `}Signed in with the GitHub CLI</p>
-      </div>
-      <Badge role="status" variant="outline"><CheckCircle2 aria-hidden="true" /> GitHub connected</Badge>
-    </div>}
+    </>}
     {account?.state === 'signed-in' && <>
       <dl className="settings-values">
         <div><dt>Source repository</dt><dd className="mono">{repository?.path ?? 'Not connected'}</dd></div>
@@ -162,7 +204,7 @@ export function ProfilePanel(props: GitHubProps) {
       </dl>
       <div className="settings-actions">
         {!repository && <Button variant="primary" disabled={!!busy} onClick={props.onConnect}>Connect source repository</Button>}
-        <Button disabled={!!busy} onClick={() => props.onOpenProfile(account.login)}>Open GitHub profile</Button>
+        <Button ref={action} disabled={!!busy} onClick={() => props.onOpenProfile(account.login)}>Open GitHub profile</Button>
         <Button disabled={!!busy} onClick={refresh}>Refresh profile</Button>
       </div>
     </>}

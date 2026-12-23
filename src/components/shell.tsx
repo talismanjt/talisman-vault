@@ -4,7 +4,7 @@ import type { AppearancePreferences, VaultSnapshot } from '../../shared/contract
 import { pageLabels, type Page, type View, type Workspace } from '../lib/workspace'
 import { Button } from './ui/button'
 import { MaterialContext, useMaterial } from '../hooks/use-material'
-import keeper from '../assets/vault-keeper.svg'
+import talisman from '../assets/talisman.svg'
 import './shell-appearance.css'
 
 const pageIcons = {
@@ -201,7 +201,7 @@ export function Shell({
       <nav ref={navigation} id="shell-navigation" className="shell-navigation" aria-label={`${view.workspace} navigation`}>
         <Button variant="ghost" className="brand-mark" onClick={() => onNavigate('today')}
           aria-label="Talisman Vault — Today" title="Today">
-          <img src={keeper} alt="" width={36} height={36} />
+          <img src={talisman} alt="" width={36} height={36} />
           <span>Talisman Vault</span>
         </Button>
         {pages.map((page) => {

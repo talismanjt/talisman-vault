@@ -1,6 +1,6 @@
 # Development
 
-Use Node 22.24.0 (`.node-version`), pnpm 12.30.1 and the lockfile. See [README](../README.md) to launch the built renderer. There is no server to configure.
+Use Node 22.24.0 (`.node-version`), pnpm 12.30.1 and the lockfile. From the repository root, run `pnpm install --frozen-lockfile`. Launch with `pnpm build` followed by `pnpm start`. There is no server to configure.
 
 ```sh
 pnpm typecheck
@@ -8,6 +8,7 @@ pnpm lint
 pnpm test
 pnpm build
 pnpm test:desktop
+pnpm check:release
 graphify update .
 ```
 
@@ -19,11 +20,17 @@ The recovery suite also leaves a scrolled compact board, switches workspaces, op
 
 Planner tests use a disposable vault and cover persistence, archives, external revisions, read-only Human sources and symlink rejection. The desktop journey covers search focus, task inspection, the YouTube reader, documented workflow canvas and personal planner. The Obsidian and YouTube handoffs are intercepted during automated tests.
 
+## Reproduce the Field Guide gallery
+
+The [tour](Tour.md) shows 2.7.0. Run `pnpm build`, then `pnpm capture:marketing` on a Mac with transparency available. To preview elsewhere use `node scripts/capture-marketing.mjs --output <directory>`. The fixture fixes September 16, 2026 in Manila, US English, motion off, fictional books and a disposable vault. It captures only the Electron renderer. Library uses light Solid. The light board uses light Illustrated Glass; other views use dark Illustrated Glass. Both use Emerald Peaks. Discard captures if the system has forced Solid for the illustrated views.
+
+Review each PNG for privacy and clipping. Expect 1440 × 940 except the 720 × 520 compact board. With Google Chrome installed, run `node scripts/compose-marketing.mjs` to lay out the reviewed Today image with local fonts and Keystone. Check the 1600 × 900 feature and 1280 × 640 social image. To refresh the README mark run `sips -s format png -z 192 192 src/assets/talisman.svg --out docs/screenshots/talisman.png`.
+
 ## Build a local macOS release
 
 Set the release version in `package.json`. On macOS, run `pnpm package:mac` to build a `.app` and archive for the host architecture under `release/v<version>/`. The script uses a disposable staging folder with only the compiled app and its YAML runtime dependency. It verifies the local code signature before producing the archive. It does not upload or notarize the release.
 
-The packaging script uses macOS `sips` and `iconutil` to make the `.icns` from `src/assets/vault-keeper.svg`, the same art used in the renderer.
+The packaging script uses macOS `sips` and `iconutil` to make the `.icns` from `src/assets/talisman.svg`, the same art used in the renderer. Check the T-shaped cutout at 16 and 32 px. The [publishing checklist](Publishing.md) covers clean builds, verification and approvals.
 
 Settings → About reads the running version from Electron. Packaging puts the project’s MIT license and the bundled dependency, Electron and Chromium notices in the app’s `Contents/Resources/Licenses` folder so they travel with the ZIP.
 
@@ -45,6 +52,10 @@ Use **Settings → Storage & Memory** to verify a ZIP with a disposable vault. E
 
 **Settings → Update** fast-forwards a clean checkout after confirmation. A second confirmation builds a newer stable tag in a fresh temporary folder using the locked dependencies and `pnpm package:mac`. The installer verifies the copied bundle and keeps the previous one. Automatic checks fetch public metadata when due at launch and daily while running. Off persists across Settings visits.
 
-After packaging a clean commit, run `ELECTRON_RUN_AS_NODE=1 node_modules/.bin/electron scripts/check-bundle.mjs 2.5.1` with a locally packaged baseline, or omit the baseline to skip rollback. This checks ASAR rejection, cleanup, staged installation and a synthetic book preview. With a baseline it disables the disposable copy’s executable, checks for a failed launch, explicitly rolls back and opens the book again. The native restart prompt and unattended recovery are outside this drill.
+After packaging a clean commit, run `ELECTRON_RUN_AS_NODE=1 node_modules/.bin/electron scripts/check-bundle.mjs 2.6.1` with a locally packaged baseline, or omit the baseline to skip rollback. This checks ASAR rejection, cleanup, staged installation and a synthetic book preview. With a baseline it disables the disposable copy’s executable, checks for a failed launch, explicitly rolls back and opens the book again. The native restart prompt and unattended recovery are outside this drill.
 
 Every update gets a version. Set it in `package.json`, add `docs/releases/v<version>.md`, and run `pnpm check:release` before packaging. The packaged app records its source commit so Update can compare builds.
+
+## Maintain the offline guide
+
+Edit [Help](Help.md) once for GitHub and the packaged app. Keep the title, then `## Contents` with one local anchor per topic, in reading order. Use level-two headings for topics, short paragraphs, single-level lists, bold labels and inline code. Links inside the guide can jump to other topics. Avoid HTML, external media and complex Markdown. About also formats the release notes. Exercise both without a vault or network, including keyboard search, no matches, return focus and narrow windows.

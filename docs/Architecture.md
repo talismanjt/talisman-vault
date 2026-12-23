@@ -2,7 +2,7 @@
 
 Modular Electron desktop application. Main process owns vault access; the sandboxed React/Vite renderer receives typed records and bounded commands through preload. Markdown files remain authoritative.
 
-The first slice reads project tasks and dated intelligence records, shows them in Today and Kanban, and dispatches exact indexed paths to Obsidian. The release order and write boundaries live in the owning Machine project.
+Today, Library, Planner and the maps share the main process inventory. The renderer can request an indexed source in Obsidian and create a separate follow-up. The [user guide](Help.md) explains which actions change files.
 
 | Concern | Source and behavior |
 |---|---|
@@ -24,7 +24,11 @@ Main restricts IPC to its own renderer. Planner commands validate the payload, d
 
 The macOS bundle identifies itself as `com.talismantimpac.talisman-vault`. Electron, the compiled app, fonts, and the YAML runtime ship inside it. Vault contents and the local vault selection are external to the bundle.
 
-Settings use the authorized preload boundary for metadata measurements, local backup, repository status, releases, GitHub account state and notification delivery. Appearance and notification preferences persist on this Mac. The GitHub CLI owns browser authorization and credentials. The app returns validated identity fields to the renderer. Managed source setup validates the public clone before recording it. Backup uses an explicitly chosen destination outside the vault. Recovery accepts the recorded app-created ZIP, extracts into a new folder outside the vault and compares every extracted file with the archive before keeping it.
+Settings use the authorized preload boundary for metadata measurements, local backup, repository status, releases, GitHub account state and notification delivery. Appearance and notification preferences persist on this Mac. Managed source setup validates the public clone before recording it. Backup uses an explicitly chosen destination outside the vault. Recovery accepts the recorded app-created ZIP, extracts into a new folder outside the vault and compares every extracted file with the archive before keeping it.
+
+Profile checks the active GitHub CLI identity. For an explicit sign-in, the CLI manages device authorization and credentials; Electron opens the fixed GitHub device page in the system browser. Progress and the temporary code go only to the initiating window. Verify the account through the CLI before displaying a connected profile. A browser launch alone cannot prove authorization. Public source setup and release checks are independent.
+
+Vite bundles `docs/Help.md` and the versioned release notes as text. About indexes the guide by topic and renders a small subset of Markdown with React text nodes and local topic links. This content needs no connected vault, external fetch, HTML injection or new filesystem access. Promotional images stay in the repository outside the renderer bundle.
 
 Planner writes are serialized. Per-workspace locks and an excluded `.recovery` journal protect publication. A removal receipt identifies a restorable archive. Restore checks the original bytes and refuses an occupied ID. Recovery runs before indexing; a conflicted workspace remains readable with edits paused. The post-write scan checks the expected ID and revision.
 

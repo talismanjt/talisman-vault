@@ -41,10 +41,10 @@ async function dependencyNotices() {
 }
 
 try {
-  const iconset = join(stage, 'VaultKeeper.iconset')
-  const appIcon = join(stage, 'VaultKeeper.icns')
-  const artwork = join(stage, 'vault-keeper.png')
-  const logo = join(repo, 'src', 'assets', 'vault-keeper.svg')
+  const iconset = join(stage, 'Talisman.iconset')
+  const appIcon = join(stage, 'Talisman.icns')
+  const artwork = join(stage, 'talisman.png')
+  const logo = join(repo, 'src', 'assets', 'talisman.svg')
   await mkdir(iconset)
   execFileSync('/usr/bin/sips', ['-s', 'format', 'png', '-z', '1024', '1024', logo, '--out', artwork])
   for (const size of [16, 32, 128, 256, 512]) {

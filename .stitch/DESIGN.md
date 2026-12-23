@@ -1,5 +1,5 @@
 ---
-name: Talisman Vault — Vault Keeper
+name: Talisman Vault — Keystone
 colors:
   background: '#15130C'
   surface: '#15130C'
@@ -23,7 +23,7 @@ rounded:
 # Design System: Talisman Vault
 
 ## 1. Visual theme
-The desktop workspace pairs dark timber with warm, clear type. The otter and olive vault dial identify the app in the navigation rail. Documents and task titles carry the most visual weight. Keep the surfaces quiet and solid so long reading sessions feel comfortable.
+The desktop workspace pairs dark timber with warm, clear type. Keystone, an olive V with a T cut out of its center, identifies the app in the navigation rail. Documents and task titles carry the most visual weight. Keep reading surfaces quiet and nearly opaque.
 
 ## 2. Color roles
 Use light olive for the main action on dark timber and deep olive on parchment. In light mode use #FFF9ED for the page, #F9F3E6 for panels, #1E1B14 for text and #555648 for secondary text. In dark mode use the foundation tokens above. Saddle brown (#775935 light, #E8BF94 dark) identifies project context. Pair error and completion colors with words. Draw focus in blue (#274F9C light, #AFD4FF dark).

@@ -200,7 +200,7 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
   }))
   // Device codes belong only to the initiating renderer and its current page.
   // This operation does not touch update settings or hold the public updater lock.
-  let login: { owner: BrowserWindow; controller: AbortController; waiting: boolean } | undefined
+  let login: { owner: BrowserWindow; id: number; controller: AbortController; waiting: boolean } | undefined
   const audit = (event: string, result?: Awaited<ReturnType<typeof githubAccount>>) => {
     console.info('[github]', { event, state: result?.state, reason: result && result.state !== 'signed-in' ? result.reason : undefined })
   }
@@ -209,10 +209,11 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
     audit('checked', account)
     return account
   })
-  handlers('github-sign-in', async window => {
+  handlers('github-sign-in', async (window, id) => {
+    if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 1) throw new Error('Invalid sign-in attempt.')
     if (login) throw new Error('A GitHub sign-in is already in progress.')
     const controller = new AbortController()
-    const attempt = { owner: window, controller, waiting: false }
+    const attempt = { owner: window, id, controller, waiting: false }
     login = attempt
     const cancel = () => controller.abort()
     const contents = window.webContents
@@ -223,9 +224,10 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
     audit('sign-in-started')
     try {
       const result = await signIn(progress => {
-        if (controller.signal.aborted || contents.isDestroyed()) return
-        attempt.waiting = !!progress.code
-        contents.send('settings:source-progress', progress)
+        if (login !== attempt || controller.signal.aborted || contents.isDestroyed()) return
+        if (!progress.browserFailed) attempt.waiting = !!progress.code
+        else audit('browser-open-failed')
+        contents.send('settings:source-progress', { ...progress, attemptId: id })
       }, url => shell.openExternal(url), controller.signal)
       audit('sign-in-ended', result)
       return result
@@ -237,14 +239,17 @@ export function registerSettings(authorize: (event: Electron.IpcMainInvokeEvent)
       app.off('before-quit', cancel)
     }
   })
-  handlers('github-cancel', window => {
-    if (login?.owner === window) login.controller.abort()
+  handlers('github-cancel', (window, id) => {
+    if (login?.owner === window && login.id === id) login.controller.abort()
   })
-  handlers('github-device', window => {
-    if (login?.owner !== window || !login.waiting || login.controller.signal.aborted) {
+  handlers('github-device', (window, id) => {
+    if (login?.owner !== window || login.id !== id || !login.waiting || login.controller.signal.aborted) {
       throw new Error('Start a new GitHub sign-in first.')
     }
-    return shell.openExternal(devicePage)
+    return shell.openExternal(devicePage).catch(() => {
+      audit('browser-reopen-failed')
+      throw new Error('Could not open GitHub in the browser.')
+    })
   })
   handlers('connect-source', window => exclusive(async () => {
     const destination = join(await externalFolder(app.getPath('userData')), 'source')
