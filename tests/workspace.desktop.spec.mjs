@@ -159,6 +159,7 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     await page.getByRole('button', { name: 'View today’s history' }).click()
     await expect(page.getByRole('button', { name: 'Watch history', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByText('1 watch record', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Select', exact: true }).click()
     await page.getByRole('checkbox', { name: /select practice video/i }).check()
     await expect(page.getByText('1 selected', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Preview removal' }).click()

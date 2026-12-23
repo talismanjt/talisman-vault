@@ -137,51 +137,177 @@ test('a private backup needs schedule consent and recovers into a separate folde
   }
 })
 
-test('watch removal through IPC keeps Human notes and restores the dated record after restart', async () => {
+const marker = 'WATCH_RECOVERY_VERSION = 1\nraise Exception("never execute")\n'
+const practice = { '0123456789A': { title: 'Practice video', topic: 'piano', note: 'Practice video.md' } }
+const other = { '0123456789B': { title: 'Garden tour', topic: 'gardening' } }
+const earlier = '2026-12-21'
+const later = '2026-12-22'
+const trash = (page, day) => button(page, `Remove watch: Practice video · ${day} Manila`)
+const historyFile = (machine, day) => join(machine, `Outputs/${day} YouTube/history.json`)
+const readDay = async (machine, day) => JSON.parse(await readFile(historyFile(machine, day), 'utf8'))
+
+async function seedWatches(machine) {
+  for (const dir of ['Workflows/YouTube Import', 'Projects/YouTube Import', 'Scripts']) {
+    await mkdir(join(machine, dir), { recursive: true })
+  }
+  for (const script of ['youtube_import.py', 'youtube_note.py']) {
+    await writeFile(join(machine, 'Scripts', script), marker)
+  }
+  await writeFile(join(machine, 'Workflows/YouTube Import/.import.lock'), '')
+  await writeFile(join(machine, 'Workflows/YouTube Import/.last-intake.json'), JSON.stringify({
+    version: 1, day: later, at: '2025-12-22T00:00:00.000Z', entries: 1, pending: 0,
+  }))
+  for (const day of [earlier, later]) {
+    const dir = join(machine, `Outputs/${day} YouTube`)
+    await mkdir(dir, { recursive: true })
+    const rows = day === earlier ? { ...practice, ...other } : practice
+    const log = Object.entries(rows).map(([id, row]) => `- [${row.title}](https://youtu.be/${id}) · #youtube/${row.topic}`)
+    await writeFile(historyFile(machine, day), JSON.stringify(rows))
+    await writeFile(join(dir, 'Watch Log.md'), `# YouTube · ${day}\n\n[[YouTube Index]] · #youtube/history\n\n${log.join('\n')}\n`)
+  }
+}
+
+async function openHistory(launch) {
+  const page = await launch()
+  await button(page, 'Videos').press('Enter')
+  await button(page, 'Watch history').press('Enter')
+  return page
+}
+
+test('one watch stays independent of checked and filtered dates, with immediate and durable Undo', async () => {
   test.skip(process.platform !== 'darwin')
   await journey(async (machine, launch) => {
-    for (const dir of ['Workflows/YouTube Import', 'Projects/YouTube Import', 'Scripts']) {
-      await mkdir(join(machine, dir), { recursive: true })
-    }
-    for (const script of ['youtube_import.py', 'youtube_note.py']) {
-      await writeFile(join(machine, 'Scripts', script), 'WATCH_RECOVERY_VERSION = 1\nraise Exception("never execute")\n')
-    }
-    await writeFile(join(machine, 'Workflows/YouTube Import/.import.lock'), '')
-    await writeFile(join(machine, 'Workflows/YouTube Import/.last-intake.json'), JSON.stringify({
-      version: 1, day: '2026-12-22', at: '2025-12-22T00:00:00.000Z', entries: 1, pending: 0,
-    }))
-    const dir = join(machine, 'Outputs/2026-12-22 YouTube')
-    const rows = { '0123456789A': { title: 'Practice video', topic: 'piano', note: 'Practice video.md' } }
-    const history = join(dir, 'history.json')
-    await writeFile(history, JSON.stringify(rows))
-    await writeFile(join(dir, 'Watch Log.md'), '# YouTube · 2026-12-22\n\n[[YouTube Index]] · #youtube/history\n\n- [Practice video](https://youtu.be/0123456789A) · #youtube/piano\n')
-    async function open() {
-      const page = await launch()
-      await button(page, 'Videos').press('Enter')
-      await button(page, 'Watch history').press('Enter')
-      return page
-    }
-    const page = await open()
-    await expect(page.locator('.video-import-status')).toContainText('Last recorded intake:')
-    await page.getByRole('checkbox', { name: /Select Practice video watched/i }).check()
+    await seedWatches(machine)
+    const page = await openHistory(launch)
+    await button(page, 'More video options').press('Enter')
+    await expect(page.getByText(/Last recorded intake:/)).toBeVisible()
+    await button(page, 'More video options').press('Enter')
+    const boxes = page.getByRole('checkbox', { name: /^Select / })
+    await expect(boxes).toHaveCount(0)
+    await expect(button(page, 'Select all 3 matching')).toHaveCount(0)
+    const target = trash(page, earlier)
+    await expect(target).toBeEnabled()
+    await target.press('Enter')
+    const dialog = page.getByRole('dialog')
+    await expect(button(dialog, 'Cancel')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(target).toBeFocused()
+    expect(await readDay(machine, earlier)).toEqual({ ...practice, ...other })
+
+    await button(page, 'Bookmark Practice video').first().press('Enter')
+    await button(page, 'Read summary Practice video').first().press('Enter')
+    await button(dialog, 'Not yet').press('Enter')
+    await dialog.getByLabel('Your opinion').fill('Keep practising slowly.')
+    await button(dialog, 'Save').press('Enter')
+    await expect(dialog.getByText('Saved on this Mac.')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await button(page, 'Select').press('Enter')
+    await button(page, 'Select all 3 matching').press('Enter')
+    await page.getByRole('combobox', { name: 'Sort videos' }).selectOption('type')
+    await button(page, 'List view').press('Enter')
+    await button(page, 'Filters').press('Enter')
+    await page.getByRole('combobox', { name: 'My watch status' }).selectOption('later')
+    await expect(page.getByText('1 hidden by filters', { exact: true })).toBeVisible()
+    await target.press('Enter')
+    await expect(dialog).toHaveAccessibleName('Remove this watch?')
+    await expect(dialog).toContainText(`Practice video · ${earlier} Manila`)
+    await expect(dialog).not.toContainText(later)
+    await expect(dialog).not.toContainText('Garden tour')
+    await expect(dialog).not.toContainText('hidden by filters')
+    await expect(button(dialog, 'Cancel')).toBeFocused()
+    await button(dialog, 'Remove watch').press('Enter')
+    await expect(button(page, 'Undo')).toBeVisible()
+    await expect(page.locator('.video-watch-feedback')).toBeFocused()
+    await expect(target).toHaveCount(0)
+    await expect(trash(page, later)).toBeEnabled()
+    await expect(boxes).toBeChecked()
+    await expect(page.getByText('2 selected', { exact: true })).toBeVisible()
+    expect(await readDay(machine, earlier)).toEqual(other)
+    expect(await readDay(machine, later)).toEqual(practice)
+
     await button(page, 'Preview removal').press('Enter')
-    await expect(page.getByRole('dialog')).toContainText('2026-12-22 Manila')
+    await expect(dialog).toContainText('Includes 1 hidden by filters.')
+    await expect(dialog).toContainText('Garden tour')
+    await expect(dialog).toContainText(`Practice video · ${later} Manila`)
+    await button(dialog, 'Cancel').press('Enter')
+    await expect(button(page, 'Preview removal')).toBeFocused()
+    await button(page, 'Undo').press('Enter')
+    await expect(target).toBeEnabled()
+    await expect(page.getByText('2 selected', { exact: true })).toBeVisible()
+    expect(await readDay(machine, earlier)).toEqual({ ...practice, ...other })
+    await button(page, 'Clear filters').press('Enter')
+    await expect(page.getByRole('checkbox', { name: /Select Garden tour watched/ })).toBeChecked()
+    await expect(page.getByText('1 hidden by filters', { exact: true })).toHaveCount(0)
+    await button(page, 'Done').press('Enter')
+    await expect(boxes).toHaveCount(0)
+    await target.press('Enter')
+    await button(dialog, 'Remove watch').press('Enter')
+    await expect(page.locator('.video-removed > summary')).toContainText('Removed watches (1)')
+
+    const next = await openHistory(launch)
+    await expect(trash(next, earlier)).toHaveCount(0)
+    await expect(button(next, 'Bookmark Practice video')).toHaveAttribute('aria-pressed', 'true')
+    await button(next, 'Read summary Practice video').press('Enter')
+    await expect(next.getByLabel('Your opinion')).toHaveValue('Keep practising slowly.')
+    await expect(button(next, 'Not yet')).toHaveAttribute('aria-pressed', 'true')
+    await next.keyboard.press('Escape')
+    await next.locator('.video-removed > summary').press('Enter')
+    await expect(next.getByRole('list', { name: 'Watch records to restore' })).toContainText(`Practice video · ${earlier} Manila`)
+    await button(next, 'Undo removal').press('Enter')
+    await expect(trash(next, earlier)).toBeEnabled()
+    expect(await readDay(machine, earlier)).toEqual({ ...practice, ...other })
+    expect(await readDay(machine, later)).toEqual(practice)
+  })
+})
+
+test('watch verification retries only the read and a stale confirmation never replays', async () => {
+  test.skip(process.platform !== 'darwin')
+  await journey(async (machine, launch) => {
+    await seedWatches(machine)
+    const script = join(machine, 'Scripts/youtube_note.py')
+    await writeFile(script, 'WATCH_RECOVERY_VERSION = 0\n')
+    const page = await openHistory(launch)
+    const target = trash(page, later)
+    await expect(page.getByText(/Watch removal and Undo are unavailable/)).toBeVisible()
+    await expect(target).toBeDisabled()
+    await expect(target).toHaveAttribute('title', /compatible YouTube importer/)
+    await writeFile(script, marker)
+    await button(page, 'Retry watch history').press('Enter')
+    await expect(target).toBeEnabled()
+    await target.press('Enter')
+    const dialog = page.getByRole('dialog')
+    await expect(button(dialog, 'Cancel')).toBeFocused()
+    // A valid importer rewrite changes the revision after this review opened.
+    const replacement = JSON.stringify(practice, null, 2)
+    await writeFile(historyFile(machine, later), replacement)
+    await button(dialog, 'Remove watch').press('Enter')
+    await expect(page.getByText(/Could not confirm removal.*Watch history changed/)).toBeVisible()
+    await expect(target).toBeEnabled()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.locator('.video-removed')).toHaveCount(0)
+    expect(await readFile(historyFile(machine, later), 'utf8')).toBe(replacement)
+
+    await button(page, 'Select').press('Enter')
+    await page.getByRole('searchbox', { name: 'Search videos' }).fill('Practice')
+    await button(page, 'Select all 2 matching').press('Enter')
+    await button(page, 'Preview removal').press('Enter')
+    await expect(dialog.getByRole('listitem')).toHaveCount(2)
     await expect(button(page, 'Cancel')).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(button(page, 'Preview removal')).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(button(page, 'Cancel')).toBeFocused()
-    await expect(button(page, 'Remove records')).toBeEnabled()
+    await expect(button(dialog, 'Remove records')).toBeEnabled()
     await page.keyboard.press('Tab')
     await expect(button(page, 'Remove records')).toBeFocused()
     await page.keyboard.press('Enter')
-    await expect(page.locator('.video-removed > summary')).toBeVisible()
-    expect(JSON.parse(await readFile(history, 'utf8'))).toEqual({})
-    const next = await open()
-    await next.locator('.video-removed > summary').press('Enter')
-    await button(next, 'Undo removal').press('Enter')
-    await expect(next.getByRole('checkbox', { name: /Select Practice video watched/i })).toBeVisible()
-    expect(JSON.parse(await readFile(history, 'utf8'))).toEqual(rows)
+    await expect(page.locator('.video-removed > summary')).toContainText('Removed watches (2)')
+    expect(await readDay(machine, earlier)).toEqual(other)
+    expect(await readDay(machine, later)).toEqual({})
+    await button(page, 'Undo').press('Enter')
+    await expect(target).toBeEnabled()
+    expect(await readDay(machine, earlier)).toEqual({ ...practice, ...other })
+    expect(await readDay(machine, later)).toEqual(practice)
   })
 })
 

@@ -46,6 +46,7 @@ test('offline passages survive status changes and video bookmarks stay in their 
     const bookmark = button('Bookmark Practice video')
     await expect(bookmark).toHaveAttribute('aria-pressed', 'false')
     await button('Saved').click()
+    await button('More video options').click()
     await page.getByText('Bookmarks from earlier versions').click()
     await button('Copy matching bookmarks').click()
     await expect(bookmark).toHaveAttribute('aria-pressed', 'true')
