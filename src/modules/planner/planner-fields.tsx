@@ -1,7 +1,7 @@
 import { ErrorMessage } from '@/components/shared/feedback'
 import { planningStatuses } from '../../../shared/contracts'
 
-export type EditField = 'horizon' | 'goalDate' | 'topics' | 'schedule'
+export type EditField = 'horizon' | 'goalDate' | 'topics' | 'schedule' | 'due' | 'priority' | 'day'
 export type Operation = { kind: 'save' | 'remove' | 'restore' | 'move'; id?: string }
 
 export function StatusOptions() {

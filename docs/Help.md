@@ -56,7 +56,11 @@ Without the command, create a Markdown note under `00 Human/2 - Source Material/
 2. Give the card a concrete action, such as “Check the trail map.” Keep the source link so you can return to the original.
 3. Save the card and open **Planner**. Use **Board** to change status or **Agenda** to see what is due.
 
-The card and its source have separate statuses. Moving the card leaves the original task and checkboxes intact. The project selector shows context; assign a project on the card itself. In a narrow window, choose a view beside search and use **Show lane** on the board. Choose a card’s destination status, then press **Move** to save. On a wide board, you can also drag by the grip.
+To start from the board, choose **+** in a lane, type a title and press **Enter**. **More details** keeps the title and opens the editor. Use **Steps** on the card to check off an item. Select the title to edit the whole card. If a filter hides your new card, choose **Show saved card** to see it while keeping the filter.
+
+**Find the file in Obsidian.** Human cards live in `01 Machine/Planner/Human/` and Machine cards in `01 Machine/Planner/Machine/`. Each gets a unique `.md` filename, even when two titles match. New cards include the title as an Obsidian alias. Choose **Open card in Obsidian** after saving or use **.md** on the card later. The source link opens the original note.
+
+The card and its source have separate statuses. Moving the card leaves the original task and checkboxes intact. The project selector shows context; assign a project on the card itself. In a narrow window, choose a view beside search and use **Show lane** on the board. Choose a card’s destination status, then press **Move**. On a wide board, you can also drag by the grip. **Undo move** returns the card to its previous lane.
 
 ## Schedule work and reminders
 
@@ -72,6 +76,8 @@ For alerts, allow Talisman Vault in macOS System Settings → Notifications, ena
 - In **List** or **Review**, select up to 100 cards. Preview every affected card, including any hidden by filters. Confirm only the changes you intend. Handle repeating dates separately in **Repeating work**.
 - Open **Batch history** to preview an Undo. If someone has changed a card since the batch, refresh and inspect the newer version before deciding what to do.
 - To recover an individual card, open **Recently removed** and choose **Restore**. Recovery works after a restart if the archive is intact and the original location is free.
+
+Keep `01 Machine/Planner/Archive` and `.recovery` together. Starting in 2.15.0, new backup copies use `.md.txt` so Obsidian can find the current card by title without listing its previous revisions as notes. Existing `.md` backups stay in place. Use 2.15.0 or later to restore new removals or undo new batches.
 
 ## Explore the knowledge graph
 
@@ -94,7 +100,11 @@ Open **Machine → Projects**. Expand **Coding Projects** or **Other Machine Pro
 
 Choose **Add coding project** to link an existing project or create one. Check the name, purpose and destination before confirming. Linking creates a Markdown shortcut in `01 Machine/Coding Projects/`. Creation also adds a project under `01 Machine/Projects/` with empty indexes. Keep the shortcut filename identical to the project name. The optional local folder stays on your device. Register a checkout separately before using a coding command.
 
-For new work, create a note in the project's `Tasks/` folder in Obsidian. Set `kind: task`, `project` to the exact project name and `status` to `Now`, `Next`, `Blocked` or `Done`. Give it a heading, link it under the matching heading in `Tasks.md`, then refresh. Checklist items belong to their parent task.
+In **Machine → Kanban**, choose **New task** or **+** in a lane. Enter a title, choose a project and review both paths. **Create task** adds a named `.md` file in that project’s `Tasks/` folder and links it in `Tasks.md`. If the filename already exists, use a different title. **Open task in Obsidian** takes you to the new note.
+
+Drag a task by its grip, or choose **Now**, **Next**, **Blocked** or **Done** and press **Move**. This updates the task’s status and its link in `Tasks.md`. **Undo move** restores both files for the most recent move while the confirmation is available and the files are unchanged. Use **To-dos** to expand checklists. Edit project checklist text and checkboxes in Obsidian, then refresh.
+
+If the index changed while you were adding a task, use **Refresh project** in the dialog, review the destination and try again. For a move conflict, review the task and `Tasks.md` in Obsidian, then refresh the vault. Use one plain list item per task under the matching heading. Keep any hidden `.talisman` files together with the notes if recovery needs review.
 
 If a save stops, refresh and check both folders first. For an incomplete new project, retry with the same name and purpose. The app checks the files it already wrote and stops if another edit would be lost. If a shortcut already exists, open the project. If a conflict remains, preserve the files and review them in Obsidian before proceeding.
 
@@ -102,7 +112,7 @@ If a save stops, refresh and check both folders first. For an incomplete new pro
 2. Inspect the source and any project workflow. Choose **Open in Obsidian** to visit the original.
 3. In **Operations**, compare the documented schedule with dated run history. A schedule alone cannot confirm a successful run.
 
-The project board and workflow controls are read-only. Use [Plan a follow-up](#plan-a-follow-up) to track your own action separately.
+The board cannot delete project tasks or run workflows. Use [Plan a follow-up](#plan-a-follow-up) to track your own action separately.
 
 ## Manage videos and watch history
 

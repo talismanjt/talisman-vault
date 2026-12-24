@@ -14,6 +14,8 @@ import { registerSettings } from './settings.js'
 import { validateLinks } from '../shared/planning-details.js'
 import { readAttachment } from './attachments.js'
 import { CodingProjects } from './coding-projects.js'
+import { ProjectTasks } from './project-tasks.js'
+import { recoverTasks } from './task-journal.js'
 
 const renderer = fileURLToPath(new URL('../../renderer/index.html', import.meta.url))
 const preload = fileURLToPath(new URL('./preload.cjs', import.meta.url))
@@ -32,6 +34,7 @@ function readHistory<T>(read: () => Promise<T>) {
 
 const settingsPath = () => join(app.getPath('userData'), 'vault-location.json')
 const codingProjects = new CodingProjects(app.getPath('userData'))
+const projectTasks = new ProjectTasks(app.getPath('userData'))
 
 async function loadLocation() {
   try {
@@ -56,11 +59,18 @@ async function connect(path: string) {
   if (pending) {
     try { await watchState(validated) } catch { watchConflict = true }
   }
-  return finishScan(await scanVault(validated), blocked, watchConflict)
+  let taskConflict = false
+  try { await recoverTasks(validated, app.getPath('userData')) } catch { taskConflict = true }
+  return finishScan(await scanVault(validated), blocked, watchConflict, taskConflict)
 }
 
-async function finishScan(scan: Scan, blocked: Partial<Record<PlanningWorkspace, string>>, watchConflict: boolean) {
+async function finishScan(scan: Scan, blocked: Partial<Record<PlanningWorkspace, string>>, watchConflict: boolean, taskConflict = false) {
   await codingProjects.restore(scan)
+  if (taskConflict) {
+    for (const project of scan.plannerProjects) delete project.indexRevision
+    scan.snapshot.diagnostics?.push({ path: '01 Machine/Projects', kind: 'conflict',
+      reason: 'Project editing is paused. Keep the task, Tasks.md and hidden .talisman files together. Review external changes and refresh.' })
+  }
   if (watchConflict) scan.snapshot.diagnostics?.push({ path: '01 Machine/Workflows/YouTube Import',
     kind: 'conflict', reason: 'Watch history may be incomplete. Check the importer and recovery files, then refresh.' })
   for (const workspace of planningWorkspaces) {
@@ -201,6 +211,7 @@ async function start() {
       await rename(`${path}.tmp`, path)
       root = connected.root
       codingProjects.clear()
+      projectTasks.clear()
       current = connected
       refresh = undefined
       return connected.snapshot
@@ -267,6 +278,24 @@ async function start() {
     if (choosing || changingVault) throw new Error('Another vault change is in progress.')
     return current
   }
+  function finishProject(scan: Scan, result: Scan) {
+    // Project writes never run unrelated recovery or clear other edit locks.
+    const conflicted = (path: string) => !!scan.snapshot.diagnostics?.some(issue => issue.kind === 'conflict' && issue.path === path)
+    return finishScan(result, { ...scan.snapshot.planningBlocked }, conflicted('01 Machine/Workflows/YouTube Import'), conflicted('01 Machine/Projects'))
+  }
+  ipcMain.handle('vault:change-task', async (event, vaultId: unknown, input: unknown) => {
+    authorize(event)
+    const scan = projectTarget(vaultId)
+    changingVault = true
+    const priorScan = refresh
+    refresh = undefined
+    try {
+      await priorScan?.catch(() => {})
+      const { result, receipt } = await projectTasks.change(scan, input)
+      current = await finishProject(scan, result)
+      return { snapshot: current.snapshot, receipt }
+    } finally { changingVault = false }
+  })
   ipcMain.handle('vault:choose-code-folder', async (event, vaultId: unknown) => {
     const window = authorize(event)
     const scan = projectTarget(vaultId)
@@ -296,10 +325,7 @@ async function start() {
         })
         return decision.response === 0 && !window.isDestroyed()
       })
-      // Preserve active edit locks; a project mutation must not run Planner or watch recovery.
-      const watchConflict = scan.snapshot.diagnostics?.some(issue =>
-        issue.kind === 'conflict' && issue.path === '01 Machine/Workflows/YouTube Import')
-      current = await finishScan(result, { ...scan.snapshot.planningBlocked }, !!watchConflict)
+      current = await finishProject(scan, result)
       return current.snapshot
     } finally { changingVault = false }
   })
@@ -368,7 +394,8 @@ async function start() {
         const actual = new Map(current.snapshot.planning[workspace].map(card => [card.id, card.revision]))
         const expected = Array.isArray(result) ? result : [{ id: result.id, revision: result.record?.revision }]
         if (current.snapshot.planningBlocked?.[workspace] || expected.some(item => actual.get(item.id) !== item.revision)) throw new Error()
-        return current.snapshot
+        return !Array.isArray(result) && result.record
+          ? { ...current.snapshot, savedCardId: result.id } : current.snapshot
       } catch {
         current = undefined
         throw new Error('The change was saved. Refresh the vault before making another change.')

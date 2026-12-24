@@ -9,6 +9,9 @@ export const humanPath = '00 Human/6 - Main Notes/Practice.md'
 export function isolatedDesktop(profile, packagedExecutable) {
   return {
     args: [...(packagedExecutable ? [] : ['.']), `--user-data-dir=${profile}`,
+      // Pass this at process startup, including for native child processes that
+      // do not use Playwright's Electron loader. HOME alone does not isolate Keychain.
+      ...(process.platform === 'darwin' ? ['--use-mock-keychain'] : []),
       '--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'],
     env: { HOME: profile, TMPDIR: tmpdir(), PATH: '/usr/bin:/bin:/usr/sbin:/sbin', LANG: 'en_US.UTF-8' },
   }

@@ -3,6 +3,7 @@ import { lazy, Suspense } from 'react'
 import { LibraryBrowser, Details } from '@/modules/library'
 import { HumanDashboard, MachineDashboard } from '@/modules/today'
 import { ProjectBoard, Projects } from '@/modules/projects'
+import { AlertDialog } from '@/components/ui/dialog'
 import { ProjectOptions } from '@/components/shared/project-options'
 import { SearchDialog } from '@/modules/search'
 import { Shell } from '@/components/shell/shell'
@@ -26,11 +27,11 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', tim
 export function App() {
   const {
     view, snapshot, operation, preferences, searchKey, searchTrigger, openSearch, chooseVault, load,
-    showLearning, learningBook,
+    showLearning, learningBook, changeTask, draftWarning, setDraftWarning, discardDrafts,
     navigate, switchWorkspace, heading, addProject, staleProject, activeProject, filterProject, setSelection, error, setPreferences,
     activeSelection, showBoard, openCard, readNote, select, openNote, showTodayPlanner, showVideos,
     videos: { videoVisit, videoId, videoDay, openVideo },
-    planner: { capturePath, captureVisit, quickAdd, openCardId, captureFragment,
+    planner: { capturePath, captureVisit, quickAdd, openCardId, captureFragment, laneDrafts, changeLaneDraft,
       restorePlanning, changeBatch, undoBatch, openTodayPlanner, savePlanning, removePlanning },
     detailsHeading, fragment, backNote, planFromNote, closeDetails, scanTime, search, graph, showInGraph, rememberGraph,
   } = useWorkspace()
@@ -39,7 +40,7 @@ export function App() {
     today: view.workspace === 'Machine'
       ? 'Pick up active work, check system reports and read the latest brief.'
       : 'Pick up your notes, practise what’s due, or follow a topic.',
-    kanban: 'Follow project work as recorded in your Machine task notes.',
+    kanban: 'Create and move project tasks. Each task has its own Markdown note in Obsidian.',
     library: `Browse ${view.workspace} notes and open the originals in Obsidian.`,
     learning: 'Pick up a book, revisit a session or write a new log in Obsidian.',
     operations: 'Review documented workflows and schedules. Live scheduler status is unknown.',
@@ -48,8 +49,8 @@ export function App() {
     graph: 'Follow links between indexed notes in this workspace.',
     projects: 'See work in progress, blockers, and completed tasks by project.',
     planner: view.workspace === 'Human'
-      ? 'Organize your tasks, goals, projects, needs, wants, and things. Original Human notes stay read-only.'
-      : 'Create and organize app-managed Machine records stored as Obsidian Markdown.',
+      ? 'Each card saves as Markdown in 01 Machine/Planner/Human. Original Human notes stay read-only.'
+      : 'Each card saves as Markdown in 01 Machine/Planner/Machine. Use Kanban for project tasks.',
     settings: 'Manage appearance, vault storage, backups, notifications, and software updates.',
   }
 
@@ -57,6 +58,25 @@ export function App() {
     <Shell view={view} snapshot={snapshot} busy={operation !== null} searchKey={searchKey} appearance={preferences}
       searchTrigger={searchTrigger} onSearch={openSearch} onChoose={() => void chooseVault()}
       onRefresh={() => void load('refresh')} onNavigate={navigate} onWorkspace={switchWorkspace}>
+      <AlertDialog.Root open={!!draftWarning} onOpenChange={open => { if (!open) setDraftWarning(undefined) }}>
+        <AlertDialog.Portal>
+          <AlertDialog.Overlay />
+          <AlertDialog.Content className="project-dialog">
+            <AlertDialog.Title>Unsaved Planner cards</AlertDialog.Title>
+            <AlertDialog.Description>
+              {draftWarning === 'choose' ? 'Switching vaults discards unfinished quick adds in both workspaces.' :
+                'Return to the Planner board to save your quick adds, or discard them before closing.'}
+            </AlertDialog.Description>
+            <div className="project-actions">
+              <AlertDialog.Cancel asChild><Button>Keep drafts</Button></AlertDialog.Cancel>
+              <AlertDialog.Action asChild><Button variant="destructive" onClick={() => {
+                if (draftWarning === 'choose') void chooseVault(true)
+                else discardDrafts()
+              }}>{draftWarning === 'choose' ? 'Choose vault' : 'Discard drafts'}</Button></AlertDialog.Action>
+            </div>
+          </AlertDialog.Content>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>
       <main className="page" id="main-content" tabIndex={-1}>
         <header className="page-header">
           <div>
@@ -116,6 +136,7 @@ export function App() {
                       onShowLibrary={() => navigate('library')} onShowGraph={() => navigate('graph')} onShowLearning={showLearning}
                       onShowPlanner={showTodayPlanner} onShowVideos={showVideos} />)}
                 {view.page === 'kanban' && <ProjectBoard key={snapshot.vaultId} snapshot={snapshot} project={activeProject}
+                  onChangeTask={changeTask} busy={operation !== null} onRefresh={() => load('refresh')}
                   onOpenSource={path => void openNote(path)}
                   selectedPath={activeSelection?.path} onSelect={select} />}
                 {view.page === 'learning' && view.workspace === 'Human' && <Suspense fallback={<p role="status">Opening Learning…</p>}>
@@ -149,11 +170,13 @@ export function App() {
                 {view.page === 'planner' && <Suspense fallback={<p role="status">Opening Planner…</p>}>
                   <PersonalPlanner key={`${view.workspace}:${snapshot.vaultId}:${capturePath}:${captureVisit}`}
                   quickAdd={quickAdd}
+                  laneDrafts={laneDrafts} changeLaneDraft={changeLaneDraft}
                   openCardId={openCardId}
                   snapshot={snapshot}
                   capturePath={capturePath}
                   captureFragment={capturePath ? captureFragment : ''}
                   onReadNote={readNote}
+                  onProject={project => showBoard(undefined, project)}
                   onRestore={archiveId => restorePlanning(view.workspace, snapshot.vaultId, archiveId)}
                   onBatch={(items, change) => changeBatch(view.workspace, items, change)}
                   onUndo={(id, revision) => undoBatch(view.workspace, id, revision)}
@@ -176,7 +199,7 @@ export function App() {
                  onClose={closeDetails} onOpenSource={(path) => void openNote(path)} />}
             </div>
             <footer className="page-footer mono">
-              <span><LockKeyhole size={13} aria-hidden="true" /> {view.workspace === 'Human' ? 'Human notes read-only' : 'Planner edits stay in Machine'}</span>
+              <span><LockKeyhole size={13} aria-hidden="true" /> {view.workspace === 'Human' ? 'Human notes read-only' : 'Changes stay in Machine'}</span>
               {scanTime && !Number.isNaN(scanTime.getTime()) && (
                 <span>Last scanned <time dateTime={scanTime.toISOString()}>{dateFormat.format(scanTime)}</time></span>
               )}

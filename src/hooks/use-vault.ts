@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { CodingProjectInput, PlanningBatchChange, PlanningBatchItem, PlanningDraft, PlanningRecord, PlanningWorkspace, VaultSnapshot } from '../../shared/contracts.js'
+import type { CodingProjectInput, PlanningBatchChange, PlanningBatchItem, PlanningDraft, PlanningRecord, PlanningWorkspace, TaskChange, VaultSnapshot } from '../../shared/contracts.js'
 
 type Operation = 'snapshot' | 'chooseVault' | 'refresh'
 const errors: Record<Operation, string> = {
@@ -75,6 +75,17 @@ export function useVault() {
     }
   }
 
+  async function changeTask(input: TaskChange) {
+    if (!snapshot || active.current) throw new Error('Wait for the vault to finish refreshing.')
+    active.current = 'project'
+    try {
+      const { snapshot: next, receipt } = await window.vault.changeTask(snapshot.vaultId, input)
+      if (next.vaultId !== snapshot.vaultId) throw new Error('Vault changed. Refresh before retrying.')
+      setSnapshot(next)
+      return receipt
+    } finally { active.current = null }
+  }
+
   async function openVideo(id: string) {
     setError(null)
     try {
@@ -85,7 +96,15 @@ export function useVault() {
   }
 
   async function savePlanning(workspace: PlanningWorkspace, input: PlanningDraft, previous?: PlanningRecord) {
-    setSnapshot(await window.vault.savePlanning(workspace, snapshot?.vaultId ?? '', input, previous && { id: previous.id, revision: previous.revision }))
+    if (!snapshot || active.current) throw new Error('Wait for the vault to finish refreshing.')
+    active.current = 'project'
+    try {
+      const next = await window.vault.savePlanning(workspace, snapshot.vaultId, input, previous && { id: previous.id, revision: previous.revision })
+      const card = next.planning[workspace].find(record => record.id === next.savedCardId)
+      if (next.vaultId !== snapshot.vaultId || !card) throw new Error('The change was saved. Refresh the vault to see the card.')
+      setSnapshot(next)
+      return card
+    } finally { active.current = null }
   }
 
   async function removePlanning(workspace: PlanningWorkspace, record: PlanningRecord) {
@@ -106,5 +125,5 @@ export function useVault() {
     setSnapshot(await window.vault.undoBatch(workspace, snapshot?.vaultId ?? '', id, revision))
   }
 
-  return { snapshot, operation, error, load, addCodingProject, openNote, openVideo, savePlanning, removePlanning, restorePlanning, changeBatch, undoBatch }
+  return { snapshot, operation, error, load, addCodingProject, changeTask, openNote, openVideo, savePlanning, removePlanning, restorePlanning, changeBatch, undoBatch }
 }

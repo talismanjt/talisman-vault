@@ -1,5 +1,9 @@
 # Development
 
+After building, run `pnpm exec playwright test boards.desktop.spec.mjs` with a disposable profile. Verify both Planner destinations, duplicate titles, a different linked source, saved steps, compact lanes, project selection, moves, Undo, conflicts and restart. Check the exact `obsidian://open` URI. The automated tests intercept the handoff; opening a note in a native Obsidian window needs a separate check.
+
+Run `pnpm test` for the project writer and recovery cases. `tests/project-tasks.test.mjs` interrupts a child process during publication and checks both files after recovery. Use only synthetic vaults. An interruption before the profile journal is published may leave hidden staging files; the active notes have not changed at that point. Keep recovery files if the app reports a conflict and review both notes before retrying.
+
 For Machine project changes, use synthetic vaults with both coding and other projects. Test empty indexes, duplicate shortcuts, stale selection, new task discovery and active-vault changes. Check the native folder dialog through an isolated fixture and compare existing notes before and after linking. Verify both narrow and wide layouts with `pnpm test:desktop coding-projects workspace`.
 
 The project writer requires a local filesystem with same-directory hard links. It stages and syncs complete files, then publishes each name exclusively. Directory checks reduce the risk of concurrent replacement; Node does not provide directory-relative `mkdirat` or `linkat`. Use trusted local vault folders. An abrupt shutdown between linking and removing the staging name can leave two links to one inode. The reader rejects such files. Preserve both names and verify identity and contents before manual recovery.
@@ -27,6 +31,8 @@ The compact Planner test opens an existing synthetic board at 1440 × 940 and 72
 The recovery suite also leaves a scrolled compact board, switches workspaces, opens a temporary Today filter and relaunches. Check the restored title focus and scroll offset. For native hide/show checks, disable Playwright’s forced focus with `Emulation.setFocusEmulationEnabled` before hiding the window.
 
 Planner tests use a disposable vault and cover persistence, archives, external revisions, read-only Human sources and symlink rejection. The desktop journey covers search focus, task inspection, the YouTube reader, documented workflow canvas and personal planner. The Obsidian and YouTube handoffs are intercepted during automated tests.
+
+For native verification use an isolated Obsidian profile with a fictional vault. Pass `--use-mock-keychain` at launch for disposable macOS tests, including direct child processes. A temporary home directory alone can still trigger a login Keychain prompt. Stop if prompted. Keep the flag out of normal app launches. Search for a new card by its unique title in Quick Switcher after moving and undoing it. Check that only the active `.md` note matches and the two prior revisions remain readable in `Archive` as `.md.txt`. The recovery tests exercise old `.md` files, new copies and conflicting pairs.
 
 ## Graph checks
 

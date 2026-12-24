@@ -6,6 +6,10 @@ Check **Settings → About** for the version you run. Bundled notes include loca
 
 **Upgrading from 2.4.0?** If you enabled automatic installation, 2.4.0 can install a newer stable release without asking again. Choose **Settings → Update → Off** before the upgrade if you want to decide when to install. Starting with 2.4.1, automatic checks only report updates.
 
+## From 2.14.0 to 2.15.0
+
+The [2.15.0 candidate](docs/releases/v2.15.0.md) adds quick entry, checklist controls and direct links to the saved Planner files in both workspaces. Machine Kanban can create project task notes, update their status and index, and undo the latest move.
+
 ## From 2.12.0 to 2.14.0
 
 In [2.14.0](https://github.com/talismanjt/talisman-vault/releases/tag/v2.14.0), open **Machine → Projects** to link or create a coding project and choose Kanban or To-dos. It also includes the [2.13.0 knowledge maps](https://github.com/talismanjt/talisman-vault/releases/tag/v2.13.0) for both workspaces.
@@ -32,6 +36,7 @@ Original release ZIPs record the public releases known when they were built. Abo
 
 | Version and notes | Availability | Highlights |
 | --- | --- | --- |
+| [2.15.0](docs/releases/v2.15.0.md) | Release candidate | Add Planner cards in a lane, open the saved Markdown, and create or move Machine project tasks with conflict checks and Undo. |
 | [2.14.0](docs/releases/v2.14.0.md) | [Published Dec 24, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.14.0) | Browse coding projects, link or create project context and switch between Kanban and To-dos. |
 | [2.13.0](docs/releases/v2.13.0.md) | [Published Dec 24, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.13.0) | Explore rounded Human and Machine maps, follow a selected ring and center it without losing zoom. |
 | [2.12.0](docs/releases/v2.12.0.md) | [Published Dec 24, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.12.0) | Download a verified Mac ZIP in Settings, follow installation steps in Finder and sync developer source separately. |

@@ -24,6 +24,7 @@ const vault: VaultApi = {
   projects: () => ipcRenderer.invoke('vault:projects'),
   chooseCodeFolder: vaultId => ipcRenderer.invoke('vault:choose-code-folder', vaultId),
   addCodingProject: (vaultId, input) => ipcRenderer.invoke('vault:add-coding-project', vaultId, input),
+  changeTask: (vaultId, input) => ipcRenderer.invoke('vault:change-task', vaultId, input),
   savePlanning: (workspace, vaultId, input, previous) => ipcRenderer.invoke('vault:save-planning', workspace, vaultId, input, previous),
   removePlanning: (workspace, vaultId, record) => ipcRenderer.invoke('vault:remove-planning', workspace, vaultId, record),
   archivedPlanning: (workspace, vaultId) => ipcRenderer.invoke('vault:archived-planning', workspace, vaultId),

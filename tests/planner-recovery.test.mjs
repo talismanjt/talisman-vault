@@ -34,8 +34,9 @@ test('only current removals are listed; restore keeps original bytes, path and I
   const { root, change, record, active, list, restore, archive } = await fixture(t)
   const { record: edited } = await change({ ...draft, title: 'Read chapter two' }, record)
   const [oldEdit] = await readdir(archive)
+  assert.match(oldEdit, /\.md\.txt$/)
   assert.deepEqual(await list(), [])
-  await assert.rejects(restore(oldEdit.slice(-39, -3)), /no longer available/)
+  await assert.rejects(restore(oldEdit.slice(record.id.length + 1, -'.md.txt'.length)), /no longer available/)
   const text = (await readFile(active, 'utf8')).replace('planner: true', 'planner: true\nextra: { unknown: 5 } # keep')
     .replaceAll('\n', '\r\n')
   await writeFile(active, text)
@@ -61,6 +62,30 @@ test('only current removals are listed; restore keeps original bytes, path and I
   assert.notEqual(latest[0].archiveId, item.archiveId)
   await restore(latest[0].archiveId)
   assert.equal(await readFile(active, 'utf8'), text)
+})
+
+test('edit and removal backups stay out of Markdown search; legacy removals still restore byte-for-byte', async t => {
+  const { archive, record, active, change, list, restore } = await fixture(t)
+  const original = await readFile(active)
+  const { record: edited } = await change({ ...draft, status: 'Done' }, record)
+  const final = await readFile(active)
+  await change(null, edited)
+  const names = await readdir(archive)
+  assert.equal(names.length, 2)
+  assert.ok(names.every(name => name.endsWith('.md.txt')))
+  assert.deepEqual(await readFile(join(archive, names.find(name => !name.includes('-removed-')))), original)
+  const [{ archiveId }] = await list()
+  const legacy = join(archive, `${record.id}-removed-${archiveId}.md`)
+  await copyFile(`${legacy}.txt`, legacy)
+  assert.equal((await list())[0].unavailable, true)
+  await assert.rejects(restore(archiveId), /needs attention/)
+  await assert.rejects(lstat(active), { code: 'ENOENT' })
+  await unlink(`${legacy}.txt`)
+  assert.equal((await list())[0].title, draft.title)
+  await restore(archiveId)
+  assert.deepEqual(await readFile(active), final)
+  assert.deepEqual(await readFile(legacy), final)
+  assert.deepEqual(await list(), [])
 })
 
 test('a recreated active file, edited archive, symlink or hard link cannot be restored over', async t => {
@@ -140,8 +165,8 @@ test('duplicate archive IDs reject listing and restoring before selecting either
   await change(null, other)
   const file = join(dir, `${other.id}.removed.json`)
   const receipt = JSON.parse(await readFile(file, 'utf8'))
-  await rename(join(archive, `${other.id}-removed-${receipt.archiveId}.md`),
-    join(archive, `${other.id}-removed-${archiveId}.md`))
+  await rename(join(archive, `${other.id}-removed-${receipt.archiveId}.md.txt`),
+    join(archive, `${other.id}-removed-${archiveId}.md.txt`))
   await writeFile(file, JSON.stringify({ ...receipt, archiveId }))
   await assert.rejects(list(), /needs attention/)
   await assert.rejects(restore(archiveId), /needs attention/)
@@ -266,6 +291,20 @@ test('another process cannot commit or recover while a writer holds the journal'
 })
 
 for (const action of ['edit', 'remove']) {
+  test(`recover a legacy .md backup after an interrupted ${action} without rewriting history`, async t => {
+    const vault = await fixture(t)
+    const { root, active, archive } = vault
+    const original = await readFile(active)
+    interrupt(vault, action, 'rename')
+    const [name] = await readdir(archive)
+    assert.match(name, /\.md\.txt$/)
+    const legacy = join(archive, name.slice(0, -4))
+    await rename(join(archive, name), legacy)
+    await recoverPlanning(root)
+    assert.deepEqual(await readFile(active), original)
+    assert.deepEqual(await readFile(legacy), original)
+  })
+
   test(`interrupted ${action} before publication rolls back, even across a second interruption`, async t => {
     const vault = await fixture(t)
     const { root, active, list } = vault

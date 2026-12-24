@@ -9,7 +9,99 @@
   align-items: center;
   gap: 8px 12px;
 }
-.project-overview-toolbar { justify-content: space-between; }
+.project-overview { gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.project-overview-toolbar .search-control { flex: 1 1 145px; }
+.project-overview-toolbar .view-picker { height: var(--control-height); }
+.project-summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.project-summary > p { margin-left: auto; font-variant-numeric: tabular-nums; }
+.project-summary .project-context { flex: 1 1 200px; min-width: 0; }
+.project-overview .board { gap: 10px; align-items: stretch; }
+.project-overview .lane {
+  padding: 8px;
+  background: color-mix(in srgb, var(--panel) 94%, var(--saddle));
+}
+.project-overview .lane[data-drop-target="true"] {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+  background: var(--selection);
+}
+.project-overview .lane-header { justify-content: start; margin: -3px 0 5px 3px; }
+.project-overview .lane-header .status-label { font: 720 17px/1.2 var(--heading-font); }
+.project-overview .lane-header .status-label svg { width: 16px; height: 16px; }
+.project-overview .lane-empty.button {
+  width: 100%;
+  border: 1px dashed var(--line);
+  border-radius: 9px;
+  padding: 7px;
+  justify-content: start;
+}
+.project-lane-picker { display: none; }
+.project-overview .lane-header .button { margin-left: auto; }
+.project-overview .lane-header .button, .project-overview .count { color: var(--muted); }
+.project-overview .lane-cards { grid-template-columns: minmax(0, 1fr); }
+.project-task {
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--scrim) 28%, transparent);
+}
+.project-task[data-dragging="true"] { opacity: .6; }
+.project-task:has(.task-card[aria-pressed="true"]) {
+  background: var(--selection);
+  border-color: var(--primary);
+}
+.project-task .task-card {
+  grid-template-columns: minmax(0, 1fr);
+  background: transparent;
+  border: 0;
+  padding: 10px 11px 7px;
+  scroll-margin-block: 12px;
+}
+.project-task .task-card strong { font: 700 15px/1.35 var(--heading-font); }
+.project-task .task-card .muted, .task-progress, .task-receipt, .project-summary { font-size: 13px; }
+.task-controls, .task-grip, .task-progress { display: flex; align-items: center; gap: 4px; }
+.task-controls { flex-wrap: wrap; padding: 0 6px 5px; }
+.task-grip { cursor: grab; user-select: none; justify-content: center; color: var(--muted); width: 24px; height: 30px; }
+.task-grip:active { cursor: grabbing; }
+.task-grip:hover { color: var(--primary); }
+.task-controls .task-file { color: var(--primary); padding-inline: 4px; gap: 3px; font-size: 12px; height: 30px; min-height: 30px; }
+.task-controls .task-file svg { width: 13px; }
+.project-task, .project-task .task-card, .project-preview { overflow-wrap: anywhere; }
+.task-controls .task-move { min-width: 0; margin-left: auto; display: flex; gap: 3px; }
+.task-move select[data-status="Now"] { color: var(--primary); }
+.task-move select[data-status="Blocked"] { color: var(--blocked); }
+.task-move select[data-status="Done"] { color: var(--done); }
+.task-controls .task-move .button { padding: 3px 5px; min-height: 30px; }
+.task-controls .task-move select {
+  width: 86px;
+  height: 30px;
+  font-size: 13px;
+  padding-inline: 5px 2px;
+  border-color: var(--line);
+}
+.task-controls .project-checklist[open] { order: 1; width: 100%; }
+.task-controls .project-checklist { min-width: 0; font-size: 13px; }
+.project-todos details.lane { position: relative; }
+.project-todos details.lane > summary { padding-right: 38px; }
+.project-todos details.lane > .button { position: absolute; right: 8px; top: 5px; }
+.task-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(105px, 30%); gap: 10px; }
+.task-dialog form, .task-dialog .project-preview { min-width: 0; }
+.task-dialog .project-preview { font-size: 12px; user-select: text; }
+.task-dialog .project-preview strong { display: block; font: 650 13px/1.35 var(--body-font); }
+@container workspace (width < 420px) {
+  .project-overview-toolbar .search-control { order: 1; flex-basis: 100%; }
+  .project-overview-toolbar .button-primary { margin-left: auto; }
+}
+@container workspace (640px <= width < 1030px) {
+  .project-overview .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container workspace (width < 640px) {
+  .project-overview .board { grid-template-columns: minmax(0, 1fr); }
+  .project-lane-picker { display: flex; gap: 10px; align-items: center; font-weight: 600; }
+  .project-lane-picker select { flex: 1; }
+  .project-overview .board .lane[data-compact="false"], .project-overview .board .task-grip { display: none; }
+}
 .project-overview summary { cursor: pointer; overflow-wrap: anywhere; padding-block: 5px; }
 .project-group:not([open]) { padding-bottom: 0; }
 .project-group > summary {
@@ -37,6 +129,9 @@
 .project-preview { padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--inset); }
 
 @media (max-height: 600px) {
+  .page:has(.project-overview) { padding-block-start: 10px; }
+  .page:has(.project-overview) :is(.page-header, .page-notices:not(:empty)) { margin-bottom: 4px; }
+  .page:has(.project-overview) .page-description { display: none; }
   .project-dialog { --dialog-top: 12px; padding-block: 12px; }
   .project-dialog, .project-form { gap: 8px; }
   .project-form [role="tabpanel"] { margin-top: 8px; }
@@ -47,8 +142,13 @@
   .project-row .row-arrow { grid-area: 1 / 2 / 3; }
 }
 @container workspace (min-width: 580px) {
+  .project-todos .project-task { display: flex; align-items: center; }
+  .project-todos .task-controls { padding: 4px 6px; flex: none; max-width: 58%; }
+  .project-todos .project-task:has(.project-checklist[open]) { display: block; }
+  .project-todos .task-controls:has(.project-checklist[open]) { max-width: none; }
   .project-todos .task-card {
     display: flex;
+    min-width: 0;
     flex-wrap: wrap;
     gap: 6px 12px;
     align-items: center;

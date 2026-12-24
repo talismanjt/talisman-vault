@@ -7,13 +7,14 @@ import { ProjectOptions } from '@/components/shared/project-options'
 interface ProjectPlannerSelectorProps {
   readonly snapshot: VaultSnapshot
   readonly workspace: PlanningWorkspace
+  readonly onProject: (project: string) => void
 }
 
 const groups = ['Now', 'Next', 'Blocked', 'Done'] as const
 const links = ['Context', 'Activity', 'Decisions', 'Tasks'] as const
 
 /** The selector changes reference material only. Planner cards have their own filters. */
-export function ProjectPlannerSelector({ snapshot, workspace }: ProjectPlannerSelectorProps) {
+export function ProjectPlannerSelector({ snapshot, workspace, onProject }: ProjectPlannerSelectorProps) {
   const projects = snapshot.plannerProjects ?? []
   const key = `talisman-project:${snapshot.vaultId}:${workspace}`
   const [selected, setSelected] = useState(() => {
@@ -42,10 +43,11 @@ export function ProjectPlannerSelector({ snapshot, workspace }: ProjectPlannerSe
           {workspace === 'Machine' ? <ProjectOptions projects={projects} />
             : projects.map(item => <option key={item.name}>{item.name}</option>)}
         </NativeSelect>
-        <span className="muted">Read-only · Your cards are unchanged</span>
+        {project && <Button onClick={() => onProject(project.name)}>Open in Machine Kanban</Button>}
       </div>
       {project ? <>
         <p className="planner-project-purpose">{project.purpose || 'No purpose is written in Context.md yet.'}</p>
+        <p className="muted">This view shows project tasks. Your Planner cards keep their own status and filters.</p>
         <div className="planner-project-links">
           {links.map(name => {
             const path = project.paths?.[name]

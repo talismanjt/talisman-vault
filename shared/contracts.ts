@@ -13,10 +13,25 @@ export interface VaultNote {
 export interface VaultTask extends VaultNote {
   project: string
   status: TaskStatus
+  revision?: string
   workflow?: string
   indexStatus?: TaskStatus
   indexAlias?: string
   unlisted?: boolean
+}
+
+export type TaskChange =
+  | { kind: 'create'; project: string; title: string; body: string; status: TaskStatus; indexRevision: string }
+  | { kind: 'move'; path: string; status: TaskStatus; revision: string; indexRevision: string }
+  | { kind: 'undo'; token: string }
+
+export interface TaskReceipt {
+  path: string
+  title: string
+  status: TaskStatus
+  revision: string
+  indexRevision: string
+  undoToken?: string
 }
 
 export interface VaultDiagnostic {
@@ -232,6 +247,7 @@ export interface PlannerProjectTasks {
 export interface PlannerProject {
   name: string
   purpose: string
+  indexRevision?: string
   codingPath?: string
   /** Reported by the checkout register. Never grants access to code. */
   checkoutStatus?: 'Ready' | 'Blocked'
@@ -297,7 +313,8 @@ export interface VaultApi {
   projects(): Promise<PlannerProject[]>
   chooseCodeFolder(vaultId: string): Promise<{ token: string; name: string } | null>
   addCodingProject(vaultId: string, input: CodingProjectInput): Promise<VaultSnapshot>
-  savePlanning(workspace: PlanningWorkspace, vaultId: string, input: PlanningDraft, previous?: Pick<PlanningRecord, 'id' | 'revision'>): Promise<VaultSnapshot>
+  changeTask(vaultId: string, input: TaskChange): Promise<{ snapshot: VaultSnapshot; receipt: TaskReceipt }>
+  savePlanning(workspace: PlanningWorkspace, vaultId: string, input: PlanningDraft, previous?: Pick<PlanningRecord, 'id' | 'revision'>): Promise<VaultSnapshot & { savedCardId: string }>
   removePlanning(workspace: PlanningWorkspace, vaultId: string, record: Pick<PlanningRecord, 'id' | 'revision'>): Promise<VaultSnapshot>
   archivedPlanning(workspace: PlanningWorkspace, vaultId: string): Promise<ArchivedCard[]>
   restorePlanning(workspace: PlanningWorkspace, vaultId: string, archiveId: string): Promise<VaultSnapshot>

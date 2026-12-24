@@ -22,7 +22,7 @@ function excluded(segment: string) {
   return ignored.test(words) || sensitive.test(words)
 }
 
-function eligible(path: string) {
+export function eligible(path: string) {
   if (!/^(00 Human|01 Machine)\//.test(path) || !/\.(?:md|base)$/i.test(path) || path.split('/').some(excluded)) return false
   if (!path.startsWith(`${planningRoot}/`)) return true
   const match = /^01 Machine\/Planner\/(?:Human|Machine)\/([^/]+)\.md$/.exec(path)
@@ -81,6 +81,7 @@ export async function readPlanningFile(root: string, path: string) {
 
 export interface IndexedNote {
   graphChecksum?: string
+  taskRevision?: string
   record: VaultNote
   properties: Record<string, unknown>
   invalid: boolean
@@ -192,6 +193,9 @@ export async function buildInventory(root: string, projectsOnly = false) {
         // Match Graphify's file-change checksum over original bytes, including frontmatter and BOM.
         if (/^01 Machine\/Projects\/[^/]+\/.*\.md$/i.test(path)) {
           note.graphChecksum = createHash('md5').update(data).digest('hex')
+          if (/^01 Machine\/Projects\/[^/]+\/Tasks(?:\/.+)?\.md$/.test(path)) {
+            note.taskRevision = createHash('sha256').update(data).digest('hex')
+          }
         }
       }
       bytes += Number(info.size)

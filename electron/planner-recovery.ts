@@ -137,8 +137,8 @@ async function journal(root: string, workspace: PlanningWorkspace, create = fals
 
 // Kernel-owned locks disappear on process exit. A PID file with stale-lock
 // deletion would let two simultaneous recovery attempts steal each other's lock.
-async function locked<T>(dir: string, run: () => Promise<T>): Promise<T> {
-  const busy = () => new Error('Another planner operation is in progress. Try again.')
+export async function locked<T>(dir: string, run: () => Promise<T>, operation = 'planner'): Promise<T> {
+  const busy = () => new Error(`Another ${operation} operation is in progress. Try again.`)
   await checkFolder(dir)
   if (process.platform === 'darwin') {
     // Darwin sys/fcntl.h: Node accepts O_EXLOCK but does not export it.
@@ -240,6 +240,18 @@ async function detachPrepared(dir: string, pending: string) {
   throw invalid()
 }
 
+// Obsidian indexes every .md file, including the title alias in a displaced
+// revision. Keep the original Markdown bytes as a plain-text attachment.
+// Old journals and receipts identify the same copies by UUID. Never choose
+// between two copies or use a legacy path as a new write destination.
+async function storedArchive(path: string) {
+  if (!path.endsWith('.md.txt')) throw invalid()
+  const legacy = path.slice(0, -4)
+  if (!await exists(legacy)) return path
+  if (await exists(path)) throw invalid()
+  return legacy
+}
+
 function paths(root: string, dir: string, tx: Intent) {
   const { workspace, id, archiveId, operation } = tx
   const suffix = operation === 'edit' ? archiveId : `removed-${archiveId}`
@@ -248,7 +260,7 @@ function paths(root: string, dir: string, tx: Intent) {
     receipt: join(dir, `${id}.removed.json`),
     stage: join(dir, `${archiveId}.tmp`),
     active: join(root, planningRoot, workspace, `${id}.md`),
-    archive: join(root, planningRoot, 'Archive', workspace, `${id}-${suffix}.md`),
+    archive: join(root, planningRoot, 'Archive', workspace, `${id}-${suffix}.md.txt`),
   }
 }
 type Paths = ReturnType<typeof paths>
@@ -306,7 +318,8 @@ async function recoverLocked(root: string, workspace: PlanningWorkspace, dir: st
     return recoverBatch(root, dir, tx, patchCard)
   }
   const files = paths(root, dir, tx)
-  const { pending, receipt, active, archive } = files
+  const { pending, receipt, active } = files
+  const archive = tx.before && tx.operation !== 'restore' ? await storedArchive(files.archive) : files.archive
   // Removal commits by renaming pending to its receipt. Both cannot exist
   // for that card unless this is a restore of that exact receipt.
   const saved = await receipts(dir, workspace)
@@ -351,11 +364,12 @@ async function commitLocked(root: string, dir: string, tx: Intent, text: string 
     // a verified, matching receipt, and only during an explicit edit/removal.
     const saved = [...(await receipts(dir, workspace)).values()].find(item => item.id === tx.id)
     if (!saved || !before || saved.before !== before || planningRevision(await read(active)) !== before ||
-        planningRevision(await read(paths(root, dir, saved).archive)) !== before) throw conflict()
+        planningRevision(await read(await storedArchive(paths(root, dir, saved).archive))) !== before) throw conflict()
     await finish(receipt, saved)
   }
   await folder(root, `${planningRoot}/${workspace}`, true)
   if (before) await folder(root, `${planningRoot}/Archive/${workspace}`, true)
+  if (before && operation !== 'restore' && await storedArchive(archive) !== archive) throw conflict()
   if (text !== null) {
     if (Buffer.byteLength(text) > maxBytes) throw new Error('The planner record is too large.')
     await write(stage, text)
@@ -381,7 +395,7 @@ async function commitLocked(root: string, dir: string, tx: Intent, text: string 
       return
     }
     if (!after) throw invalid()
-    if (operation === 'restore' && planningRevision(await read(archive)) !== before) throw conflict()
+    if (operation === 'restore' && planningRevision(await read(await storedArchive(archive))) !== before) throw conflict()
     await publish(files, after)
     if (operation === 'restore') await finish(receipt, removal(tx))
     await finish(pending, tx)
@@ -415,7 +429,7 @@ async function* removals(root: string, workspace: PlanningWorkspace, dir: string
         if (restoreId !== undefined || planningRevision(await read(active)) !== tx.before) throw conflict()
         continue
       }
-      text = await read(archive)
+      text = await read(await storedArchive(archive))
       if (planningRevision(text) !== tx.before) throw conflict()
     } catch (error) {
       if (restoreId !== undefined) throw error
@@ -479,9 +493,9 @@ function batchFiles(root: string, dir: string, tx: Batch, row: BatchRow) {
   return {
     active: join(root, planningRoot, workspace, `${row.id}.md`),
     stage: join(dir, `${name}.tmp`),
-    original: join(archive, `${row.id}-${batchId}.md`),
-    archive: join(archive, `${name}.md`),
-    aborted: join(archive, `${name}-aborted.md`),
+    original: join(archive, `${row.id}-${batchId}.md.txt`),
+    archive: join(archive, `${name}.md.txt`),
+    aborted: join(archive, `${name}-aborted.md.txt`),
     removal: join(dir, `${row.id}.removed.json`),
     before: undoId ? row.after : row.before,
     after: undoId ? row.before : row.after,
@@ -551,14 +565,15 @@ async function recoverBatch(root: string, dir: string, tx: Batch, patch: PatchCa
   const restore = []
   for (const row of tx.rows) {
     const files = batchFiles(root, dir, tx, row)
-    const { active, archive, before, after } = files
+    const { active, before, after } = files
+    const archive = await storedArchive(files.archive)
     if (await exists(files.removal)) throw invalid()
     const prior = await exists(archive) ? await read(archive) : null
     if (prior !== null && planningRevision(prior) !== before) throw invalid()
     // Hashes in a journal can be changed together. Reconstruct the permitted
     // edit from the original note, including for Undo where the displaced
     // file is the *result* of that edit, not its input.
-    const original = tx.undoId ? await read(files.original) : prior ?? await read(active)
+    const original = tx.undoId ? await read(await storedArchive(files.original)) : prior ?? await read(active)
     if (!tx.undoId && prior === null && planningRevision(original) !== row.before) {
       // An untouched later card can have an intervening edit. Never move it.
       if (planningRevision(original) === row.after) throw invalid()
@@ -623,7 +638,7 @@ async function prepareBatch(root: string, dir: string, workspace: PlanningWorksp
     if (planningRevision(current) !== revision) throw conflict()
     let next: string
     if (tx.undoId) {
-      next = await read(files.original)
+      next = await read(await storedArchive(files.original))
       // A receipt alone must not grant permission to install unrelated YAML.
       if (planningRevision(next) !== row.before || patch(next, tx.change) !== current) throw conflict()
     } else {
@@ -668,7 +683,8 @@ export async function storeBatch(root: string, workspace: PlanningWorkspace, req
     if (!writes.length) return result
     await folder(root, `${planningRoot}/Archive/${workspace}`, true)
     for (const { files } of writes) {
-      if (await exists(files.archive) || await exists(files.aborted) || await exists(files.stage)) throw invalid()
+      if (await exists(await storedArchive(files.archive)) || await exists(await storedArchive(files.aborted)) ||
+          await exists(files.stage)) throw invalid()
     }
     await checkBatchReceipts(dir, tx)
     for (const { files, next } of writes) await write(files.stage, next)

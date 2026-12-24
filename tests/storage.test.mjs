@@ -211,6 +211,7 @@ test('recovers a verified backup into a new folder without changing the vault or
     '00 Human/Notes/Files/figure.PNG': Buffer.from([0, 1, 2, 3, 255]),
     '01 Machine/Plan.md': '# Working plan',
     '01 Machine/Empty.md': '',
+    '01 Machine/Planner/Archive/Human/card-revision.md.txt': '---\naliases: [Sketch the trail]\n---\nOriginal draft.',
   }
   for (const [path, content] of Object.entries(contents)) await put(path, content)
   const backup = await createBackup(root, destination)

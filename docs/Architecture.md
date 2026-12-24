@@ -6,6 +6,18 @@
 
 `electron/coding-projects.ts` handles confirmed links and new records separately from Planner. Native folder selection returns an opaque token and a display name. The association stays in the local profile. It grants no checkout access to the renderer. The main process refreshes the inventory after creation. Graph generation remains external.
 
+## Board writes
+
+Planner saves return the exact card ID after a verified rescan. Duplicate titles can coexist. New cards have a title alias for Obsidian while their UUID filenames remain stable. The receipt opens the indexed card and the source action opens the linked note. Undo on a Planner move uses the saved card’s revision.
+
+New archived revisions keep the original bytes under `Archive/<workspace>/` with a `.md.txt` suffix. Obsidian indexes the active Markdown note once. The backup ZIP includes the text copies as attachments. Restoration and batch Undo check the same receipt IDs and revisions for both the current suffix and legacy `.md` archives. Two matches for a single archive ID require review. Older clients lack support for restoring the new copies. No existing archive is renamed.
+
+`electron/project-tasks.ts` accepts only create, move and latest-move Undo for the connected vault. It checks the project, available task names and original file revisions against a new scan. `electron/task-markdown.ts` patches the status scalar and relocates one unambiguous index item, retaining its alias. A new task gets a readable filename and links to its project and index. The renderer receives a random Undo handle; the original bytes stay in main-process memory.
+
+`electron/task-journal.ts` stages the pair beside the destinations under a Projects directory lock. A private profile journal records paths, identities and hashes. The index is published first so an interrupted creation can roll back without deleting a task. On reconnect, verified complete pairs are kept and incomplete pairs are rolled back. A conflicting external edit pauses project writes for review. The two files can be visible at different stages to an external reader; this is local recovery, not a distributed lock across sync clients.
+
+## Application boundaries
+
 Modular Electron desktop application. Main process owns vault access; the sandboxed React/Vite renderer receives typed records and bounded commands through preload. Markdown files remain authoritative.
 
 Today, Library, Planner and the maps share the main process inventory. The renderer can request an indexed source in Obsidian and create a separate follow-up. The [user guide](Help.md) explains which actions change files.

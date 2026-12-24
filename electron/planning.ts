@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { Document, parseDocument } from 'yaml'
+import { isDeepStrictEqual } from 'node:util'
+import { Document, isSeq, parseDocument } from 'yaml'
 import { resolveWallTime } from '../shared/scheduling.js'
 import { parseDetails } from '../shared/planning-details.js'
 import { parseRecurrence } from '../shared/recurrence.js'
@@ -128,7 +129,7 @@ export async function changePlanning(root: string, workspace: PlanningWorkspace,
   if (revision) await checkActive(root, workspace, id)
   const existing = revision ? await readCurrent(relative) : null
   if (revision && (existing === null || planningRevision(existing) !== revision)) throw conflict()
-  const document = existing === null ? new Document({}) : cardDocument(existing).document
+  const current = existing === null ? null : cardDocument(existing)
   if (!input) {
     if (!revision) throw new Error('Select a record to remove.')
     await storePlanning(root, workspace, id, revision, null)
@@ -136,7 +137,26 @@ export async function changePlanning(root: string, workspace: PlanningWorkspace,
   }
 
   const draft = parsePlanningDraft(input)
+  if (current && existing !== null && current.draft.status !== draft.status &&
+      isDeepStrictEqual({ ...current.draft, status: draft.status }, draft)) {
+    // A lane change must not reformat the whole note or round unknown YAML
+    // values. Use the same validated scalar patch as a batch status change.
+    const { patchCard } = await import('./planner-batch.js')
+    const text = patchCard(existing, { status: draft.status })
+    await storePlanning(root, workspace, id, revision ?? null, text)
+    return { id, record: { ...draft, id, path: relative, revision: planningRevision(text) } }
+  }
+  const document = current?.document ?? new Document({})
   const { body, horizon, goalDate, topicTags, ...properties } = draft
+  // Obsidian Quick Switcher can find a new card by title while the UUID
+  // remains stable for links, dependencies, archive and recovery.
+  const oldTitle = document.get('title')
+  const aliases = document.get('aliases')
+  if (!current) document.set('aliases', [draft.title])
+  else if (oldTitle !== draft.title && isSeq(aliases) && aliases.items.length === 1 &&
+      document.getIn(['aliases', 0]) === oldTitle) {
+    document.setIn(['aliases', 0], draft.title)
+  }
   for (const [key, value] of Object.entries({ ...properties, planner: true })) document.set(key, value)
   if (!properties.scheduledDay) document.delete('scheduledDay')
   if (!properties.scheduledTime) {

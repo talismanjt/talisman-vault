@@ -1,7 +1,8 @@
 import { NativeSelect } from '@/components/ui/native-select'
 import { FilterGroup } from '@/components/shared/filter-group'
 import { EmptyState } from '@/components/shared/feedback'
-import { Archive, ArrowUpRight, FileText, Pencil, Plus, X } from 'lucide-react'
+import { MarkdownReceipt } from '@/components/shared/markdown-receipt'
+import { Archive, ArrowUpRight, FileText, Pencil, Plus, Undo2, X } from 'lucide-react'
 import { AlertDialog } from '@/components/ui/dialog'
 import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -23,7 +24,7 @@ import { Portfolio, useLanePreferences } from './portfolio'
 import { usePlannerPosition } from './position'
 import { displayOccurrence, localDay } from '@/lib/calendar'
 import { SeriesQueue } from './series'
-import { PlannerBoard } from './planner-board'
+import { PlannerBoard, type LaneDrafts } from './planner-board'
 import { compareCards, displayDate, dueGroup, PlannerCard, PlanningProperties, ScheduleLabel } from './planner-card'
 import { PlannerEditor, usePlannerEditor } from './planner-editor'
 import { PlannerError, type EditField, type Operation } from './planner-fields'
@@ -35,7 +36,7 @@ type Filter = 'All' | PlanningKind
 const plannerViews = ['Board', 'List', 'Agenda', 'Week', 'Month', 'Timeline', 'Review'] as const
 type PlannerView = typeof plannerViews[number]
 
-interface PersonalPlannerProps {
+interface PersonalPlannerProps extends LaneDrafts {
   onBatch: (items: PlanningBatchItem[], change: PlanningBatchChange) => Promise<void>
   onUndo: (batchId: string, revision: string) => Promise<void>
   openCardId?: string
@@ -43,6 +44,7 @@ interface PersonalPlannerProps {
   capturePath: string
   captureFragment: string
   onReadNote: (path: string, fragment?: string) => void
+  onProject: (project: string) => void
   snapshot: VaultSnapshot
   onRestore: (archiveId: string) => Promise<VaultSnapshot>
   records: PlanningRecord[]
@@ -50,7 +52,7 @@ interface PersonalPlannerProps {
   sourceTagsByPath?: PlanningSourceTags
   topicSuggestions?: readonly string[]
   initialPreset?: PlanningPreset
-  onSave: (input: PlanningDraft, previous?: PlanningRecord) => Promise<void>
+  onSave: (input: PlanningDraft, previous?: PlanningRecord) => Promise<PlanningRecord>
   onRemove: (record: PlanningRecord) => Promise<void>
   onOpenSource: (path: string) => void
   workspace: 'Human' | 'Machine'
@@ -143,7 +145,8 @@ export function usePlanningDay() {
 
 function errorMessage(action: string, error: unknown) {
   const detail = error instanceof Error ? error.message : typeof error === 'string' ? error : ''
-  return `${action}.${detail ? ` ${detail}` : ' Please try again.'}`
+  const clean = detail.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+  return `${action}.${clean ? ` ${clean}` : ' Please try again.'}`
 }
 
 export function PersonalPlanner(props: PersonalPlannerProps) {
@@ -151,8 +154,8 @@ export function PersonalPlanner(props: PersonalPlannerProps) {
 }
 
 function PlannerWorkspace({
-  records, sourceItems, sourceTagsByPath = emptySourceTags, topicSuggestions = noTags, initialPreset,
-  onSave, onRemove, onRestore, onOpenSource, workspace, snapshot, capturePath, captureFragment, onReadNote, openCardId, onBatch, onUndo, quickAdd,
+  records, sourceItems, sourceTagsByPath = emptySourceTags, topicSuggestions = noTags, initialPreset, laneDrafts, changeLaneDraft,
+  onSave, onRemove, onRestore, onOpenSource, workspace, snapshot, capturePath, captureFragment, onReadNote, onProject, openCardId, onBatch, onUndo, quickAdd,
 }: PersonalPlannerProps) {
   const { vaultId, scannedAt } = snapshot
   const blocked = snapshot.planningBlocked?.[workspace]
@@ -201,7 +204,7 @@ function PlannerWorkspace({
     draft.title = `Follow up: ${note.title}`.slice(0, 160)
     return { draft, imported: true }
   })
-  const { editor, dirty, openEditor, closeEditor, setEditorError } = editorState
+  const { editor, openEditor, closeEditor, setEditorError } = editorState
   const [removing, setRemoving] = useState<PlanningRecord | null>(null)
   const [removed, setRemoved] = useState<ArchivedCard[]>([])
   const [archiveError, setArchiveError] = useState(false)
@@ -209,6 +212,9 @@ function PlannerWorkspace({
   const [removeError, setRemoveError] = useState('')
   const [boardError, setBoardError] = useState<{ kind: 'move' | 'restore'; id: string; text: string } | null>(null)
   const [message, setMessage] = useState('')
+  const [receipt, setReceipt] = useState<{ card: PlanningRecord; undo?: PlanningRecord }>()
+  const [reveal, setReveal] = useState<string>()
+  const revealButton = useRef<HTMLButtonElement>(null)
   const [sourceLimit, setSourceLimit] = useState(sourcePageSize)
   const [moveFocus, setMoveFocus] = useState<{ id: string; trigger: HTMLElement } | null>(null)
   const writeLock = useRef(false)
@@ -230,13 +236,18 @@ function PlannerWorkspace({
   const visible = records.filter((record) => matches(record) && (filter === 'All' || record.kind === filter)
     && (!projectFilter || (record.linkedProject ?? 'unlinked') === projectFilter)
     && (!terms.length || terms.every(term => [record.title, record.body, record.source, record.linkedProject, record.priority, record.status,
+      record.planningDetails?.blocker, record.planningDetails?.nextAction, ...record.planningDetails?.checklist?.map(step => step.title) ?? [],
       ...record.topicTags ?? [], ...tagsFor(record.source)].join(' ').toLowerCase().includes(term)))
     && (!isHuman || (matchesPlanningPreset(preset === 'Today' ? { ...record, scheduledDay: localDay(displayOccurrence(record, today)) } : record, preset, today)
       && matchesPlanningTopics(record.topicTags ?? noTags, tagsFor(record.source), topicFilters))))
   const done = visible.filter((record) => record.status === 'Done').length
   const currentFilters = { filter, projectFilter, query, preset, topicFilters, quick }
   const laneFilters = JSON.stringify(currentFilters)
-  const byStatus = new Map(planningStatuses.map(status => [status, visible.filter(card => card.status === status)]))
+  const savedCard = receipt && records.find(card => card.id === receipt.card.id && card.revision === receipt.card.revision)
+  const hidden = savedCard && !visible.some(card => card.id === savedCard.id)
+  const showingSaved = !!hidden && view === 'Board' && reveal === laneFilters
+  const boardCards = showingSaved && savedCard ? [savedCard, ...visible] : visible
+  const byStatus = new Map(planningStatuses.map(status => [status, boardCards.filter(card => card.status === status)]))
   const [compactLane, setLaneChoice] = usePlannerPosition(calendarRoot, savedViewKey, transient, view, laneFilters,
     laneSettings.order.find(status => byStatus.get(status)?.length) ?? 'Inbox')
   const agenda = view === 'Agenda' ? visible.map(record => ({
@@ -245,7 +256,7 @@ function PlannerWorkspace({
     || compareCards(a.record, b.record)) : []
   const missed = isHuman ? records.filter((record) => isMissedPlanningGoal(record, today))
     .sort((a, b) => (a.goalDate ?? '').localeCompare(b.goalDate ?? '') || a.title.localeCompare(b.title)) : []
-  const hiddenMoveError = boardError?.kind === 'move' && (view !== 'Board' || !visible.some((record) => record.id === boardError.id))
+  const confirmation = message + (hidden ? showingSaved ? ' Shown outside the current filters.' : ' Hidden by your filters.' : '')
   const visibleSources = sourceItems.filter((source) => filter === 'All' || source.kind === filter)
   const sourceTitles = new Map<string, string>((isHuman ? snapshot.humanNotes : snapshot.machineNotes ?? [])
     .filter(note => /\.md$/i.test(note.path) && (isHuman || note.path.startsWith('01 Machine/Projects/')))
@@ -287,16 +298,10 @@ function PlannerWorkspace({
     }
   }, [transient, preset, view, savedViewKey, laneFilters])
 
-  useEffect(() => {
-    if (!dirty && !operation) return
-    function warn(event: BeforeUnloadEvent) { event.preventDefault(); event.returnValue = true }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty, operation])
-
   useLayoutEffect(() => {
     if (!moveFocus || (document.activeElement !== moveFocus.trigger && document.activeElement !== document.body)) return
-    const target = statusFields.current.get(moveFocus.id) ?? addButton.current
+    const field = statusFields.current.get(moveFocus.id)
+    const target = field?.getClientRects().length ? field : revealButton.current ?? addButton.current
     target?.focus()
   }, [moveFocus])
 
@@ -309,8 +314,13 @@ function PlannerWorkspace({
     writeLock.current = true
     setOperation(next)
     setBoardError(null)
-    setMessage('')
     return true
+  }
+
+  function clearReceipt() {
+    setReceipt(undefined)
+    setMessage('')
+    setReveal(undefined)
   }
 
   function finishWrite() {
@@ -318,9 +328,9 @@ function PlannerWorkspace({
     setOperation(null)
   }
 
-  async function bulk(action: () => Promise<void>) {
+  async function bulk(action: () => Promise<unknown>) {
     if (!startWrite({ kind: 'save' })) throw new Error('Another change is in progress.')
-    try { await action() } finally { finishWrite() }
+    try { await action(); clearReceipt() } finally { finishWrite() }
   }
 
   function applyFilters(next: CardFilters) {
@@ -351,15 +361,47 @@ function PlannerWorkspace({
     target?.focus()
   }
 
-  function createCard(trigger: HTMLElement, status: PlanningStatus = 'Inbox', source?: PlanningSource) {
-    stopDrag()
-    dialogTrigger.current = trigger
+  function draftFor(status: PlanningStatus, source?: PlanningSource) {
     const kind = source?.kind ?? (filter === 'All' ? 'Task' : filter)
     const draft = makeDraft(kind, status, source)
+    if (projectFilter && projects.has(projectFilter)) draft.linkedProject = projectFilter
     if (calendar) draft.scheduledDay = selected
     if (isHuman && preset === 'Today') draft.goalDate = today
     if (isHuman && preset !== 'All cards' && preset !== 'Today') draft.horizon = preset
-    openEditor({ draft, imported: source !== undefined })
+    return draft
+  }
+
+  function createCard(trigger: HTMLElement, status: PlanningStatus = 'Inbox', source?: PlanningSource) {
+    stopDrag()
+    dialogTrigger.current = trigger
+    openEditor({ draft: draftFor(status, source), imported: source !== undefined })
+  }
+
+  function focusCard(id: string) {
+    requestAnimationFrame(() => {
+      const title = calendarRoot.current?.querySelector<HTMLButtonElement>(`[data-planner-item="${CSS.escape(id)}"] .planner-card-title button`)
+      const target = title?.getClientRects().length ? title : revealButton.current ?? addButton.current
+      target?.focus()
+      target?.scrollIntoView({ block: 'nearest' })
+    })
+  }
+
+  function confirmCard(card: PlanningRecord, message: string, undo?: PlanningRecord) {
+    setLaneChoice({ status: card.status, filters: laneFilters })
+    if (receipt?.card.id !== card.id) setReveal(undefined)
+    setReceipt({ card, undo })
+    setMessage(message)
+  }
+
+  async function quickSave(draft: PlanningDraft) {
+    if (!startWrite({ kind: 'save' })) throw new Error('Another change is in progress.')
+    try {
+      const saved = await onSave(draft)
+      confirmCard(saved, `Added “${saved.title}” to ${saved.status}.`)
+      focusCard(saved.id)
+    } catch (error) {
+      throw new Error(errorMessage('Could not save this card', error), { cause: error })
+    } finally { finishWrite() }
   }
 
   function editCard(record: PlanningRecord, trigger: HTMLElement, focus?: EditField, change?: ScheduleChange) {
@@ -380,20 +422,13 @@ function PlannerWorkspace({
     if (!startWrite({ kind: 'save' })) return
     setEditorError('')
     try {
-      await onSave(draft, previous)
+      const saved = await onSave(draft, previous)
       if (calendar) {
         if (draft.scheduledDay) selectDay(displayScheduleDay(draft.scheduledDay, draft.scheduledTime, draft.timeZone, zone))
-        savedScheduleId.current = previous?.id
-      }
-      setLaneChoice({ status: draft.status, filters: laneFilters })
-      if (projectFilter && projectFilter !== (draft.linkedProject ?? 'unlinked')) setProjectFilter('')
-      if (!previous) setQuery('')
-      if (filter !== 'All' && filter !== draft.kind) {
-        setFilter(draft.kind)
-        setSourceLimit(sourcePageSize)
+        savedScheduleId.current = saved.id
       }
       closeEditor()
-      setMessage(`${previous ? 'Saved' : 'Added'} “${draft.title}”.`)
+      confirmCard(saved, `${previous ? 'Saved' : 'Added'} “${saved.title}” · ${saved.status}.`)
     } catch (error) {
       setEditorError(errorMessage('Could not save this card', error))
     } finally {
@@ -404,12 +439,11 @@ function PlannerWorkspace({
   async function move(record: PlanningRecord, status: PlanningStatus, trigger?: HTMLElement) {
     if (status === record.status || !startWrite({ kind: 'move', id: record.id })) return
     try {
-      await onSave({ ...toDraft(record), status }, record)
-      setLaneChoice({ status, filters: laneFilters })
+      const saved = await onSave({ ...toDraft(record), status }, record)
       if (trigger) setMoveFocus({ id: record.id, trigger })
-      setMessage(`Moved “${record.title}” to ${status}.`)
+      confirmCard(saved, `Moved “${record.title}” to ${status}.`, record)
     } catch (error) {
-      setBoardError({ kind: 'move', id: record.id, text: errorMessage('Could not move this card', error) })
+      setBoardError({ kind: 'move', id: record.id, text: errorMessage(`Could not move “${record.title}”`, error) })
       if (trigger) requestAnimationFrame(() => {
         if (document.activeElement === document.body) trigger.focus()
       })
@@ -418,12 +452,39 @@ function PlannerWorkspace({
     }
   }
 
+  async function toggleStep(record: PlanningRecord, index: number, trigger: HTMLInputElement) {
+    const details = record.planningDetails
+    if (!details?.checklist?.[index] || !startWrite({ kind: 'save', id: record.id })) return
+    const checklist = details.checklist.map((step, i) => i === index ? { ...step, done: !step.done } : step)
+    try {
+      const saved = await onSave({ ...toDraft(record), planningDetails: { ...details, checklist } }, record)
+      confirmCard(saved, `Saved “${record.title}” · ${checklist.filter(item => item.done).length}/${checklist.length} steps.`)
+    } catch (error) {
+      setBoardError({ kind: 'move', id: record.id, text: errorMessage('Could not update this step', error) })
+    } finally {
+      finishWrite()
+      if (document.activeElement === document.body) trigger.focus()
+    }
+  }
+
+  async function undoMove(saved: PlanningRecord, original: PlanningRecord) {
+    if (!startWrite({ kind: 'move', id: saved.id })) return
+    try {
+      const restored = await onSave(toDraft(original), saved)
+      confirmCard(restored, `Returned “${restored.title}” to ${restored.status}.`)
+      focusCard(restored.id)
+    } catch (error) {
+      setBoardError({ kind: 'move', id: saved.id, text: errorMessage('Could not undo this move', error) })
+    } finally { finishWrite() }
+  }
+
   async function remove() {
     if (!removing || !startWrite({ kind: 'remove', id: removing.id })) return
     setRemoveError('')
     try {
       await onRemove(removing)
       setRemoving(null)
+      clearReceipt()
       setMessage(`Removed “${removing.title}”. You can restore it from Recently removed, even after restarting.`)
     } catch (error) {
       setRemoveError(errorMessage('Could not remove this card', error))
@@ -437,9 +498,8 @@ function PlannerWorkspace({
     try {
       const restored = await onRestore(record.archiveId)
       const card = restored.planning[workspace].find(item => item.id === record.id)
-      if (card) setLaneChoice({ status: card.status, filters: laneFilters })
+      if (card) confirmCard(card, `Restored “${record.title}” with its original links and status.`)
       setRemoved((current) => current.filter((item) => item.archiveId !== record.archiveId))
-      setMessage(`Restored “${record.title}” with its original links and status.`)
       setMoveFocus({ id: record.id, trigger })
     } catch (error) {
       setBoardError({ kind: 'restore', id: record.id, text: errorMessage(`Could not restore “${record.title}”`, error) })
@@ -465,12 +525,30 @@ function PlannerWorkspace({
       </div>
 
       <div className="planner-feedback">
-        <p className={message ? 'planner-message' : 'sr-only'} role="status">{message}</p>
-        {hiddenMoveError && <PlannerError>{boardError.text}</PlannerError>}
+        <p className={message && !receipt ? 'planner-message' : 'sr-only'} role="status" aria-atomic="true">
+          {savedCard ? confirmation : !receipt && message}
+        </p>
+        {savedCard && <MarkdownReceipt kind="card" path={savedCard.path} message={confirmation}
+          onOpen={onOpenSource} onDismiss={() => { clearReceipt(); focusCard(savedCard.id) }}>
+          {(hidden || view !== 'Board') && <Button ref={revealButton} disabled={busy} onClick={() => {
+            if (showingSaved) {
+              setReveal(undefined)
+              return
+            }
+            setReveal(laneFilters)
+            setSavedView(current => ({ ...current, view: 'Board' }))
+            setLaneChoice({ status: savedCard.status, filters: laneFilters })
+            focusCard(savedCard.id)
+          }}>{showingSaved ? 'Hide again' : 'Show saved card'}</Button>}
+          {receipt?.undo && <Button aria-disabled={busy || undefined} onClick={() => { if (!busy && receipt.undo) void undoMove(savedCard, receipt.undo) }}>
+            <Undo2 />Undo move
+          </Button>}
+        </MarkdownReceipt>}
+        {boardError?.kind === 'move' && <PlannerError>{boardError.text}</PlannerError>}
       </div>
 
       <div className="planner-options">
-      <ProjectPlannerSelector snapshot={snapshot} workspace={workspace} />
+      <ProjectPlannerSelector snapshot={snapshot} workspace={workspace} onProject={onProject} />
       <details className="planner-context">
         <summary>Filters · {filterCopy[filter].label}{isHuman && ` · ${preset}`}{topicFilters.map(tag => ` · ${tag}`)}
           {quick !== 'Any schedule' && ` · ${quick}`}
@@ -517,7 +595,11 @@ function PlannerWorkspace({
         </>
       )}
       </details>
-      <span className="planner-total" role="status">{visible.length - done} open · {done} done</span>
+      {view === 'Board' && !!records.length && <span className="board-move-help">
+        Drag by the grip or choose a status and press Move.
+      </span>}
+      <span className="planner-total" role="status">{visible.length !== records.length && `${visible.length} of ${records.length} · `}{visible.length - done} open · {done} done</span>
+      {visible.length !== records.length && <Button variant="ghost" onClick={() => applyFilters(readFilters())}>Clear filters</Button>}
       </div>
           {missed.length > 0 && (
             <details className="planner-surface planner-missed">
@@ -549,13 +631,20 @@ function PlannerWorkspace({
               onEdit={(record, trigger, change) => editCard(record, trigger, 'schedule', change)} />
           ) : view === 'Board' ? (
             <PlannerBoard headingId={headingId} records={records} byStatus={byStatus} laneSettings={laneSettings}
+              laneDrafts={laneDrafts} changeLaneDraft={changeLaneDraft}
               compactLane={compactLane} onSelectLane={status => setLaneChoice({ status, filters: laneFilters })}
-              busy={busy} createCard={createCard} drag={drag} renderCard={record => (
+              busy={busy} workspace={workspace} draftFor={draftFor} onQuickSave={quickSave} drag={drag}
+              onDetails={(draft, trigger) => {
+                stopDrag()
+                dialogTrigger.current = trigger
+                openEditor({ draft, imported: false })
+                editorState.setDirty(!!draft.title)
+              }} renderCard={record => (
                 <PlannerCard key={record.id} record={record} today={today} sourceTitle={sourceTitles.get(record.source)}
                   busy={busy} moving={operation?.kind === 'move' && operation.id === record.id}
-                  error={boardError?.kind === 'move' && boardError.id === record.id ? boardError.text : undefined}
                   onEdit={(trigger, field) => editCard(record, trigger, field)} onRemove={(trigger) => askRemove(record, trigger)}
                   onReadNote={onReadNote} onOpenSource={onOpenSource} onMove={(next, trigger) => { void move(record, next, trigger) }}
+                  onStep={(index, trigger) => { void toggleStep(record, index, trigger) }}
                   dragging={drag.draggingId === record.id} onDragStart={(event) => drag.startDrag(event, record)}
                   sourceTags={isHuman ? tagsFor(record.source) : undefined}
                   registerStatus={(element) => {
@@ -628,7 +717,7 @@ function PlannerWorkspace({
         </section>
       )}
 
-      <section className="planner-surface planner-sources" aria-labelledby={sourcesId}>
+      {isHuman && sourceItems.length > 0 && <section className="planner-surface planner-sources" aria-labelledby={sourcesId}>
         <div className="planner-source-heading">
           <div>
             <h3 id={sourcesId}><FileText aria-hidden="true" /> Obsidian sources</h3>
@@ -663,11 +752,11 @@ function PlannerWorkspace({
             onClick={() => setSourceLimit((current) => Math.min(current + sourcePageSize, visibleSources.length))}
           >{visibleSources.length > sourceLimit ? `Show more (${visibleSources.length - sourceLimit} left)` : 'All sources shown'}</Button>
         )}
-      </section>
+      </section>}
 
       <PlannerEditor state={editorState} records={records} options={{ projects, sourceTitles, suggestions, tagsFor }}
         today={today} zone={zone} isHuman={isHuman} blocked={blocked} operation={operation} writeLock={writeLock}
-        onSave={save} returnDialogFocus={returnDialogFocus} />
+        onSave={save} onOpenSource={onOpenSource} returnDialogFocus={returnDialogFocus} />
 
       <AlertDialog.Root open={removing !== null} onOpenChange={(open) => { if (!open && !writeLock.current) setRemoving(null) }}>
         <AlertDialog.Portal>

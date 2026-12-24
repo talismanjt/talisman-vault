@@ -56,7 +56,7 @@ function projectNotes(name: string, purpose: string, day: string) {
   ])
 }
 
-const identity = (info: BigIntStats) => `${info.dev}:${info.ino}:${info.birthtimeNs}`
+export const identity = (info: BigIntStats) => `${info.dev}:${info.ino}:${info.birthtimeNs}`
 
 async function directory(path: string) {
   const info = await lstat(path, { bigint: true })
@@ -64,8 +64,8 @@ async function directory(path: string) {
   return identity(info)
 }
 
-type Folder = { path: string; id: string }
-async function bind(path: string): Promise<Folder> {
+export type Folder = { path: string; id: string }
+export async function bind(path: string): Promise<Folder> {
   return { path, id: await directory(path) }
 }
 
@@ -73,7 +73,7 @@ async function bind(path: string): Promise<Folder> {
 // It cannot be combined with O_NOFOLLOW. Node exposes neither mkdirat nor
 // linkat, and Darwin /dev/fd/<fd>/child is not a directory-relative path.
 const noLinks = process.platform === 'darwin' ? 0x20000000 : constants.O_NOFOLLOW
-function guarded<T>({ path, id }: Folder, change: () => T) {
+export function guarded<T>({ path, id }: Folder, change: () => T) {
   const fd = openSync(path, constants.O_RDONLY | constants.O_DIRECTORY | noLinks)
   const check = () => {
     if (realpathSync.native(path) !== path || identity(lstatSync(path, { bigint: true })) !== id) throw changed()
@@ -100,7 +100,7 @@ function createDirectory(parent: Folder, name: string): Folder {
   })
 }
 
-async function ensureDirectory(parent: Folder, name: string) {
+export async function ensureDirectory(parent: Folder, name: string) {
   if (await directory(parent.path) !== parent.id) throw changed()
   try { return await bind(join(parent.path, name)) } catch (error) {
     if (!missing(error)) throw error
@@ -111,7 +111,7 @@ async function ensureDirectory(parent: Folder, name: string) {
 // Only a synced, complete file can acquire a visible name. Same-directory
 // link(2) fails on collision; a redirected directory also lacks the random
 // source. Clean up only our own staging inode, never an existing destination.
-async function exclusive(parent: Folder, name: string, text: string) {
+export async function exclusive(parent: Folder, name: string, text: string) {
   const path = join(parent.path, name)
   const stage = join(parent.path, `.talisman-${randomUUID()}.tmp`)
   if (await directory(parent.path) !== parent.id) throw changed()
@@ -125,7 +125,7 @@ async function exclusive(parent: Folder, name: string, text: string) {
     await file.sync()
     const written = await file.stat({ bigint: true })
     if (written.size !== BigInt(Buffer.byteLength(text)) || written.nlink !== 1n) throw changed()
-    if (!(await readBoundedFile(parent.path, basename(stage), 8192)).equals(Buffer.from(text))) throw changed()
+    if (!(await readBoundedFile(parent.path, basename(stage), 512 * 1024)).equals(Buffer.from(text))) throw changed()
     guarded(parent, () => {
       const staged = lstatSync(stage, { bigint: true })
       if (identity(staged) !== id || staged.ctimeNs !== written.ctimeNs) throw changed()
@@ -144,7 +144,7 @@ async function exclusive(parent: Folder, name: string, text: string) {
 
 // Also protect offline iCloud placeholders and case/normalization variants on
 // case-sensitive disks that may later sync to a case-insensitive device.
-async function occupied(parent: string, name: string) {
+export async function occupied(parent: string, name: string) {
   try { await directory(parent) } catch (error) {
     if (!missing(error)) throw error
     await directory(dirname(parent))
@@ -166,7 +166,7 @@ async function checkNewNote(root: string, path: string) {
   throw conflict()
 }
 
-function separate(left: string, right: string) {
+export function separate(left: string, right: string) {
   return left !== right && !left.startsWith(`${right}${sep}`) && !right.startsWith(`${left}${sep}`)
 }
 

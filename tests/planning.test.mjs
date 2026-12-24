@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { parse, stringify } from 'yaml'
 import { changePlanning, parsePlanningDraft } from '../dist/main/electron/planning.js'
 import { scanVault } from '../dist/main/electron/vault.js'
 import { isMissedPlanningGoal, matchesPlanningPreset, matchesPlanningTopics } from '../dist/main/shared/contracts.js'
@@ -36,6 +37,52 @@ test('planner Markdown round trips, rejects stale writes, and archives without e
   assert.ok(archived.some(text => /status: Planned/.test(text)))
   for (const [path, content] of Object.entries(fixtureNotes)) {
     assert.equal(await readFile(join(fixture, path), 'utf8'), content)
+  }
+})
+
+test('new Planner files have title aliases; a rename keeps the ID and preserves user-managed aliases', async t => {
+  const root = await createVault()
+  t.after(() => rm(root, { force: true, recursive: true }))
+  const scan = await scanVault(root)
+  const metadata = async path => parse((await readFile(join(root, path), 'utf8')).split('---\n')[1])
+  for (const area of ['Human', 'Machine']) {
+    const initial = { ...draft, source: '', title: 'Trail #3: 晴れ' }
+    const first = await changePlanning(scan.root, area, initial, undefined, scan.readPlanning)
+    const { path } = first.record
+    assert.deepEqual((await metadata(path)).aliases, [initial.title])
+    const file = join(root, path)
+    const commented = (await readFile(file, 'utf8')).replace(/^(  - .+)$/m, '$1 # local alias comment')
+    await writeFile(file, commented)
+    const previous = (await scanVault(root)).snapshot.planning[area][0]
+    const renamed = await changePlanning(scan.root, area, { ...initial, title: 'Pack paper' }, previous, scan.readPlanning)
+    assert.equal(renamed.id, first.id)
+    assert.equal(renamed.record.path, path)
+    assert.deepEqual((await metadata(path)).aliases, ['Pack paper'])
+    assert.match(await readFile(file, 'utf8'), /# local alias comment/)
+    const aliases = ['My field kit', 'Other title']
+    await writeFile(join(root, path), `---\n${stringify({ ...await metadata(path), aliases })}---\n${draft.body}`)
+    const updated = (await scanVault(root)).snapshot.planning[area][0]
+    await changePlanning(scan.root, area, { ...initial, title: 'Check gear' }, updated, scan.readPlanning)
+    assert.deepEqual((await metadata(path)).aliases, aliases)
+  }
+})
+
+test('a single lane move and Undo preserve custom YAML, aliases, comments and CRLF', async t => {
+  const root = await createVault()
+  t.after(() => rm(root, { force: true, recursive: true }))
+  for (const area of ['Human', 'Machine']) {
+    const scan = await scanVault(root)
+    const first = await changePlanning(scan.root, area, { ...draft, source: '' }, undefined, scan.readPlanning)
+    const file = join(root, first.record.path)
+    const text = (await readFile(file, 'utf8'))
+      .replace('status: Planned', 'status: Planned # lane\nother: 1.00000000000000001 # keep precision')
+      .replaceAll('\n', '\r\n')
+    await writeFile(file, text)
+    const [record] = (await scanVault(root)).snapshot.planning[area]
+    const moved = await changePlanning(scan.root, area, { ...record, status: 'Done' }, record, scan.readPlanning)
+    assert.equal(await readFile(file, 'utf8'), text.replace('status: Planned', 'status: Done'))
+    await changePlanning(scan.root, area, record, moved.record, scan.readPlanning)
+    assert.equal(await readFile(file, 'utf8'), text)
   }
 })
 

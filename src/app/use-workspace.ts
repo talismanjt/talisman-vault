@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useVault } from '@/hooks/use-vault'
+import { useCloseGuard } from '@/hooks/use-close-guard'
 import { usePreferences } from '@/hooks/use-preferences'
-import type { CodingProjectInput } from '../../shared/contracts'
+import type { CodingProjectInput, PlanningDraft, PlanningStatus } from '../../shared/contracts'
 import type { GraphSession } from '@/modules/graph'
 import { makeSearchIndex, type Page, type SearchEntry, type Selection, type View, type Workspace } from '@/lib/workspace'
 
@@ -22,13 +23,19 @@ export function useWorkspace() {
   const [openTodayPlanner, setOpenTodayPlanner] = useState(false)
   const [openCardId, setOpenCardId] = useState<string>()
   const [quickAdd, setQuickAdd] = useState(false)
+  // A lane draft lasts only in this window and vault, including trips to
+  // other views. Never persist its title in preferences or the vault.
+  type Lanes = Partial<Record<PlanningStatus, PlanningDraft>>
+  const [drafts, setDrafts] = useState<Partial<Record<Workspace, Lanes>>>({})
+  const [draftWarning, setDraftWarning] = useState<'close' | 'choose'>()
+  const hasDraft = Object.values(drafts).some(lanes => Object.values(lanes).some(draft => draft?.title.trim()))
   const [capturePath, setCapturePath] = useState('')
   const [captureVisit, setCaptureVisit] = useState(0)
   const [captureFragment, setCaptureFragment] = useState('')
   const [trail, setTrail] = useState<{ path: string; fragment: string; scroll: number }[]>([])
   const [fragment, setFragment] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
-  const { snapshot, operation, error, load, addCodingProject, openNote, openVideo, savePlanning, removePlanning, restorePlanning, changeBatch, undoBatch } = useVault()
+  const { snapshot, operation, error, load, addCodingProject, changeTask, openNote, openVideo, savePlanning, removePlanning, restorePlanning, changeBatch, undoBatch } = useVault()
   const [preferences, setPreferences] = usePreferences(snapshot)
   const heading = useRef<HTMLHeadingElement>(null)
   const detailsHeading = useRef<HTMLHeadingElement>(null)
@@ -69,6 +76,10 @@ export function useWorkspace() {
   function modalOpen() {
     return !!document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')
   }
+
+  useCloseGuard(hasDraft, () => {
+    if (!modalOpen()) setDraftWarning('close')
+  })
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -229,6 +240,11 @@ export function useWorkspace() {
     setSelection(null)
   }
 
+  function changeLaneDraft(status: PlanningStatus, draft?: PlanningDraft) {
+    const { workspace } = view
+    setDrafts(current => ({ ...current, [workspace]: { ...current[workspace], [status]: draft } }))
+  }
+
   async function addProject(input: CodingProjectInput) {
     await addCodingProject(input)
     showBoard(undefined, input.name)
@@ -294,8 +310,13 @@ export function useWorkspace() {
     }
   }
 
-  async function chooseVault() {
+  async function chooseVault(confirmed = false) {
+    if (hasDraft && !confirmed) {
+      setDraftWarning('choose')
+      return
+    }
     const next = await load('chooseVault')
+    if (next && next.vaultId !== snapshot?.vaultId) setDrafts({})
     if (next && (next.scannedAt !== snapshot?.scannedAt || next.vaultId !== snapshot?.vaultId)) {
       if (next.vaultId !== snapshot?.vaultId) {
         setLearningBook(undefined)
@@ -346,11 +367,12 @@ export function useWorkspace() {
 
   return {
     view, snapshot, operation, preferences, searchKey, searchTrigger, openSearch, chooseVault, load,
-    showLearning, learningBook,
+    draftWarning, setDraftWarning, discardDrafts: () => setDrafts({}),
+    showLearning, learningBook, changeTask,
     navigate, switchWorkspace, heading, addProject, staleProject, activeProject, filterProject, setSelection, error, setPreferences,
     activeSelection, showBoard, openCard, readNote, select, openNote, showTodayPlanner, showVideos,
     videos: { videoVisit, videoId, videoDay, openVideo },
-    planner: { capturePath, captureVisit, quickAdd, openCardId, captureFragment,
+    planner: { capturePath, captureVisit, quickAdd, openCardId, captureFragment, laneDrafts: drafts[view.workspace], changeLaneDraft,
       restorePlanning, changeBatch, undoBatch, openTodayPlanner, savePlanning, removePlanning },
     detailsHeading, fragment, backNote: trail.length && activeSelection?.kind === 'note' ? backNote : undefined,
     planFromNote, closeDetails, scanTime,

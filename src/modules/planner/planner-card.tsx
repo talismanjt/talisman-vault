@@ -1,5 +1,5 @@
 import {
-  ArrowUpRight, CalendarDays, CheckCircle2, Flag, GripVertical, Link2, Pencil, RotateCcw, Tag, Trash2,
+  ArrowUpRight, CalendarDays, CheckCircle2, FileText, Flag, GripVertical, Link2, ListChecks, Pencil, RotateCcw, Tag, Trash2,
 } from 'lucide-react'
 import { useState, type FormEvent, type PointerEvent } from 'react'
 import {
@@ -7,10 +7,11 @@ import {
   type PlanningDraft, type PlanningRecord, type PlanningStatus,
 } from '../../../shared/contracts'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/choice'
 import { Badge } from '@/components/ui/badge'
 import { NativeSelect } from '@/components/ui/native-select'
 import { durationLabel } from './schedule'
-import { PlannerError, StatusOptions, type EditField } from './planner-fields'
+import { StatusOptions, type EditField } from './planner-fields'
 
 const priorityOrder: Record<PlanningDraft['priority'], number> = { High: 0, Medium: 1, Low: 2, '': 3 }
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
@@ -80,21 +81,23 @@ interface PlannerCardProps {
   today: string
   busy: boolean
   moving: boolean
-  error?: string
   onEdit: (trigger: HTMLElement, field?: EditField) => void
   onRemove: (trigger: HTMLElement) => void
   onOpenSource: (path: string) => void
   onMove: (status: PlanningStatus, trigger: HTMLElement) => void
+  onStep: (index: number, trigger: HTMLInputElement) => void
   registerStatus: (element: HTMLSelectElement | null) => void
   dragging: boolean
   onDragStart: (event: PointerEvent<HTMLSpanElement>) => void
   sourceTags?: readonly string[]
 }
 
-export function PlannerCard({ record, sourceTitle, today, busy, moving, error, onEdit, onRemove, onOpenSource, onMove, registerStatus, dragging, onDragStart, sourceTags, onReadNote }: PlannerCardProps) {
+export function PlannerCard({ record, sourceTitle, today, busy, moving, onEdit, onRemove, onOpenSource, onMove, onStep, registerStatus, dragging, onDragStart, sourceTags, onReadNote }: PlannerCardProps) {
   const [choice, setChoice] = useState({ revision: record.revision, value: record.status })
   const targetStatus = choice.revision === record.revision ? choice.value : record.status
   const timing = record.due && record.status !== 'Done' ? dueGroup(record.due, today) : undefined
+  const checklist = record.planningDetails?.checklist ?? []
+  const finished = checklist.filter(step => step.done).length
 
   function move(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -105,28 +108,70 @@ export function PlannerCard({ record, sourceTitle, today, busy, moving, error, o
 
   return (
     <li className="planner-card" data-planner-item={record.id} data-dragging={dragging || undefined}>
-      <div className="planner-card-head">
+      <div className="planner-card-lead">
         <span className="planner-drag-handle" aria-hidden="true" data-busy={busy || undefined}
           title={busy ? undefined : 'Drag to another status lane'} onPointerDown={onDragStart}>
           <GripVertical />
         </span>
-        <Badge variant="context">{record.kind}</Badge>
+        <h4 className="planner-card-title">
+          <Button variant="ghost" aria-label={`Edit ${record.title}`} title="Edit card" disabled={busy} onClick={(event) => onEdit(event.currentTarget)}>
+            <span>{record.title}</span><Pencil aria-hidden="true" />
+          </Button>
+        </h4>
         <Button variant="ghost" size="icon" className="planner-complete" disabled={busy}
           aria-label={`${record.status === 'Done' ? 'Reopen' : 'Complete'} ${record.title}`}
           title={record.status === 'Done' ? 'Reopen in Active' : 'Complete'}
           onClick={event => onMove(record.status === 'Done' ? 'Active' : 'Done', event.currentTarget)}>
           {record.status === 'Done' ? <RotateCcw /> : <CheckCircle2 />}
         </Button>
-        <Button
-          variant="ghost" size="icon" className="planner-delete" aria-label={`Remove ${record.title}`} title="Remove card"
-          disabled={busy} onClick={(event) => onRemove(event.currentTarget)}
-        ><Trash2 aria-hidden="true" /></Button>
       </div>
-      <h4 className="planner-card-title">
-        <Button variant="ghost" aria-label={`Edit ${record.title}`} disabled={busy} onClick={(event) => onEdit(event.currentTarget)}>
-          <span>{record.title}</span><Pencil aria-hidden="true" />
-        </Button>
-      </h4>
+      <div className="planner-card-head">
+        <Badge variant="context">{record.kind}</Badge>
+        {record.linkedProject && <span className="planner-card-spec">{record.linkedProject.split('/').at(-1)}</span>}
+        <span className="planner-card-actions">
+          <Button variant="ghost" className="planner-file" title={`Open in Obsidian · ${record.path}`}
+            aria-label={`.md — Open ${record.title} card in Obsidian`} onClick={() => onOpenSource(record.path)}>
+            <FileText />.md
+          </Button>
+          <Button
+            variant="ghost" size="icon" className="planner-delete" aria-label={`Remove ${record.title}`} title="Remove card"
+            disabled={busy} onClick={(event) => onRemove(event.currentTarget)}
+          ><Trash2 aria-hidden="true" /></Button>
+        </span>
+      </div>
+      {record.recurrence && <p className="planner-card-spec">Repeating · Done ends the series</p>}
+      {record.planningDetails?.milestone && <p className="planner-card-spec">Milestone</p>}
+      {record.planningDetails?.nextAction && <p className="planner-card-spec">Next · {record.planningDetails.nextAction}</p>}
+      {record.planningDetails?.blocker && <p className="planner-blocker">Blocked · {record.planningDetails.blocker}</p>}
+      {(record.scheduledDay || record.estimateMinutes) && <Button variant="link" className="planner-card-spec" disabled={busy}
+        onClick={event => onEdit(event.currentTarget, 'day')}><span><ScheduleLabel record={record} /></span></Button>}
+      {(record.due || record.priority) && (
+        <div className="planner-card-meta">
+          {record.due && (
+            <Button variant="link" className="planner-card-spec" data-timing={timing} disabled={busy}
+              onClick={event => onEdit(event.currentTarget, 'due')}>
+              <CalendarDays size={13} aria-hidden="true" />
+              <span>{timing === 'Overdue' ? 'Overdue · ' : timing === 'Due today' ? 'Due today · ' : 'Due '}<time dateTime={record.due}>{displayDate(record.due)}</time></span>
+            </Button>
+          )}
+          {record.priority && (
+            <Button variant="link" className="planner-card-spec" data-priority={record.priority} disabled={busy}
+              onClick={event => onEdit(event.currentTarget, 'priority')}>
+              <Flag size={13} aria-hidden="true" /> {record.priority} priority
+            </Button>
+          )}
+        </div>
+      )}
+      {checklist.length > 0 && <details className="planner-steps">
+        <summary><ListChecks size={15} aria-hidden="true" /> Steps · {finished}/{checklist.length}
+          <progress aria-label={`Checklist for ${record.title}`} value={finished} max={checklist.length} />
+        </summary>
+        {checklist.map((step, index) => <label key={index}>
+          <Checkbox aria-disabled={busy || undefined} checked={step.done}
+            onChange={event => { if (!busy) onStep(index, event.currentTarget) }} />
+          <span>{step.title}</span>
+        </label>)}
+      </details>}
       <form className="planner-card-status" aria-label={`Change status for ${record.title}`} onSubmit={move}>
         <NativeSelect
           ref={registerStatus} aria-label={`Status for ${record.title}`} data-status={targetStatus}
@@ -142,29 +187,6 @@ export function PlannerCard({ record, sourceTitle, today, busy, moving, error, o
         >Move</Button>
       </form>
       {record.body.trim() && <p className="planner-card-preview">{record.body}</p>}
-      {record.recurrence && <p className="planner-card-spec">Repeating · Done ends the series</p>}
-      {record.planningDetails?.milestone && <p className="planner-card-spec">Milestone</p>}
-      {record.planningDetails?.nextAction && <p className="planner-card-spec">Next · {record.planningDetails.nextAction}</p>}
-      {record.planningDetails?.blocker && <p className="planner-card-spec">Blocked · {record.planningDetails.blocker}</p>}
-      {!!record.planningDetails?.checklist?.length && <p className="planner-card-spec">
-        Steps · {record.planningDetails.checklist.filter(step => step.done).length}/{record.planningDetails.checklist.length}</p>}
-      {record.linkedProject && <p className="planner-card-spec">Project · {record.linkedProject.split('/').at(-1)}</p>}
-      {(record.scheduledDay || record.estimateMinutes) && <p className="planner-card-spec"><span><ScheduleLabel record={record} /></span></p>}
-      {(record.due || record.priority) && (
-        <div className="planner-card-meta">
-          {record.due && (
-            <span className="planner-card-spec" data-timing={timing}>
-              <CalendarDays size={13} aria-hidden="true" />
-              <span>{timing === 'Overdue' ? 'Overdue · ' : timing === 'Due today' ? 'Due today · ' : 'Due '}<time dateTime={record.due}>{displayDate(record.due)}</time></span>
-            </span>
-          )}
-          {record.priority && (
-            <span className="planner-card-spec" data-priority={record.priority}>
-              <Flag size={13} aria-hidden="true" /> {record.priority} priority
-            </span>
-          )}
-        </div>
-      )}
       {sourceTags && <PlanningProperties record={record} today={today} sourceTags={sourceTags} busy={busy} onEdit={onEdit} />}
       {sourceTitle && <Button variant="outline" onClick={() => onReadNote(record.source, record.sourceFragment)}>
         Read source{record.sourceFragment && ` · ${record.sourceFragment}`}
@@ -175,7 +197,6 @@ export function PlannerCard({ record, sourceTitle, today, busy, moving, error, o
           aria-label={`${sourceTitle || 'Open linked note'} — open in Obsidian`} onClick={() => onOpenSource(record.source)}
         ><Link2 aria-hidden="true" /><span>{sourceTitle || 'Open linked note'}</span><ArrowUpRight aria-hidden="true" /></Button>
       )}
-      {error && <PlannerError>{error}</PlannerError>}
     </li>
   )
 }

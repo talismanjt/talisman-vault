@@ -20,6 +20,8 @@ Talisman Vault is a local Mac companion for Obsidian. Pick a focus, read the not
 
 Open **Machine → Projects → Coding Projects** to [choose a project, link an existing one or create an empty board](docs/Help.md#check-project-progress). Switch between Kanban and To-dos. Planner shows the same project notes alongside your editable cards.
 
+**Preview in the [2.15.0 source build](docs/releases/v2.15.0.md):** Add a card directly in a Planner lane and open its saved Markdown file in Obsidian. Machine Kanban also creates project task notes and moves them between statuses.
+
 ### Included from [2.13.0](https://github.com/talismanjt/talisman-vault/releases/tag/v2.13.0)
 
 Explore rounded knowledge maps in both workspaces. Select a ring to follow its links and press `C` to center it at your current zoom.
@@ -77,7 +79,7 @@ Focus on one note to inspect direct links and shared neighbors. Human and Machin
 
 ## What stays on your Mac
 
-- **Your writing:** Human notes stay read-only in the app. Edit them in Obsidian. Planner writes go to `01 Machine/Planner`. Machine Kanban and Operations show recorded evidence.
+- **Your writing:** Human notes stay read-only in the app. Edit them in Obsidian. Planner cards live in `01 Machine/Planner/Human/` or `01 Machine/Planner/Machine/`. In 2.15.0, Machine Kanban writes to the selected project’s `Tasks/` folder and `Tasks.md`. Operations shows recorded evidence.
 - **Coding projects:** In **Machine → Projects**, [link an existing project or create one](docs/Help.md#check-project-progress). Review its task notes as a board or list. Shortcuts live in `01 Machine/Coding Projects/` and point to the original project records.
 - **Your history:** With a compatible importer, you can undo removal of dated Machine watch records. Your YouTube account history stays intact. Backup ZIPs are unencrypted and exclude hidden recovery records. [Recovery guide](docs/Help.md#back-up-and-recover)
 - **Your connections:** GitHub sign-in is optional. In 2.7.0, public update checks and source setup work while signed out. Book covers and video thumbnails can contact external services. [Privacy and appearance](docs/Help.md#adjust-appearance-and-privacy)

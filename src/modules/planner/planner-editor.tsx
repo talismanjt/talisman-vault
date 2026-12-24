@@ -1,6 +1,7 @@
 import { NativeSelect } from '@/components/ui/native-select'
+import { useCloseGuard } from '@/hooks/use-close-guard'
 import { Textarea } from '@/components/ui/textarea'
-import { X } from 'lucide-react'
+import { ExternalLink, X } from 'lucide-react'
 import { AlertDialog, Dialog } from '@/components/ui/dialog'
 import { useId, useRef, useState, type FormEvent, type RefObject } from 'react'
 import {
@@ -26,6 +27,7 @@ export function usePlannerEditor(initial: () => Editor | null) {
   const [editorError, setEditorError] = useState('')
 
   function openEditor(next: Editor) {
+    setDirty(false)
     setEditorError('')
     setTopicInput('')
     setEditor(next)
@@ -58,22 +60,30 @@ interface PlannerEditorProps {
   operation: Operation | null
   writeLock: RefObject<boolean>
   onSave: (draft: PlanningDraft, previous?: PlanningRecord) => Promise<void>
+  onOpenSource: (path: string) => void
   returnDialogFocus: (event: Event) => void
 }
 
 export function PlannerEditor({
-  state, records, options, today, zone, isHuman, blocked, operation, writeLock, onSave, returnDialogFocus,
+  state, records, options, today, zone, isHuman, blocked, operation, writeLock, onSave, onOpenSource, returnDialogFocus,
 }: PlannerEditorProps) {
   const { editor, setEditor, dirty, setDirty, topicInput, setTopicInput, editorError, setEditorError } = state
   const { projects, sourceTitles, suggestions, tagsFor } = options
   const busy = operation !== null || !!blocked
   const [discard, setDiscard] = useState(false)
   const titleInput = useRef<HTMLInputElement>(null)
+  const dayInput = useRef<HTMLInputElement>(null)
+  const dueInput = useRef<HTMLInputElement>(null)
+  const priorityInput = useRef<HTMLSelectElement>(null)
   const timeInput = useRef<HTMLInputElement>(null)
   const horizonInput = useRef<HTMLSelectElement>(null)
   const goalDateInput = useRef<HTMLInputElement>(null)
   const tagInput = useRef<HTMLInputElement>(null)
   const editorLabelId = useId()
+  const unsaved = !!editor && (dirty || !!topicInput.trim())
+  useCloseGuard(unsaved || !!operation, () => {
+    if (unsaved && !writeLock.current) setDiscard(true)
+  })
 
   function changeField<K extends keyof PlanningDraft>(key: K, value: PlanningDraft[K]) {
     setDirty(true)
@@ -141,7 +151,7 @@ export function PlannerEditor({
     <>
       <Dialog.Root open={editor !== null} onOpenChange={open => {
         if (open || writeLock.current) return
-        if (dirty || topicInput.trim()) setDiscard(true)
+        if (unsaved) setDiscard(true)
         else setEditor(null)
       }}>
         <Dialog.Portal>
@@ -151,7 +161,8 @@ export function PlannerEditor({
               event.preventDefault()
               const field = editor?.focus
               const target = field === 'horizon' ? horizonInput : field === 'goalDate' ? goalDateInput
-                : field === 'topics' ? tagInput : field === 'schedule' ? timeInput : titleInput
+                : field === 'topics' ? tagInput : field === 'schedule' ? timeInput : field === 'day' ? dayInput
+                  : field === 'due' ? dueInput : field === 'priority' ? priorityInput : titleInput
               const control = target.current ?? titleInput.current
               control?.focus()
             }}
@@ -164,19 +175,28 @@ export function PlannerEditor({
               </Dialog.Close>
             </div>
             <Dialog.Description className="planner-dialog-description">
-              {editor?.imported ? 'This creates a separate card and links it to the read-only Obsidian note.' : 'Changes are saved to this board, not to linked Obsidian notes.'}
+              {editor?.previous ? 'Saved in ' : 'Creates a Markdown file in '}
+              <span className="mono">{editor?.previous?.path ?? `01 Machine/Planner/${isHuman ? 'Human' : 'Machine'}/`}</span>
+              {editor?.draft.source && ' The linked source stays unchanged.'}
             </Dialog.Description>
+            {editor?.previous && <Button variant="link" onClick={() => onOpenSource(editor.previous!.path)}>
+              <ExternalLink size={14} aria-hidden="true" /> Open saved card in Obsidian
+            </Button>}
             {editor && (
               <form className="planner-editor" onChange={() => setDirty(true)} onSubmit={(event) => { void save(event) }}>
                 {blocked && <PlannerError>{blocked}</PlannerError>}
                 <fieldset disabled={busy}>
                   <label className="planner-field">
                     <span>Title <span className="planner-required">(required)</span></span>
-                    <Input ref={titleInput} value={editor.draft.title} aria-required="true"
+                    <Input ref={titleInput} value={editor.draft.title} aria-required="true" maxLength={160}
                       aria-invalid={!!editorError && !editor.draft.title.trim() || undefined}
                       aria-describedby={editorError && !editor.draft.title.trim() ? `${editorLabelId}-error` : undefined}
                       onChange={(event) => changeField('title', event.target.value)}
                     />
+                  </label>
+                  <label className="planner-field">
+                    <span>Notes</span>
+                    <Textarea rows={3} value={editor.draft.body} onChange={(event) => changeField('body', event.target.value)} />
                   </label>
                   <div className="planner-fields">
                     <label className="planner-field">
@@ -193,12 +213,12 @@ export function PlannerEditor({
                     </label>
                     <label className="planner-field">
                       <span>Scheduled day</span>
-                      <Input type="date" min="0001-01-01" max="9998-12-31" value={editor.draft.scheduledDay ?? ''}
+                      <Input ref={dayInput} type="date" min="0001-01-01" max="9998-12-31" value={editor.draft.scheduledDay ?? ''}
                         onChange={event => changeField('scheduledDay', event.target.value || undefined)} />
                     </label>
                     <label className="planner-field">
                       <span>Due date</span>
-                      <Input type="date" value={editor.draft.due} onChange={(event) => changeField('due', event.target.value)} />
+                      <Input ref={dueInput} type="date" value={editor.draft.due} onChange={(event) => changeField('due', event.target.value)} />
                     </label>
                     <label className="planner-field">
                       <span>Scheduled time</span>
@@ -221,7 +241,7 @@ export function PlannerEditor({
                     </label>
                     <label className="planner-field">
                       <span>Priority</span>
-                      <NativeSelect controlSize="lg" value={editor.draft.priority} onChange={(event) => changeField('priority', event.target.value as PlanningDraft['priority'])}>
+                      <NativeSelect ref={priorityInput} controlSize="lg" value={editor.draft.priority} onChange={(event) => changeField('priority', event.target.value as PlanningDraft['priority'])}>
                         <option value="">No priority</option>
                         {priorities.map((priority) => <option key={priority}>{priority}</option>)}
                       </NativeSelect>
@@ -292,10 +312,6 @@ export function PlannerEditor({
                       </p>}
                     </div>
                   )}
-                  <label className="planner-field">
-                    <span>Notes</span>
-                    <Textarea rows={3} value={editor.draft.body} onChange={(event) => changeField('body', event.target.value)} />
-                  </label>
                   <label className="planner-field">Link this card to a project
                     <NativeSelect controlSize="lg" value={editor.draft.linkedProject ?? ''}
                       onChange={event => changeField('linkedProject', event.target.value || undefined)}>

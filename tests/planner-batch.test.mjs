@@ -86,6 +86,26 @@ test('bulk status and rollover preserve all other bytes, including metadata, com
   assert.equal(await readFile(join(root, source), 'utf8'), 'Read only')
 })
 
+test('batch history supports legacy .md backups and keeps new revisions out of Markdown search', async t => {
+  const { root, archive, change, history, undo, read } = await fixture(t)
+  const updated = await change(done)
+  const [receipt] = await history()
+  const paths = (await readdir(archive)).map(name => join(archive, name))
+  assert.equal(paths.length, originals.length)
+  assert.ok(paths.every(path => path.endsWith('.md.txt')))
+  const changed = await read()
+  await copyFile(paths[0], paths[0].slice(0, -4))
+  await assert.rejects(undo(receipt, updated), /needs attention/)
+  assert.deepEqual(await read(), changed)
+  await unlink(paths[0])
+  for (const path of paths.slice(1)) await rename(path, path.slice(0, -4))
+  await recoverPlanning(root)
+  await undo(receipt, updated)
+  assert.deepEqual(await read(), originals)
+  assert.equal((await history())[0].undone, true)
+  assert.equal((await readdir(archive)).filter(name => name.endsWith('.md.txt')).length, originals.length)
+})
+
 test('selection, links, invalid dates and DST gaps/folds are rejected before any card changes', async t => {
   const { root, change, items, read, paths, archive, history } = await fixture(t)
   for (const invalid of [[], [...items, items[0]], [...items, { ...items[1], id: '../Human' }],
@@ -125,7 +145,7 @@ test('Undo checks every active revision and archive before restoring any card', 
   const records = await change(done)
   const changed = await read()
   const [receipt] = await history()
-  const archived = join(archive, `${items[2].id}-${receipt.batchId}.md`)
+  const archived = join(archive, `${items[2].id}-${receipt.batchId}.md.txt`)
   await writeFile(paths[2], changed[2] + 'external')
   await assert.rejects(undo(receipt, records), /changed on disk/)
   assert.deepEqual(await read(), [changed[0], changed[1], changed[2] + 'external'])
@@ -247,6 +267,22 @@ test('a committed batch survives interruption; an interrupted Undo restores the 
 })
 
 for (const operation of ['change', 'undo']) {
+  test(`recover an interrupted legacy batch ${operation} from .md archives`, async t => {
+    const vault = await fixture(t)
+    const { root, change, history, read, archive } = vault
+    const records = operation === 'undo' ? await change(done) : undefined
+    const prior = await read()
+    interrupt(vault, operation, 'second', (await history())[0], records)
+    for (const name of await readdir(archive)) {
+      assert.match(name, /\.md\.txt$/)
+      await rename(join(archive, name), join(archive, name.slice(0, -4)))
+    }
+    await recoverPlanning(root)
+    await recoverPlanning(root)
+    assert.deepEqual(await read(), prior)
+    assert.equal((await history()).length, operation === 'undo' ? 1 : 0)
+  })
+
   test(`interrupted ${operation} recovery verifies the exact transform for every displaced card before restoring any`, async t => {
     const vault = await fixture(t)
     const { root, dir, paths, archive } = vault
@@ -258,7 +294,7 @@ for (const operation of ['change', 'undo']) {
     const tx = JSON.parse(await readFile(pending, 'utf8'))
     const first = await readFile(paths[0], 'utf8')
     const row = tx.rows[1]
-    const displaced = join(archive, `${row.id}-${tx.undoId ?? tx.batchId}.md`)
+    const displaced = join(archive, `${row.id}-${tx.undoId ?? tx.batchId}.md.txt`)
     // Tamper with *both* the valid Markdown and its digest. In an interrupted
     // Undo, make the original receipt match as well. Hash checks alone pass.
     const altered = (await readFile(displaced, 'utf8')).replace('Follow up', 'Unrelated title')

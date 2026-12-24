@@ -50,6 +50,8 @@ The selected note is the one exception to the decorative motion rule. Two points
 
 At workspace widths under 640 px, show one Planner lane with a labeled selector and filtered counts. Keep the title and status controls before the card description. At wider sizes use three or five lanes. Keep keyboard Move available at every width.
 
+Put the lane count beside the status and the add action at the right. Start Planner cards with an editable title, grip and completion control. Give the saved `.md` and the linked source separate actions. Let a quick title expand into the full editor. Keep the saved path selectable and offer a way back to a result hidden by filters. Machine Kanban uses the same confirmation and compact lane picker. Preview the project folder and index link before creating a task.
+
 On return, preserve the Planner lane and page position. Return focus to a visible card title when possible. Keep optional Machine manifest comparisons in a disclosure alongside graph coverage and label unverified inputs explicitly.
 
 Keep project context and extra filters collapsible so the Planner opens on work. Use distinct labels for the scheduled day, deadline and goal target. In Library, give the document more width than the results at desktop sizes. Provide a direct keyboard return to the selected result. Keep unsupported views selectable so the reader can switch to a supported table. Graph lists expose the same indexed notes as the map, including isolates.
