@@ -90,8 +90,11 @@ test('read and search the bundled guide and release history offline without a va
 
     const version = await desktop.evaluate(({ app }) => app.getVersion())
     // Published ZIPs retain the changelog from before their release.
-    const archiveHistory = new Map([['2.7.0', '2.4.0'], ['2.10.2', '2.7.0'], ['2.11.0', '2.10.2'], ['2.12.0', '2.11.0']])
-    const latestAtBuild = (packaged && archiveHistory.get(version)) || '2.12.0'
+    const archiveHistory = new Map([
+      ['2.7.0', '2.4.0'], ['2.10.2', '2.7.0'], ['2.11.0', '2.10.2'], ['2.12.0', '2.11.0'],
+      ['2.13.0', '2.12.0'], ['2.14.0', '2.12.0'],
+    ])
+    const latestAtBuild = (packaged && archiveHistory.get(version)) || '2.14.0'
     const availability = version === latestAtBuild ? 'Published' : 'Release candidate'
     await expect(about.getByText(`v${latestAtBuild}`, { exact: true })).toBeVisible()
     await expect(about.getByText(`v${version} · ${availability} · Running`, { exact: true })).toBeVisible()

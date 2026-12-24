@@ -6,6 +6,10 @@ Check **Settings → About** for the version you run. Bundled notes include loca
 
 **Upgrading from 2.4.0?** If you enabled automatic installation, 2.4.0 can install a newer stable release without asking again. Choose **Settings → Update → Off** before the upgrade if you want to decide when to install. Starting with 2.4.1, automatic checks only report updates.
 
+## From 2.12.0 to 2.14.0
+
+In [2.14.0](https://github.com/talismanjt/talisman-vault/releases/tag/v2.14.0), open **Machine → Projects** to link or create a coding project and choose Kanban or To-dos. It also includes the [2.13.0 knowledge maps](https://github.com/talismanjt/talisman-vault/releases/tag/v2.13.0) for both workspaces.
+
 ## From 2.11.0 to 2.12.0
 
 Install [2.12.0](https://github.com/talismanjt/talisman-vault/releases/tag/v2.12.0) from the Apple silicon ZIP. For future releases, [Settings → Update](docs/Help.md#install-and-update) can download and verify the ZIP before you install it in Finder. Automatic checks only fetch release information.
@@ -28,8 +32,8 @@ Original release ZIPs record the public releases known when they were built. Abo
 
 | Version and notes | Availability | Highlights |
 | --- | --- | --- |
-| [2.14.0](docs/releases/v2.14.0.md) | Local candidate | Browse coding projects, link or create project context and switch between Kanban and To-dos. |
-| [2.13.0](docs/releases/v2.13.0.md) | Release candidate | Explore rounded Human and Machine maps, follow a selected ring and center it without losing zoom. |
+| [2.14.0](docs/releases/v2.14.0.md) | [Published Dec 24, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.14.0) | Browse coding projects, link or create project context and switch between Kanban and To-dos. |
+| [2.13.0](docs/releases/v2.13.0.md) | [Published Dec 24, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.13.0) | Explore rounded Human and Machine maps, follow a selected ring and center it without losing zoom. |
 | [2.12.0](docs/releases/v2.12.0.md) | [Published Dec 24, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.12.0) | Download a verified Mac ZIP in Settings, follow installation steps in Finder and sync developer source separately. |
 | [2.11.0](docs/releases/v2.11.0.md) | [Published Dec 24, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.11.0) | Browse videos by subject, preview clips, save personal watch status and opinions, and undo a single watch removal. |
 | [2.10.2](docs/releases/v2.10.2.md) | [Published Dec 23, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.10.2) | Keep paths highlighted while exploring a compact map and restore keyboard focus after reading a note from List. |
