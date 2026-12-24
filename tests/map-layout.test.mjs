@@ -13,6 +13,18 @@ function links(pairs) {
   return graph
 }
 
+function assertRound({ nodes }) {
+  const radii = nodes.map(({ x, y }) => Math.hypot(x, y))
+  assert.ok(radii.every(r => r <= 1.000001), 'no corners outside the fitted disk')
+  assert.ok(radii.filter(r => r < .4).length > nodes.length * .07, 'populated center')
+  assert.ok(radii.filter(r => r > .8).length > nodes.length * .18, 'no compressed core with distant outliers')
+  for (let i = 0; i < 8; i++) {
+    const angle = i * Math.PI / 4
+    const extent = Math.max(...nodes.map(({ x, y }) => x * Math.cos(angle) + y * Math.sin(angle)))
+    assert.ok(extent > .82, `fill the disk in direction ${i}, got ${extent}`)
+  }
+}
+
 test('fit is deterministic across inventory and edge order, with distinct islands and a pinned local center', () => {
   const paths = ['A/Note', 'B/Note', 'C', 'D', 'E', 'F', 'G']
   const pairs = [['A/Note', 'C'], ['A/Note', 'D'], ['D', 'C'], ['B/Note', 'E'], ['E', 'F'], ['F', 'B/Note']]
@@ -46,10 +58,45 @@ test('sparse, hub-heavy and dense overviews stay bounded and use only actual edg
     assert.ok(map.links.length <= 32_000 + 13 * notes.length)
     assert.ok(map.links.every(([a, b]) => graph.get(a.path).has(b.path)))
     assert.ok(map.nodes.every(({ x, y }) => Math.abs(x) <= 1.000001 && Math.abs(y) <= 1.000001))
+    assertRound(map)
     assert.equal(new Set(map.nodes.map(({ x, y }) => `${x},${y}`)).size, notes.length)
     if (!graph.size) {
       // A runaway fallback placement must not compress the cloud into the center.
       assert.ok(map.nodes.filter(({ x, y }) => x * x + y * y > .16).length > notes.length / 2)
+    }
+  }
+})
+
+test('long chains fill a disk without stretching successive links across the map', () => {
+  const paths = Array.from({ length: 10_000 }, (_, i) => `Station ${i}`)
+  const map = layoutMap(paths, links(paths.slice(1).map((path, i) => [paths[i], path])))
+  assertRound(map)
+  assert.equal(map.links.length, paths.length - 1)
+  const length = map.links.reduce((sum, [a, b]) => sum + Math.hypot(a.x - b.x, a.y - b.y), 0)
+  assert.ok(length / map.links.length < .03)
+})
+
+test('both workspaces keep the same evidence and silhouette, with closer Machine neighborhoods', () => {
+  const paths = Array.from({ length: 336 }, (_, i) => `Synthetic note ${i}`)
+  const branches = paths.slice(1).map((path, i) => [paths[Math.floor((i + 1) / 3)], path])
+  const scattered = branches.concat(paths.map((path, i) => [path, paths[(i * 71 + 3) % paths.length]]))
+  for (const pairs of [branches, scattered]) {
+    const human = layoutMap(paths, links(pairs), '')
+    const machine = layoutMap(paths, links(pairs), '', true)
+    assertRound(human)
+    assertRound(machine)
+    assert.deepEqual(human, layoutMap(paths, links(pairs), '', false))
+    assert.deepEqual(machine, layoutMap(paths.toReversed(), links(pairs.toReversed()), '', true))
+    const edges = map => map.links.map(([a, b]) => [a.path, b.path])
+    assert.deepEqual(edges(machine), edges(human))
+    const gaps = map => map.nodes.map(a => Math.min(...map.nodes.map(b =>
+      a === b ? Infinity : Math.hypot(a.x - b.x, a.y - b.y))))
+    const humanGaps = gaps(human), machineGaps = gaps(machine)
+    const mean = values => values.reduce((sum, d) => sum + d, 0) / values.length
+    assert.ok(Math.min(...machineGaps, ...humanGaps) > .03)
+    assert.ok(mean(machineGaps) < mean(humanGaps) * .95)
+    if (pairs === branches) {
+      assert.ok(mean(human.links.map(([a, b]) => Math.hypot(a.x - b.x, a.y - b.y))) < .2)
     }
   }
 })

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ChevronUp, CircleHelp, Expand, ListChecks, Minimize, Route, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowLeft, Expand, ListChecks, Minimize, Route, SlidersHorizontal, X } from 'lucide-react'
 import { SearchField } from '@/components/shared/search-field'
 import { ViewSwitch } from '@/components/shared/view-switch'
 import { Button } from '@/components/ui/button'
@@ -9,7 +9,8 @@ import type { Workspace } from '@/lib/workspace'
 import type { VaultNote, VaultSnapshot } from '../../../shared/contracts.js'
 import { buildGraph, type NoteGraph } from '../../../shared/graph.js'
 import { neighborhood, shortestPath } from '../../../shared/graph-explore.js'
-import { NoteMap, groupColors } from './note-map'
+import { NoteMap } from './note-map'
+import { palette } from './particles'
 import { Manifests, matchNotes, NotePanel, PathPanel, Results } from './graph-panels'
 import { emptyPath, fit, globalMap, initialGraph, projectName, scope, type GraphSession, type GraphState, type Panel } from './session'
 import './knowledge-graph.css'
@@ -48,7 +49,7 @@ function groupNotes(notes: VaultNote[], machine: boolean) {
     if (name) totals.set(name, (totals.get(name) ?? 0) + 1)
   }
   const names = [...totals.keys()].sort((a, b) => totals.get(b)! - totals.get(a)! || a.localeCompare(b))
-    .slice(0, groupColors.length)
+    .slice(0, palette(machine).light.length)
   const groups = new Map<string, number>()
   for (const note of notes) {
     const index = names.indexOf(group(note) ?? '')
@@ -59,6 +60,7 @@ function groupNotes(notes: VaultNote[], machine: boolean) {
 
 function GraphWorkspace({ snapshot, workspace, start, session, onRemember, onReadNote, onOpenSource, onTask, onPlan }: KnowledgeGraphProps) {
   const machine = workspace === 'Machine'
+  const colors = palette(machine)
   const graph = useMemo(() => buildGraph(snapshot, workspace), [snapshot, workspace])
   const [state, setState] = useState<GraphState>(() => session?.state ?? (start && graph.notes.has(start)
     ? { ...initialGraph, selected: start, center: start, panel: 'Note' } : initialGraph))
@@ -66,8 +68,9 @@ function GraphWorkspace({ snapshot, workspace, start, session, onRemember, onRea
   const [positions] = useState<GraphSession['positions']>(() => session?.positions ?? new Map())
   const moved = useMemo(() => positions.get(state.center) ?? new Map(), [positions, state.center])
   const [expanded, setExpanded] = useState(false)
+  const [orbitPaused, setOrbitPaused] = useState(session?.orbitPaused ?? false)
   const [query, setQuery] = useState('')
-  const [locate, setLocate] = useState<{ path: string }>()
+  const [locate, setLocate] = useState<{ path: string; revealOnly: boolean }>()
   const search = useRef<HTMLInputElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const trigger = useRef<HTMLElement | null>(null)
@@ -149,7 +152,7 @@ function GraphWorkspace({ snapshot, workspace, start, session, onRemember, onRea
     return (path: string) => {
       if (!graph.notes.has(path)) return
       const returning = mode === 'List' && panel === 'Note' ? { ...state, panel: '' as const } : state
-      onRemember({ vaultId: snapshot.vaultId, workspace, state: returning, history, positions })
+      onRemember({ vaultId: snapshot.vaultId, workspace, state: returning, history, positions, orbitPaused })
       action(path)
     }
   }
@@ -187,7 +190,7 @@ function GraphWorkspace({ snapshot, workspace, start, session, onRemember, onRea
     // A suggestion outside the current neighborhood opens in its own local map.
     const outside = !paths.has(path)
     visit({ ...emptyPath, ...(outside ? { ...globalMap, center: path } : {}), selected: path, panel: 'Note' })
-    if (recenter && !outside && mode === 'Map') setLocate({ path })
+    if (!outside && mode === 'Map') setLocate({ path, revealOnly: !recenter })
     requestAnimationFrame(() => heading.current?.focus())
   }
 
@@ -238,11 +241,12 @@ function GraphWorkspace({ snapshot, workspace, start, session, onRemember, onRea
       } else if (panel) {
         setState(current => ({ ...current, panel: '' }))
         returnFocus()
-      } else setExpanded(false)
+      } else if (expanded) setExpanded(false)
+      else if (mode === 'Map') setState(current => ({ ...current, selected: '' }))
     }
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
-  }, [query, panel])
+  }, [query, panel, expanded, mode])
 
   const title = panel === 'Note' ? selected?.title : panel
   return <div className="knowledge-graph" data-expanded={expanded}>
@@ -305,6 +309,9 @@ function GraphWorkspace({ snapshot, workspace, start, session, onRemember, onRea
             : `No ${workspace} notes are indexed.`}
         </div> : mode === 'Map' ? <>
           <NoteMap graph={graph} notes={visible} center={center?.path ?? ''} selected={paths.has(state.selected) ? state.selected : ''}
+            machine={machine} covered={compact && !!title} onLegend={() => open('Legend')}
+            paused={orbitPaused} onPause={setOrbitPaused}
+            onClear={() => update({ selected: '', ...(panel === 'Note' ? { panel: '' } : {}) })}
             route={route} onSelect={path => pick(path, false)} view={state.view} onViewChange={view => update({ view })}
             groups={state.colors ? facets.groups : undefined} labels={state.labels} locate={locate} positions={moved} />
           {showingRoute && <div className="graph-route-tools">
@@ -316,8 +323,6 @@ function GraphWorkspace({ snapshot, workspace, start, session, onRemember, onRea
               body.current?.querySelector('canvas')?.focus()
             }}><X /></Button>
           </div>}
-          <Button className="graph-legend" aria-label="Legend" title="Legend and display options"
-            onClick={() => open('Legend')}><CircleHelp /><span>{visible.length} {visible.length === 1 ? 'note' : 'notes'}</span><ChevronUp /></Button>
         </> : <div className="graph-list">
           <h2>{visible.length} {workspace} notes</h2>
           <Results key={[state.center, review, tag, folder, project].join(':')} label={`${workspace} graph notes`}
@@ -378,13 +383,13 @@ function GraphWorkspace({ snapshot, workspace, start, session, onRemember, onRea
           <label><Checkbox checked={state.labels} onChange={e => update({ labels: e.target.checked })} /> Show labels</label>
           <label><Checkbox checked={state.colors} onChange={e => update({ colors: e.target.checked })} /> Color by {machine ? 'project' : 'first tag'}</label>
           {state.colors && <ul className="graph-swatches">{facets.names.map((name, i) =>
-            <li key={name}><i style={{ background: groupColors[i] }} />{name}</li>)}
+            <li key={name}><i style={{ borderColor: `light-dark(${colors.light[i]}, ${colors.dark[i]})` }} />{name}</li>)}
             <li>Other notes use the default color.</li>
           </ul>}
         </section>}
         {panel === 'Legend' && <>
-          <p>Larger dots have more links. Hollow dots have no links within {workspace}. Lines show resolved note links.</p>
-          <p>Drag the map to pan or move a dot to reposition it. Zoom to reveal labels. Select a note to explore its links or use List with the keyboard.</p>
+          <p>Double rings show linked notes. A single ring means no links within {workspace}. Larger rings have more links. Faint squares are background texture.</p>
+          <p>Drag empty space to pan or drag a ring to move it. Zoom in for labels. Select a ring to see its links, or browse List with the keyboard. Center keeps your zoom.</p>
           <p className="muted">{machine ? 'Planner edits stay in Machine.' : 'Human notes are read-only.'} Scanned {new Date(snapshot.scannedAt).toLocaleString()}.</p>
         </>}
       </aside>}

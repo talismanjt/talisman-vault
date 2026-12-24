@@ -28,6 +28,8 @@ Planner tests use a disposable vault and cover persistence, archives, external r
 
 Exercise keyboard return on page two in both workspaces. On a compact map, close the path panel, zoom, reopen the evidence and read the source of a backlink.
 
+Compare both maps at 1440 × 940 and 720 × 520. Verify that Center retains zoom and follows a dragged ring. Inspect the two orbit points with motion enabled and reduced, then pan the selection offscreen. Theme changes must keep note positions fixed.
+
 Run `pnpm exec playwright test tests/graph.desktop.spec.mjs` after building. The synthetic Field Guide tests exercise paths, local depth, filters, source return, task status, refresh, the compact map and a 2,005-note overview. Set `TALISMAN_GRAPH_CAPTURES` to a separate output directory for renderer screenshots. Check keyboard-only use, reduced motion, Solid, glass and both navigation layouts. The unit suite covers 10,000 notes, dense components, label collisions and isolation.
 
 ## Add a screen or control

@@ -37,33 +37,81 @@ function bounds(nodes: MapNode[]) {
   return { left, top, width: right - left, height: bottom - top }
 }
 
+// Order disk samples along a Hilbert curve. Consecutive notes then start
+// close together, without laying long chains out in visible rows.
+function diskOrder(x: number, y: number, radius: number) {
+  let u = Math.floor(2048 * (1 + x / radius)), v = Math.floor(2048 * (1 + y / radius))
+  let order = 0
+  for (let bit = 2048; bit; bit >>= 1) {
+    const right = (u & bit) ? 1 : 0, upper = (v & bit) ? 1 : 0
+    order = 4 * order + ((3 * right) ^ upper)
+    if (!upper) {
+      const next = right ? ~v : v
+      v = right ? ~u : u
+      u = next
+    }
+  }
+  return order
+}
+
+// Walk branches depth-first for placement only. Seeding a whole breadth-first
+// level together would put parents and leaves on opposite sides of the disk.
+function branchOrder(nodes: MapNode[], springs: [number, number][]) {
+  const children: number[][] = []
+  for (const [a, b] of springs) (children[a] ??= []).push(b)
+  const order = new Set<MapNode>()
+  const stack = nodes.map((_, i) => i).reverse()
+  while (stack.length) {
+    const i = stack.pop()!
+    if (order.has(nodes[i])) continue
+    order.add(nodes[i])
+    for (const child of children[i] ?? []) stack.push(child)
+  }
+  return [...order]
+}
+
+function seedDisk(nodes: MapNode[], springs: [number, number][], cloud: boolean) {
+  const phase = seed(nodes[0].path) * Math.PI * 2
+  const radius = Math.sqrt(nodes.length)
+  const groupBranches = cloud && springs.length > 0
+  const samples = nodes.map(({ path }, i) => {
+    // Tangential jitter breaks up the golden-angle spiral without changing
+    // the amount of space allotted to each note.
+    const r = Math.sqrt(i)
+    const jitter = cloud ? (seed(path) - .5) * 7 / Math.max(1, r) : 0
+    const angle = phase + i * 2.39996323 + jitter
+    const x = r * Math.cos(angle), y = r * Math.sin(angle)
+    return { x, y, order: groupBranches ? diskOrder(x, y, radius) : -1 }
+  })
+  if (groupBranches) {
+    // Let a dominant hub start in the center rather than near the rim.
+    if (nodes[0].degree >= nodes.length / 4) samples[0].order = -1
+    samples.sort((a, b) => a.order - b.order)
+  }
+  const order = groupBranches ? branchOrder(nodes, springs) : nodes
+  for (let i = 0; i < nodes.length; i++) {
+    order[i].x = samples[i].x
+    order[i].y = samples[i].y
+  }
+}
+
 /** Solve once in world space. No simulation or position changes during interaction. */
-function settle(nodes: MapNode[], springs: [number, number][], anchor: boolean, total: number) {
+function settle(nodes: MapNode[], springs: [number, number][], anchor: boolean, machine: boolean) {
   const count = nodes.length
   const dx = new Float64Array(count)
   const dy = new Float64Array(count)
-  const steps = count > 2000 ? 8 : count > 250 ? 20 : total > 1500 ? 28 : count > 60 ? 48 : 96
-  const phase = seed(nodes[0].path) * Math.PI * 2
-  const columns = Math.ceil(Math.sqrt(count))
-  for (let i = 0; i < count; i++) {
-    const angle = phase + i * 2.39996323
-    const radius = Math.sqrt(i) * .69
-    nodes[i].x = radius * Math.cos(angle)
-    nodes[i].y = radius * Math.sin(angle)
-    // Along long chains, seed consecutive breadth-first neighbors close
-    // together instead of stretching every edge across the whole map.
-    if (count > 96 && nodes[0].degree < count / 4 && !anchor) {
-      const row = Math.floor(i / columns)
-      nodes[i].x = (row % 2 ? columns - 1 - i % columns : i % columns) + .4 * Math.cos(angle)
-      nodes[i].y = row + .4 * Math.sin(angle)
-    }
-  }
+  // Small and focused maps give link forces more room to reveal structure.
+  const cloud = !anchor && count >= 24
+  const steps = count > 2000 ? 8 : cloud || count > 250 ? 16 : count > 60 ? 24 : 48
+  const gap = cloud ? (machine ? .8 : 1.02) : 2.5
+  const rest = machine ? .78 : 1.1
+  seedDisk(nodes, springs, cloud)
 
   function repel(i: number, j: number) {
     const x = nodes[i].x - nodes[j].x, y = nodes[i].y - nodes[j].y
     const d2 = x * x + y * y
-    if (d2 >= 9) return
-    const strength = .46 * (1 / Math.max(.0001, d2) - 1 / 9)
+    if (d2 >= gap * gap) return
+    const strength = 1 / Math.max(.0001, d2) - 1 / (gap * gap)
     dx[i] += x * strength
     dy[i] += y * strength
     dx[j] -= x * strength
@@ -81,7 +129,7 @@ function settle(nodes: MapNode[], springs: [number, number][], anchor: boolean, 
       // cell so dense hubs cannot turn a pass into quadratic work.
       cells.clear()
       for (let i = 0; i < count; i++) {
-        const cell = Math.floor(nodes[i].x / 3) + Math.floor(nodes[i].y / 3) * 65536
+        const cell = Math.floor(nodes[i].x / gap) + Math.floor(nodes[i].y / gap) * 65536
         for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) {
           const bucket = cells.get(cell + x + y * 65536)
           if (bucket) for (const j of bucket) repel(i, j)
@@ -93,7 +141,10 @@ function settle(nodes: MapNode[], springs: [number, number][], anchor: boolean, 
     }
     for (const [i, j] of springs) {
       const x = nodes[j].x - nodes[i].x, y = nodes[j].y - nodes[i].y
-      const strength = .72 * (1 - 1 / Math.max(.01, Math.sqrt(x * x + y * y)))
+      // A hub or a dense mesh must not pull the whole field into the middle.
+      const distance = Math.max(.01, Math.sqrt(x * x + y * y))
+      const strength = cloud ? Math.min(.24, .28 * (distance - rest)) /
+        (distance * Math.sqrt(Math.max(nodes[i].degree, nodes[j].degree))) : .72 * (1 - rest / distance)
       dx[i] += x * strength
       dy[i] += y * strength
       dx[j] -= x * strength
@@ -110,59 +161,25 @@ function settle(nodes: MapNode[], springs: [number, number][], anchor: boolean, 
   }
 }
 
-type Island = Point & { radius: number; members: MapNode[] }
-
-// Pack component envelopes, never adding fictitious springs between them.
-// Probe a seeded sequence near the growing frontier. After a fixed number of
-// misses the enclosing radius gives a guaranteed free position.
-function pack(islands: Island[]) {
-  islands.sort((a, b) => b.radius - a.radius)
-  const occupied = spatialIndex<Island>(2.5)
-  let area = 0, outer = 0
-  for (const island of islands) {
-    const { members, radius } = island
-    const offset = seed(members[0].path) * Math.PI * 2
-    for (let attempt = 0; ; attempt++) {
-      const angle = offset + attempt * 2.39996323
-      const distance = attempt === 24 ? outer + radius :
-        Math.sqrt(area) * (1.04 + .002 * attempt * attempt) + radius * (area ? .35 : 0)
-      const x = Math.cos(angle) * distance, y = Math.sin(angle) * distance
-      const box = { x: x - radius, y: y - radius, width: radius * 2, height: radius * 2 }
-      if (attempt < 24 && occupied.some(box, other =>
-        (x - other.x) ** 2 + (y - other.y) ** 2 < (radius + other.radius) ** 2)) continue
-      island.x = x
-      island.y = y
-      occupied.insert(box, island)
-      area += radius * radius
-      outer = Math.max(outer, distance + radius)
-      for (const node of members) {
-        node.x += x
-        node.y += y
-      }
-      break
-    }
-  }
-}
-
 /**
  * Only the induced workspace graph provides springs. Parse adjacency once;
  * bound the solver's edge count independently of inventory link density.
  */
-export function layoutMap(paths: string[], adjacent: Map<string, Set<string>>, center = ''): MapLayout {
+export function layoutMap(paths: string[], adjacent: Map<string, Set<string>>, center = '', machine = false): MapLayout {
   const nodes = paths.slice().sort().map(path => ({ path, degree: adjacent.get(path)?.size ?? 0, x: 0, y: 0 }))
   nodes.sort((a, b) => Number(b.path === center) - Number(a.path === center) || b.degree - a.degree)
   const byPath = new Map(nodes.map(node => [node.path, node]))
   const links: MapLayout['links'] = []
-  const visited = new Set<MapNode>()
-  const islands: Island[] = []
+  const indices = new Map<MapNode, number>()
+  const members: MapNode[] = []
+  const springs: [number, number][] = []
   let simplified = false
   for (const root of nodes) {
-    if (visited.has(root)) continue
-    const members = [root]
-    visited.add(root)
-    const indices = new Map([[root, 0]])
-    const springs: [number, number][] = []
-    for (let i = 0; i < members.length; i++) {
+    if (indices.has(root)) continue
+    const start = members.length
+    indices.set(root, start)
+    members.push(root)
+    for (let i = start; i < members.length; i++) {
       const next: MapNode[] = []
       for (const path of adjacent.get(members[i].path) ?? []) {
         const neighbor = byPath.get(path)
@@ -171,9 +188,8 @@ export function layoutMap(paths: string[], adjacent: Map<string, Set<string>>, c
       next.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
       let extras = 0
       for (const neighbor of next) {
-        const treeEdge = !visited.has(neighbor)
+        const treeEdge = !indices.has(neighbor)
         if (treeEdge) {
-          visited.add(neighbor)
           indices.set(neighbor, members.length)
           members.push(neighbor)
         } else extras++
@@ -182,26 +198,23 @@ export function layoutMap(paths: string[], adjacent: Map<string, Set<string>>, c
         else simplified = true
       }
     }
-    if (members.length > 1) settle(members, springs, root.path === center, nodes.length)
-    const box = bounds(members)
-    let extent = 0
-    for (const node of members) {
-      node.x -= box.left + box.width / 2
-      node.y -= box.top + box.height / 2
-      extent = Math.max(extent, Math.hypot(node.x, node.y))
-    }
-    islands.push({ members, x: 0, y: 0, radius: extent + (members.length === 1 ? .61 : .95) })
   }
-  if (islands.length > 1) pack(islands)
+  // All components share the disk and repel one another, without invented links.
+  if (members.length > 1) settle(members, springs, byPath.has(center), machine)
   if (nodes.length) {
     const box = bounds(nodes)
     const originX = byPath.get(center)?.x ?? box.left + box.width / 2
     const originY = byPath.get(center)?.y ?? box.top + box.height / 2
-    const spanX = Math.max(originX - box.left, box.left + box.width - originX, 1.45)
-    const spanY = Math.max(originY - box.top, box.top + box.height - originY, 1.45)
+    // One radial fit for both axes. Keep tiny sets from zooming in too far.
+    let span = 1.45
     for (const node of nodes) {
-      node.x = (node.x - originX) / spanX
-      node.y = (node.y - originY) / spanY
+      node.x -= originX
+      node.y -= originY
+      span = Math.max(span, Math.hypot(node.x, node.y))
+    }
+    for (const node of nodes) {
+      node.x /= span
+      node.y /= span
     }
   }
   return { nodes, byPath, links, simplified }

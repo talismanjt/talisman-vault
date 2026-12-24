@@ -3,7 +3,7 @@
   inset: 0;
   overflow: hidden;
   user-select: none;
-  container-type: inline-size;
+  container-type: size;
 }
 
 .note-map canvas {
@@ -15,16 +15,17 @@
   font-family: var(--body-font);
   /* Resolve light-dark() and shell variables into concrete Canvas paint colors. */
   color: var(--foreground);
-  background-color: color-mix(in srgb, var(--background) 68%, var(--inset));
+  background-color: light-dark(#fffdf7, #101010);
+  background-image: radial-gradient(light-dark(#23190223, #ffffff21) .8px, transparent 1px);
+  background-size: 24px 24px;
   border-width: 0;
-  border-color: var(--primary) var(--saddle) color-mix(in srgb, var(--muted) 78%, var(--primary)) var(--border-control);
+  border-right-color: light-dark(#914a12, #ffbf6a);
 }
 .note-map canvas[data-hover="true"] { cursor: pointer; }
 .note-map canvas:active { cursor: grabbing; }
 .note-map canvas:focus-visible { outline-offset: -3px; }
 
-.note-map-tools, .note-map-hint {
-  position: absolute;
+.note-map-tools > *, .note-map-hint, .note-actions {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -32,28 +33,27 @@
   color: var(--muted);
 }
 .note-map-tools {
+  position: absolute;
   bottom: 14px;
-  right: 14px;
+  left: 14px;
   display: flex;
-  align-items: center;
-  padding: 3px;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
 }
+.note-map-tools > .button { min-width: 112px; gap: 6px; color: var(--foreground); border-radius: 17px; }
+.note-map-tools kbd { margin-left: auto; font: 11px var(--mono-font, monospace); color: var(--muted); }
+.map-zoom, .note-actions { display: flex; align-items: center; padding: 1px; border-radius: 18px; }
+.note-actions { position: absolute; top: 10px; right: 10px; }
 .note-map-tools span {
   min-width: 4.5ch;
   text-align: center;
   font: 550 12px var(--body-font);
   font-variant-numeric: tabular-nums;
 }
-.note-map-tools .button:last-child { position: relative; margin-left: 7px; gap: 6px; color: var(--foreground); }
-.note-map-tools .button:last-child::before {
-  content: "";
-  position: absolute;
-  left: -5px;
-  width: 1px;
-  height: 18px;
-  background: var(--line);
-}
+.note-map-tools .graph-legend { color: var(--muted); }
 .note-map-hint {
+  position: absolute;
   top: 10px;
   left: 50%;
   transform: translateX(-50%);
@@ -63,14 +63,60 @@
   pointer-events: none;
 }
 @media (prefers-reduced-transparency: no-preference) {
-  .shell:not([data-surface="solid"]) .note-map-tools { backdrop-filter: blur(var(--glass-blur)); }
+  .shell:not([data-surface="solid"]) :is(.note-map-tools > *, .note-actions) { backdrop-filter: blur(var(--glass-blur)); }
 }
-@container (width < 560px) {
-  .note-map-tools { bottom: 9px; right: 9px; padding: 2px; }
-  .note-map-tools .button:last-child { padding-inline: 6px; }
-  .note-map-tools .button:last-child svg,
-  .note-map-tools .button:last-child::before { display: none; }
+@container (width < 800px) or (height < 540px) {
+  .note-map-tools { bottom: 9px; left: 9px; flex-direction: row; align-items: center; gap: 4px; }
+  .note-map-tools > .button { padding-inline: 8px; min-width: 0; }
+  .note-map-tools kbd, .note-map-tools > .button svg { display: none; }
 }
-@container (width < 400px) {
-  .note-map-tools span { display: none; }
+@container (width < 420px) {
+  .note-map-tools .graph-legend, .note-map-hint { display: none; }
+}
+@container (width < 330px) {
+  .note-map-tools { flex-wrap: wrap; right: 8px; }
+  .map-zoom span { display: none; }
+}
+
+/* The only animation is two tiny points. The map itself stays on the static canvas. */
+.note-orbit {
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  transition: opacity var(--motion-exit);
+}
+.note-orbit[data-visible="true"] { opacity: 1; }
+.note-orbit i {
+  position: absolute;
+  inset: -11px auto auto -32px;
+  width: 64px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, currentColor 82%, transparent);
+  transform: rotate(34deg);
+}
+.note-orbit i + i { transform: rotate(-34deg); }
+.note-orbit i::after {
+  content: "";
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 6px currentColor;
+  offset-path: ellipse(31.5px 10.5px at center);
+  animation: travel-orbit 3.3s linear infinite paused;
+}
+.note-orbit i + i::after { offset-distance: 50%; animation-delay: -1.42s; animation-duration: 2.84s; }
+@keyframes travel-orbit { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+.note-actions .button:first-child { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:is([data-motion="balanced"], [data-motion="cinematic"]) .shell[data-economy="false"] {
+    & .note-actions .button:first-child { display: inline-flex; }
+    &[data-inactive="false"] .note-orbit[data-visible="true"][data-paused="false"] i::after {
+      animation-play-state: running;
+    }
+  }
 }

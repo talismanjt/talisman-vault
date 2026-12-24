@@ -77,9 +77,11 @@ For alerts, allow Talisman Vault in macOS System Settings → Notifications, ena
 
 Open **Knowledge graph** to see the current workspace. Choose **Show in graph** from a Library note or indexed Kanban task to start with its direct links. Each additional hop reveals one more layer. **Full map** clears the focus and filters.
 
-- Drag empty space to pan or drag a dot to reposition it. Scroll or pinch to zoom. **Fit** brings the map back into view. **Expand graph** hides the app navigation. Escape closes the active panel, then exits expanded view.
-- Use **List** for every matching note, including notes with no links. With the map focused, use arrow keys to pan, `+` or `-` to zoom, `0` to fit, `[` or `]` to move between visible dots and Enter to select.
-- Search the visible notes by name, path, alias or tag. Select **Focus here** to explore a note. **Filters** controls folders, tags, labels and group colors. Open the note count for the legend.
+- Each ring is one note. Double rings have links in this workspace. The faint squares are decoration. Hover to see a title and direct links, or zoom in for more labels.
+- Select a ring to mark it with two orbits. **Pause orbit** keeps the marker still. It also stays still with Reduce Motion, Minimal motion, Motion off or power saving. **Clear selection** removes it.
+- Drag empty space to pan or drag a ring to move it. Scroll or pinch to zoom. **Fit** shows the map. **Center** brings the selected note or map center into view at the same zoom. **Expand graph** hides navigation. Escape closes the panel, exits expanded view, then clears selection.
+- Use **List** for every matching note, including notes with no links. With the map focused, use arrows to pan, `+` or `-` to zoom, `0` or `Z` to fit, `C` to center, `[` or `]` to move between visible rings and Enter to select.
+- Search the visible notes by name, path, alias or tag. Select **Focus here** to explore a note. **Filters** controls folders, tags, labels and group colors. **Legend** shows the first tags in Human or projects in Machine.
 - Choose **Find a path** and pick two notes. Arrows show the actual link direction. A backlink follows that link in reverse. If a filter hides a step, try the full map. Close the panel to pan or zoom along the highlighted route. **Show path** reopens the evidence. **Clear path** removes the highlight.
 - **Read source** opens the note containing the link. **Return to graph** restores your view. If you opened a note from List, it returns you to that result.
 - In Human, **Related reading** explains suggestions with shared notes or tags. A suggestion creates no links. **Plan a follow-up** opens a draft; saving creates a separate Planner record in Machine.

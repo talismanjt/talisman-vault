@@ -57,6 +57,8 @@ Planner's `personal-planner.tsx` coordinates filters, writes and recovery. `plan
 
 ## Knowledge graph
 
+The map projects both axes at one scale and measures its control area before fitting. `particles.ts` supplies the shared theme palettes, decorative squares and ring strokes. Only indexed notes enter the hit list. A pointer-transparent CSS overlay follows the selected Canvas position without repainting the map on animation frames.
+
 The active path depends on the endpoints and visible notes, independently of the drawer. On return from a List note, the selected path determines the current page and focus, even if the order changed during a refresh.
 
 `shared/graph.ts` resolves prose links against the inventory, recording direction, cross-workspace references and unresolved targets. It retrieves excerpts on demand with the same parser. `shared/graph-explore.ts` walks the allowed workspace paths breadth-first and ranks Human suggestions separately by shared neighbors and specific tags. The renderer joins Machine tasks by exact indexed path.

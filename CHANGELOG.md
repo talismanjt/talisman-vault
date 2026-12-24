@@ -28,6 +28,7 @@ Original release ZIPs record the public releases known when they were built. Abo
 
 | Version and notes | Availability | Highlights |
 | --- | --- | --- |
+| [2.13.0](docs/releases/v2.13.0.md) | Release candidate | Explore rounded Human and Machine maps, follow a selected ring and center it without losing zoom. |
 | [2.12.0](docs/releases/v2.12.0.md) | [Published Dec 24, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.12.0) | Download a verified Mac ZIP in Settings, follow installation steps in Finder and sync developer source separately. |
 | [2.11.0](docs/releases/v2.11.0.md) | [Published Dec 24, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.11.0) | Browse videos by subject, preview clips, save personal watch status and opinions, and undo a single watch removal. |
 | [2.10.2](docs/releases/v2.10.2.md) | [Published Dec 23, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.10.2) | Keep paths highlighted while exploring a compact map and restore keyboard focus after reading a note from List. |

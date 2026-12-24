@@ -32,6 +32,7 @@ export const initialGraph: GraphState = {
 }
 
 export interface GraphSession {
+  orbitPaused: boolean
   vaultId: string
   workspace: Workspace
   state: GraphState

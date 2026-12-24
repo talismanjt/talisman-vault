@@ -66,6 +66,7 @@
 .graph-context > :not(h2) { flex: none; }
 .graph-body { position: relative; display: flex; flex: 1; min-height: 0; }
 .graph-stage { position: relative; min-width: 0; flex: 1; background: var(--inset); }
+.graph-stage[inert] :is(.note-map-tools, .note-actions, .graph-route-tools, .note-map-hint) { visibility: hidden; }
 .graph-route-tools {
   position: absolute;
   top: 9px;
@@ -75,14 +76,6 @@
   background: var(--panel-solid);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-}
-.graph-stage .graph-legend {
-  position: absolute;
-  left: 14px;
-  bottom: 14px;
-  font-variant-numeric: tabular-nums;
-  background: var(--card);
-  border-color: var(--line);
 }
 .graph-list, .graph-empty { position: absolute; inset: 0; padding: 12px 20px; overflow: auto; }
 .graph-list h2 { font-size: 18px; padding-bottom: 8px; }
@@ -136,7 +129,7 @@
 .graph-choices { max-height: 32dvh; overflow: auto; padding: 6px; }
 .graph-endpoint > strong { display: block; margin-bottom: 4px; }
 .graph-swatches li { display: flex; align-items: center; gap: 8px; }
-.graph-swatches i { height: 10px; width: 10px; border-radius: 50%; }
+.graph-swatches i { height: 11px; width: 11px; flex: none; border: 2px solid; border-radius: 50%; }
 
 @container workspace (width < 930px) {
   .graph-toolbar > .button > span { display: none; }
@@ -165,5 +158,4 @@
 @container workspace (width < 390px) {
   .graph-toolbar { flex-wrap: wrap; }
   .graph-search { min-width: 145px; }
-  .graph-stage .graph-legend span { display: none; }
 }

@@ -16,6 +16,8 @@ Talisman Vault is a local Mac companion for Obsidian. Pick a focus, read the not
 
 ![Human Today shows a morning walk on Cedar Ridge, related field notes and a reading shelf against Emerald Peaks](docs/screenshots/today.png)
 
+**In development:** [2.13.0](docs/releases/v2.13.0.md) adds rounded knowledge maps for both workspaces. Select a ring to follow its links and press `C` to center it at your current zoom.
+
 ## What’s new in [2.12.0](https://github.com/talismanjt/talisman-vault/releases/tag/v2.12.0)
 
 Open **Settings → Update** to read release notes and download future updates without Git, Node.js or a GitHub account. You can cancel or retry a download. The app checks the ZIP’s size and SHA-256 checksum before you finish installation in Finder.

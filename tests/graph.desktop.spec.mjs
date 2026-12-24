@@ -36,9 +36,9 @@ async function launch(testBody, populate) {
     await page.setViewportSize(wide)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const button = name => page.getByRole('button', { name, exact: true })
-    const look = async (theme, surface, layout = 'sidebar') => {
+    const look = async (theme, surface, layout = 'sidebar', motion = 'off') => {
       await page.evaluate(prefs => localStorage.setItem('talisman-preferences-v1', JSON.stringify(prefs)),
-        { theme, surface, layout, motion: 'off', wallpaper: 'emerald' })
+        { theme, surface, layout, motion, wallpaper: 'emerald' })
       await page.reload()
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
     }
@@ -266,6 +266,156 @@ test('Keyboard List returns to the selected result on later pages in both worksp
     for (const directory of [human, project]) {
       await Promise.all(Array.from({ length: 25 }, (_, i) =>
         writeFile(join(vault, directory, `Field sample ${i}.md`), 'A sample from the trail.')))
+    }
+  })
+})
+
+test('Only the selected ring moves its markers; Center follows a drag and preserves zoom', async () => {
+  await launch(async ({ page, canvas, button, look, desktop, capture }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await look('dark', 'solid', 'sidebar', 'balanced')
+    await button('Knowledge graph').click()
+    // A battery-powered test machine would otherwise force Minimal.
+    await desktop.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows()[0]
+      win.webContents.send('window:material', { desktop: false, reduceTransparency: true, onBattery: false })
+      win.focus()
+    })
+    const orbit = page.locator('.note-orbit')
+    const state = () => orbit.evaluate(el => [...el.children].map(i => getComputedStyle(i, '::after').animationPlayState))
+    const offsets = () => orbit.evaluate(el => [...el.children].map(i => getComputedStyle(i, '::after').offsetDistance))
+    const position = () => orbit.evaluate(el => {
+      const matrix = new DOMMatrixReadOnly(getComputedStyle(el).transform)
+      return [Math.round(matrix.e), Math.round(matrix.f)]
+    })
+    await expect(orbit).toHaveAttribute('data-visible', 'false')
+    const search = page.getByRole('searchbox', { name: /Search Human notes/ })
+    await search.fill('Fern hollow')
+    await search.press('Enter')
+    await expect(orbit).toHaveAttribute('data-visible', 'true')
+    await expect(orbit).toHaveCSS('pointer-events', 'none')
+    await expect.poll(state).toEqual(['running', 'running'])
+    const start = await offsets()
+    await expect.poll(offsets).not.toEqual(start)
+    await button('Pause orbit').click()
+    await expect.poll(state).toEqual(['paused', 'paused'])
+    await capture('Fern hollow')
+    await page.getByRole('radio', { name: 'List', exact: true }).click()
+    await page.getByRole('radio', { name: 'Map', exact: true }).click()
+    await expect(button('Resume orbit')).toBeVisible()
+    await expect.poll(state).toEqual(['paused', 'paused'])
+    await canvas.press('=')
+    for (let i = 0; i < 12; i++) await canvas.press('ArrowLeft')
+    await expect.poll(async () => (await position())[0]).toBeGreaterThan(1180)
+    const [edge, mid] = await position()
+    await canvas.hover({ position: { x: edge, y: mid } })
+    await expect(canvas).toHaveAttribute('data-hover', 'true')
+    expect(await position()).toEqual([edge, mid])
+    await canvas.click({ position: { x: edge, y: mid } })
+    await expect(page.locator('#graph-heading')).toHaveText('Fern hollow')
+    await expect.poll(async () => (await position())[0]).toBeLessThan((await canvas.boundingBox()).width - 30)
+    await button('Fit').click()
+    await button('Center').click()
+    await capture('Fern restored')
+    const fixed = await position()
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
+    await expect(canvas).toHaveCSS('background-color', 'rgb(255, 253, 247)')
+    await capture('Fern light')
+    expect(await position()).toEqual(fixed)
+    await button('Resume orbit').click()
+    await expect.poll(state).toEqual(['running', 'running'])
+    await page.locator('.shell').evaluate(el => { el.dataset.inactive = 'true' })
+    await expect.poll(state).toEqual(['paused', 'paused'])
+    await page.locator('.shell').evaluate(el => { el.dataset.inactive = 'false' })
+    await expect.poll(state).toEqual(['running', 'running'])
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect.poll(() => orbit.evaluate(el => [...el.children].map(i =>
+      getComputedStyle(i, '::after').animationName))).toEqual(['none', 'none'])
+    await expect(orbit).toHaveAttribute('data-visible', 'true')
+    await expect(button('Pause orbit')).toBeHidden()
+    await page.setViewportSize(compact)
+    await capture('Fern compact')
+    const drawer = await page.locator('.graph-drawer').boundingBox()
+    expect((await canvas.boundingBox()).x + (await position())[0] + 32).toBeLessThan(drawer.x)
+    await button('Close graph panel').click()
+    await canvas.press('=')
+    await canvas.press('c')
+    await capture('Fern centered')
+    const box = await canvas.boundingBox()
+    const [x, y] = await position()
+    expect(Math.abs(x - box.width / 2)).toBeLessThan(2)
+    await page.mouse.move(box.x + x, box.y + y)
+    await page.mouse.down()
+    await page.mouse.move(box.x + x + 46, box.y + y - 25, { steps: 4 })
+    await page.mouse.up()
+    await expect.poll(position).toEqual([x + 46, y - 25])
+    await button('Center').click()
+    await expect.poll(position).toEqual([x, y])
+    await expect(page.locator('.map-zoom')).toContainText('140%')
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect.poll(state).toEqual(['running', 'running'])
+    for (let i = 0; i < 9; i++) await canvas.press('ArrowLeft')
+    await expect(orbit).toHaveAttribute('data-visible', 'false')
+    await expect.poll(state).toEqual(['paused', 'paused'])
+    await canvas.press('z')
+    await expect(orbit).toHaveAttribute('data-visible', 'true')
+    await button('Clear selection').click()
+    await expect(canvas).toBeFocused()
+    await expect(orbit).toHaveAttribute('data-visible', 'false')
+    await look('dark', 'desktop', 'island', 'off')
+    await button('Knowledge graph').click()
+    await search.fill('Fern hollow')
+    await search.press('Enter')
+    await expect(orbit).toHaveAttribute('data-visible', 'true')
+    await expect(button('Pause orbit')).toBeHidden()
+    console.log('Graph surface with Desktop Glass requested:', await page.locator('.shell').getAttribute('data-surface'))
+    await capture('Fern island')
+  })
+})
+
+test('Both workspaces: dense linked overviews, theme, compact controls and legend', async () => {
+  test.setTimeout(60000)
+  await launch(async ({ page, canvas, button, look, capture }) => {
+    for (const theme of ['dark', 'light']) {
+      await look(theme, theme === 'dark' ? 'illustrated' : 'solid')
+      for (const workspace of ['Human', 'Machine']) {
+        await button(workspace).click()
+        await button('Knowledge graph').click()
+        await expect(page.getByRole('searchbox', { name: `Search ${workspace} notes by title or path` })).toBeVisible()
+        await expect(page.locator('.graph-legend')).toHaveText(/3\d\d notes/)
+        const search = page.getByRole('searchbox', { name: `Search ${workspace} notes by title or path` })
+        await search.fill(`${workspace} station 14`)
+        await search.press('Enter')
+        await expect(page.getByRole('complementary')).toContainText(`${workspace} station 13`)
+        await button('Back in graph').click()
+        for (const size of [wide, compact]) {
+          await page.setViewportSize(size)
+          await capture(`${workspace} ${theme} ${size.width}`)
+          await expect(canvas).toBeInViewport({ ratio: 1 })
+          for (const name of ['Fit', 'Center', 'Zoom in', 'Zoom out', 'Legend']) {
+            await expect(button(name)).toBeInViewport({ ratio: 1 })
+          }
+        }
+        await button('Legend').press('Enter')
+        await expect(page.locator('.graph-swatches li').first()).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(button('Legend')).toBeFocused()
+        await page.setViewportSize(wide)
+      }
+    }
+  }, async vault => {
+    for (let group = 0; group < 4; group++) {
+      const folder = `01 Machine/Projects/Survey ${group}`
+      await mkdir(join(vault, folder))
+      await writeFile(join(vault, folder, 'Context.md'), `# Survey ${group}`)
+      for (const dir of [human, folder]) {
+        const prefix = dir === human ? 'Human station' : 'Machine station'
+        await Promise.all(Array.from({ length: 80 }, (_, i) => {
+          const n = group * 80 + i
+          const links = i % 16 ? `[[${prefix} ${n - 1}]] [[${prefix} ${n - i % 16}]]` : ''
+          return writeFile(join(vault, dir, `${prefix} ${n}.md`), `---\ntags: [survey-${group}]\n---\n${links}`)
+        }))
+      }
     }
   })
 })
