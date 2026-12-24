@@ -5,36 +5,34 @@
 <h1 align="center">Talisman Vault</h1>
 <p align="center"><strong>Find the note. Remember the idea. Plan the next step.</strong></p>
 <p align="center">
-  <a href="https://github.com/talismanjt/talisman-vault/releases/latest"><img src="docs/marketing/release.svg" alt="Latest public release: v2.14.0" /></a>
+  <a href="https://github.com/talismanjt/talisman-vault/releases/latest"><img src="docs/marketing/release.svg" alt="Latest public release: v2.16.0" /></a>
   <img src="docs/marketing/platform.svg" alt="macOS · Apple silicon" />
   <a href="LICENSE"><img src="docs/marketing/license.svg" alt="License: MIT" /></a>
 </p>
 
-**[Download 2.14.0 for Mac · Apple silicon](https://github.com/talismanjt/talisman-vault/releases/download/v2.14.0/Talisman-Vault-2.14.0-mac-arm64.zip)** · [Quick start](#quick-start) · [Product tour](docs/Tour.md) · [Help](docs/Help.md) · [Changelog](CHANGELOG.md)
+**[Download 2.16.0 for Mac · Apple silicon](https://github.com/talismanjt/talisman-vault/releases/download/v2.16.0/Talisman-Vault-2.16.0-mac-arm64.zip)** · **[Download the Obsidian starter](https://github.com/talismanjt/talisman-vault/releases/download/v2.16.0/Talisman-Starter-2.16.0.zip)**
+
+[Quick start](#quick-start) · [Product tour](docs/Tour.md) · [Help](docs/Help.md) · [Changelog](CHANGELOG.md)
 
 Talisman Vault is an open-source Mac companion for Obsidian. Use **Human** for reading, learning and personal plans. Switch to **Machine** to see project tasks, decisions and progress. Your original Human notes stay read-only. Planner saves separate Markdown files you can inspect in Obsidian.
 
-**New here?** [Try the fictional Lantern Bay vault](docs/Starter.md) in a separate folder. Open it in Obsidian, Talisman Vault or both. You can explore the notes without a plugin, account or AI service.
+**New here?** Choose **Try a starter vault** in the Mac app, or open the [13 fictional Lantern Bay notes](docs/Starter.md) in Obsidian. The starter works in its own folder without a plugin, account or AI service.
 
 ![Human Today in 2.16.0 offers the Lantern Bay starter guide, a thought capture shortcut and a book to resume](docs/screenshots/lantern-today.png)
 
-## Choose your version
-
-**[Public Mac download · 2.14.0](https://github.com/talismanjt/talisman-vault/releases/tag/v2.14.0)** includes the full dashboards, Library, Learning, Videos, knowledge maps, Planner and [Coding Projects](docs/Help.md#check-project-progress). Use **Settings → Update** for verified downloads.
-
-**[Source preview · 2.16.0](docs/releases/v2.16.0.md)** adds the features below. [Build this checkout](#build-from-source) to try them. The public 2.14.0 ZIP predates these changes.
+## What’s new in 2.16.0
 
 - **Today** suggests one action with its reason and source. Choose **Full dashboard** any time.
 - **Search** with `⌘K` for a phrase inside a note, or type `>` to find an action.
 - **[Memory](docs/Help.md#capture-and-review-thoughts)** saves thoughts on this Mac. Press `⌘⇧M` or save a passage from a note and come back to it tomorrow.
-- **[Planner and Kanban](docs/releases/v2.15.0.md)** include the 2.15.0 changes: add a card in a lane, open its Markdown file and undo a move. Machine Kanban can create project tasks.
+- **[Planner and Kanban](docs/releases/v2.15.0.md)** let you add a card in a lane, open its Markdown file and undo a move. Machine Kanban can create project tasks.
 - **[OpenCode and MCP](docs/OpenCode.md)** can use a short, cited handoff from one Machine project. Review the text, then copy it or explicitly share a read-only snapshot.
 
 ## Quick start
 
-1. **Get the app.** On an Apple silicon Mac, download the macOS ZIP and compare its SHA-256 checksum with the [release notes](https://github.com/talismanjt/talisman-vault/releases/tag/v2.14.0). Unzip it and move **Talisman Vault.app** into Applications. The app bundles Electron. Builds are ad hoc signed and lack Apple notarization.
-2. **Choose a vault.** Select **Connect vault** and choose the folder containing `00 Human` and `01 Machine`. To try a sample, use a separate [copy of the starter](docs/Starter.md). In 2.16.0, **Try a starter vault** makes the copy for you.
-3. **Find a note.** In **Human → Library**, open **West wall at dusk** in the starter or choose your own note. Choose **Plan a follow-up**, schedule a day and open **Planner → Week**.
+1. **Get the app.** On an Apple silicon Mac, compare the app ZIP’s SHA-256 checksum with the [published checksums](https://github.com/talismanjt/talisman-vault/releases/tag/v2.16.0). Unzip it and move **Talisman Vault.app** into Applications. Builds are ad hoc signed and lack Apple notarization.
+2. **Choose a vault.** Select **Try a starter vault** and choose a folder outside your existing vaults. The app includes the sample. To use your own notes, select **Connect vault** and choose the folder containing `00 Human` and `01 Machine`.
+3. **Find a passage.** In the starter’s Human workspace, press `⌘K` and search for `amber sundials`. Open **West wall at dusk**. Select a sentence and choose **Save to Memory**, or **Plan a follow-up** to schedule it.
 
 > **Upgrading from 2.4.0?** If automatic installation is enabled, 2.4.0 can install the next release without asking. Choose **Settings → Update → Off** in 2.4.0 to decide when to upgrade. Newer releases change automatic installation to checks only and keep Off unchanged. [Upgrade guide](docs/Help.md#install-and-update)
 

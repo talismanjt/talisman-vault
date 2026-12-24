@@ -4,7 +4,7 @@
 
 ## Find a passage in Lantern Bay
 
-**Talisman Vault 2.16.0.** [Open the fictional starter](Starter.md). You remember a comparison to sundials, but you’ve forgotten the note’s title. Press `⌘K` and type `"amber sundials"`. The result shows the sentence and the path to **West wall at dusk**.
+**Talisman Vault 2.16.0.** Choose **Try a starter vault** in the app or [open the same notes in Obsidian](Starter.md). You remember a comparison to sundials, but you’ve forgotten the note’s title. In Talisman, press `⌘K` and type `"amber sundials"`. The result shows the sentence and the path to **West wall at dusk**.
 
 ![Compact search highlighting amber sundials in a single Human note and showing its source](screenshots/lantern-search.png)
 
@@ -72,4 +72,4 @@ On a larger display, compare the same board in light and dark. These examples us
 
 Start with a note you already care about. Choose one small follow-up, give it a time, then close the card. When you return, the link takes you back to the reason you made it.
 
-[Quick start](../README.md#quick-start) · [Coding Projects](Help.md#check-project-progress) · [Read the guide](Help.md) · [What’s new](https://github.com/talismanjt/talisman-vault/releases/tag/v2.14.0) · [Social preview](marketing/social.png)
+[Quick start](../README.md#quick-start) · [Coding Projects](Help.md#check-project-progress) · [Read the guide](Help.md) · [What’s new](https://github.com/talismanjt/talisman-vault/releases/tag/v2.16.0) · [Social preview](marketing/social.png)

@@ -6,13 +6,11 @@ Check **Settings → About** for the version you run. Bundled notes include loca
 
 **Upgrading from 2.4.0?** If you enabled automatic installation, 2.4.0 can install a newer stable release without asking again. Choose **Settings → Update → Off** before the upgrade if you want to decide when to install. Starting with 2.4.1, automatic checks only report updates.
 
-## From 2.15.0 to 2.16.0
+## From 2.14.0 to 2.16.0
 
-The [2.16.0 candidate](docs/releases/v2.16.0.md) adds a simpler Today, private Memory, passage search, the fictional Lantern Bay starter and optional, reviewed project handoffs for OpenCode. Both this build and 2.15.0 are local candidates.
+[2.16.0](https://github.com/talismanjt/talisman-vault/releases/tag/v2.16.0) adds a simpler Today, private Memory, passage search and optional, reviewed project handoffs for OpenCode. Try the [Lantern Bay starter](docs/Starter.md) in the app or as a standalone Obsidian vault.
 
-## From 2.14.0 to 2.15.0
-
-The [2.15.0 candidate](docs/releases/v2.15.0.md) adds quick entry, checklist controls and direct links to the saved Planner files in both workspaces. Machine Kanban can create project task notes, update their status and index, and undo the latest move.
+This release also includes [2.15.0’s board changes](docs/releases/v2.15.0.md). Both Planners have quick entry, checklists and links to saved files. Machine Kanban can create project task notes, update their status and index, and undo the latest move.
 
 ## From 2.12.0 to 2.14.0
 
@@ -40,7 +38,7 @@ Original release ZIPs record the public releases known when they were built. Abo
 
 | Version and notes | Availability | Highlights |
 | --- | --- | --- |
-| [2.16.0](docs/releases/v2.16.0.md) | Release candidate | Choose a next step on Today, remember a thought locally, search passages and share reviewed project briefs. Includes a separate starter vault. |
+| [2.16.0](docs/releases/v2.16.0.md) | [Published Dec 24, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.16.0) | Choose a next step on Today, remember a thought locally, search passages and share reviewed project briefs. Includes a separate starter vault. |
 | [2.15.0](docs/releases/v2.15.0.md) | Local build | Add Planner cards in a lane, open the saved Markdown, and create or move Machine project tasks with conflict checks and Undo. |
 | [2.14.0](docs/releases/v2.14.0.md) | [Published Dec 24, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.14.0) | Browse coding projects, link or create project context and switch between Kanban and To-dos. |
 | [2.13.0](docs/releases/v2.13.0.md) | [Published Dec 24, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.13.0) | Explore rounded Human and Machine maps, follow a selected ring and center it without losing zoom. |
