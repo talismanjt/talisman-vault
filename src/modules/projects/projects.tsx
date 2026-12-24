@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import type { CodingProjectInput, PlannerProject, VaultSnapshot } from '../../../shared/contracts.js'
 import { AddProject } from './add-project'
+import { Handoff } from './handoff'
 import './projects.css'
 
 export interface ProjectsProps {
@@ -76,6 +77,7 @@ export function Projects({ snapshot, project, onFilter, onShowBoard, onAdd }: Pr
           </NativeSelect>
         </label>
         <Button onClick={() => open(project)}>Open Kanban <ArrowRight /></Button>
+        <Handoff snapshot={snapshot} project={project} />
       </div>
       <AddProject key={snapshot.vaultId} vaultId={snapshot.vaultId} rows={rows} onOpen={open} onAdd={onAdd} />
     </div>

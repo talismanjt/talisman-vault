@@ -1,4 +1,4 @@
-import { Activity, BookOpen, CalendarDays, Columns3, FolderOpen, Folders, GraduationCap, ListTodo, Network, PanelLeftClose, PanelLeftOpen, RefreshCw, Search, Settings, UserRound, Workflow, Bot, Video } from 'lucide-react'
+import { Activity, BookOpen, CalendarDays, Columns3, FolderOpen, Folders, GraduationCap, ListTodo, Network, NotebookPen, PanelLeftClose, PanelLeftOpen, RefreshCw, Search, Settings, UserRound, Workflow, Bot, Video } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type Ref, type ReactNode } from 'react'
 import type { AppearancePreferences, VaultSnapshot } from '../../../shared/contracts.js'
 import { pageLabels, type Page, type View, type Workspace } from '@/lib/workspace'
@@ -9,6 +9,7 @@ import './shell-appearance.css'
 
 const pageIcons = {
   today: CalendarDays,
+  memory: NotebookPen,
   kanban: Columns3,
   library: BookOpen,
   learning: GraduationCap,
@@ -90,8 +91,8 @@ export function Shell({
     }
   }, [illustrated, motion, depth])
   const pages: Page[] = view.workspace === 'Machine'
-    ? ['today', 'kanban', 'planner', 'projects', 'library', 'health', 'operations', 'graph', 'settings']
-    : ['today', 'planner', 'youtube', 'library', 'learning', 'graph', 'settings']
+    ? ['today', 'memory', 'kanban', 'planner', 'projects', 'library', 'health', 'operations', 'graph', 'settings']
+    : ['today', 'memory', 'planner', 'youtube', 'library', 'learning', 'graph', 'settings']
 
   useLayoutEffect(() => {
     // Radix portals render under body, so theme and motion belong on the document root.

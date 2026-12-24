@@ -56,6 +56,9 @@
 .settings-updates .settings-values dd { margin-inline-start: auto; }
 .settings-updates .button { max-width: 100%; }
 .settings .button[aria-disabled="true"] { opacity: .6; cursor: not-allowed; }
+.settings-shares li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding-block: 10px; border-top: 1px solid var(--line); }
+.settings-shares li > div { min-width: 0; overflow-wrap: anywhere; }
+.settings-shares small { display: block; }
 .settings-updates h3 { font: 700 1.05rem/1.35 var(--heading-font); }
 .settings-release-notes, .settings-install { display: grid; gap: 6px; min-width: 0; padding: 12px; border-radius: 8px; background: var(--card-solid); border: 1px solid var(--line); }
 .settings-release-notes p { white-space: pre-wrap; unicode-bidi: plaintext; max-height: 9.5em; overflow: auto; padding-inline-end: 6px; user-select: text; }

@@ -23,6 +23,7 @@ test('a local preview requires a click, can be hidden, and never loads a remote 
     const requests = []
     page.on('request', request => { if (request.url().includes('invalid.example')) requests.push(request.url()) })
     await page.getByRole('button', { name: 'Connect vault' }).press('Enter')
+    await page.getByRole('button', { name: 'Full dashboard' }).press('Enter')
     await page.getByRole('button', { name: 'Read Practice book in Library' }).press('Enter')
     const reader = page.getByRole('region', { name: 'Note preview' })
     await expect(reader).toContainText('Remote · Image unavailable here')

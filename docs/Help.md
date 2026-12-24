@@ -4,6 +4,7 @@
 
 - [Connect your vault](#connect-your-vault)
 - [Choose a focus and find a note](#choose-a-focus-and-find-a-note)
+- [Capture and review thoughts](#capture-and-review-thoughts)
 - [Read and edit in Obsidian](#read-and-edit-in-obsidian)
 - [Log a reading session](#log-a-reading-session)
 - [Plan a follow-up](#plan-a-follow-up)
@@ -11,6 +12,7 @@
 - [Review and undo changes](#review-and-undo-changes)
 - [Explore the knowledge graph](#explore-the-knowledge-graph)
 - [Check project progress](#check-project-progress)
+- [Share a project handoff](#share-a-project-handoff)
 - [Manage videos and watch history](#manage-videos-and-watch-history)
 - [Back up and recover](#back-up-and-recover)
 - [Adjust appearance and privacy](#adjust-appearance-and-privacy)
@@ -20,19 +22,32 @@
 
 ## Connect your vault
 
-1. Make sure your Obsidian vault contains both `00 Human` and `01 Machine` at its top level. To try the app first, create a separate test vault with those folders and a sample Markdown note in `00 Human`.
-2. Open Talisman Vault and choose **Connect vault**. Select the folder that contains both folders.
-3. Open **Human → Library** and find the note. An empty Today page is normal until you add work or reading material.
+1. To use your own vault, check that it contains `00 Human` and `01 Machine` at its top level. Choose **Connect vault** and select the folder containing both.
+2. To explore fictional notes instead, choose **Try a starter vault** on the welcome screen or in **Settings → Vault & Sync**. Pick a private folder outside any vault. Talisman creates and connects to a new `Talisman Starter` folder. If it already exists, connect to that copy or choose another parent.
+3. In the starter, open **Human → Today → Read note**. Follow **West wall at dusk**. Switch to **Machine → Today** to see the field test. In Obsidian, use **Open folder as vault** on the same copy.
 
 The app leaves original Human notes untouched. It saves editable Planner cards as separate Markdown files in `01 Machine/Planner`. If you chose the wrong folder, open **Settings → Vault & Sync → Choose vault**. Back up your vault before making changes.
 
 ## Choose a focus and find a note
 
-- **Human → Today** shows your daily focus, reading and reviews. Reveal a review answer before grading it. Grades and the next practice date stay on this Mac.
-- **Machine → Today** shows dated work and the records behind it. Change the date to inspect a different day.
-- Press `⌘K` to search indexed content. Open a result to see its source. Press `Esc` to dismiss search.
+- **Today** leads with a suggested action, its reason and source. Look below it to resume recent work. Choose **Full dashboard** for the expanded view or **Simple view** to switch back. Each workspace remembers your choice for this vault.
+- In the full **Human** dashboard, browse reading and topics or reveal a review answer before grading it. In the full **Machine** dashboard, change the date to inspect work and the records behind it.
+- Press `⌘K` to search this workspace. Try `"amber sundials"` in the starter. Use double quotes for a phrase, or type `>` for actions such as `> review`. Search checks titles, paths, details and indexed text locally.
+- Press `Enter` for the first match or use the arrow keys to choose one. **Show more results** reveals another 30. From a note, **Back to search** restores the query and your place. Press `Esc` to dismiss search.
+- Choose **Include Machine notes** or **Include Human notes** to widen this search. Opening a match switches to its workspace. The other workspace’s private thoughts and Planner cards stay out of the results.
 - Press `⌘N` to capture a card in the current workspace. Press `⌘,` for Settings. You can read this guide in **About** even with no vault connected.
 - In Settings, use Up and Down when the sections run down the side. Use Left and Right when they run across the top. Home and End jump to the first and last sections.
+
+## Capture and review thoughts
+
+1. Press `⌘⇧M` or choose **Capture thought**. Type what you want to remember and press `⌘Enter` or **Save thought**. If saving fails, keep the window open while you retry or copy your draft somewhere safe.
+2. To remember a source, open a note and choose **Save to Memory**. Select text in the preview first or start with the matching passage or title. Check the text and path. **Remove link** saves just the thought.
+3. In **Memory → Review**, choose **Keep** to file it under **Kept** or **Tomorrow** to put it under **Later** until this time tomorrow. **Review again** brings it back now. Search **All saved** by text or source.
+4. On a thought linked to a Human note or Machine project note, choose **Plan a follow-up**. Check the source and heading in the draft. Saving writes a new card to Machine. Private thought text stays out of the draft.
+
+Memory stores up to 2,000 thoughts per workspace and 4,000 characters per thought. **Delete thought** permanently removes that entry. The source stays intact. If a source moves, the thought keeps its saved text and original path.
+
+Thoughts are plain text in this Mac’s app profile, separate for each workspace and vault location. Moving or renaming the vault can make its Memory appear empty. Reconnect at the original location to recover access. Protect your account and back up the profile separately. Never put credentials in Memory.
 
 ## Read and edit in Obsidian
 
@@ -44,7 +59,7 @@ Create new Human notes in Obsidian. Refresh the index after saving. Previews sup
 
 ## Log a reading session
 
-1. Open **Human → Learning**. Choose a book or open **All logs** to browse every session. In Today, choosing a book title opens its history. In Library, choose **Open in Learning** from a book preview.
+1. Open **Human → Learning**. Choose a book or open **All logs** to browse every session. From Today, **Continue reading** opens the book’s history. In Library, choose **Open in Learning** from a book preview.
 2. Choose **Log reading in Obsidian**. This opens the selected book. In editing mode, press `⌘⇧J` if assigned to **Daily Reading**, or run your configured Daily Reading command. Enter pages and reflections in the new note. Save it in Obsidian. Set book status yourself.
 3. Return to Learning. Choose **View log** when a new linked note appears. Use **Check again** if the file is still syncing. To revise a previous session, use its **Edit in Obsidian** action.
 
@@ -114,6 +129,17 @@ If a save stops, refresh and check both folders first. For an incomplete new pro
 
 The board cannot delete project tasks or run workflows. Use [Plan a follow-up](#plan-a-follow-up) to track your own action separately.
 
+## Share a project handoff
+
+1. Open **Machine → Projects → Prepare handoff**. Choose a project. For a shorter brief, try **Purpose and first task**. Review the exact Markdown and source paths. Uncheck excerpts that contain personal details, secrets or irrelevant context. Automatic filters can miss sensitive text.
+2. For a one-time handoff, choose **Copy brief**. Paste it into a trusted tool. The system clipboard may sync or retain history. Copying alone creates no MCP snapshot.
+3. For repeated access, choose **Share with MCP** and confirm. Open **Connect OpenCode V2** and choose **Copy OpenCode config**. Merge the server entry into `mcp.servers` in a trusted project’s `opencode.jsonc`. Check that Node.js 22 or 24 is available to OpenCode, then use `opencode mcp list` to check the connection.
+4. Ask OpenCode to use `search_briefs` for a project and `get_brief` for one result. Treat returned text as reference material. The helper reads every snapshot you share for the configured vault, including future exports. It cannot open the vault or your private Memory. OpenCode may use other tools or send text to a model provider.
+
+Changes to notes stay out of a shared snapshot until you choose **Replace shared snapshot** and confirm. Replacement invalidates the previous ID. If a source changed before copying or sharing, refresh the vault and review a new preview.
+
+Choose **Stop sharing** for a project to stop new reads. Even with a disconnected vault, open **Settings → Vault & Sync → Review shared snapshots**. Match the short vault ID to the start of the folder name in the configuration. If a store is unavailable, disable the client connection and check the profile. Switching vaults or disconnecting a client leaves saved snapshots in place. Revocation cannot remove copies already received.
+
 ## Manage videos and watch history
 
 In **Human → Videos**, choose a subject or sort by **Type**. **All** includes clips with no matching subject. Use **Filters** to search the original tags or narrow by creator, watch dates, summary or personal status. Under **More video options** (⋯) you can manage thumbnails, revisit history and summary requests. A revisit or summary request records your intent only.
@@ -134,7 +160,9 @@ Human notes, bookmarks, summaries and your YouTube account history stay intact. 
 2. Review the verified ZIP and file counts. Optional daily or weekly backups need your confirmation and an open app.
 3. Select the backup you want, choose **Recover backup**, then confirm a separate destination. Inspect the recovered files before copying anything back.
 
-**ZIP files are unencrypted.** Keep a separate full backup. The app excludes hidden recovery data, raw watch history JSON, credential-like files and generated caches. If a scheduled backup fails, check the destination and free space, run a manual backup and re-enable the schedule.
+**ZIP files are unencrypted.** Keep a separate full backup. The app excludes hidden recovery data, raw watch history JSON, credential-like files and generated caches. Private Memory and shared snapshots live in the app profile outside vault backups. Restoring an old profile can also restore old shares. Review sharing before reconnecting a client.
+
+If a scheduled backup fails, check the destination and free space, run a manual backup and re-enable the schedule.
 
 ## Adjust appearance and privacy
 

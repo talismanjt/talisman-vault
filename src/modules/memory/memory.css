@@ -1,0 +1,50 @@
+.memory-view, .thought-list, .thought-list article, .thought-editor, .thought-editor form, .thought-editor label,
+.memory-empty, .thought-citation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.memory-view { max-width: 1000px; }
+.memory-tools, .thought-controls, .thought-list header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.memory-tools .search-control { flex: 1 1 230px; }
+.memory-tools [role="status"] { margin-inline-start: auto; }
+.memory-empty, .thought-list article {
+  padding: clamp(14px, 2cqi, 24px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.memory-empty { padding-block: clamp(24px, 6cqi, 64px); text-align: center; justify-items: center; }
+.memory-empty p { max-width: 50ch; color: var(--muted); }
+.memory-empty > svg { color: var(--primary); }
+.memory-empty h2, .thought-editor h2 { font-size: 21px; line-height: 1.2; }
+.thought-list article[data-match="true"] { border-color: var(--primary); }
+.thought-text { white-space: pre-wrap; font-size: 17px; line-height: 1.52; max-width: 76ch; }
+.thought-state { color: var(--primary); font-size: 14px; font-weight: 640; }
+.thought-state[data-due=true] { color: var(--saddle); }
+.thought-citation { gap: 4px; justify-items: start; border-left: 2px solid var(--line); padding-inline-start: 12px; color: var(--muted); }
+.thought-citation .button-link { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; gap: 6px; text-align: left; }
+.thought-citation svg { width: 15px; height: 15px; flex: none; }
+.thought-controls { gap: 6px; }
+.thought-list .thought-controls .button-ghost:first-of-type,
+.thought-list .thought-controls .button:not(.button-ghost) + .button-ghost { margin-inline-start: auto; }
+.thought-editor .thought-controls { justify-content: end; }
+.thought-editor .thought-controls small { margin-inline-end: auto; }
+.thought-editor > p { color: var(--muted); }
+.thought-editor label { gap: 6px; }
+.thought-editor textarea { min-height: 100px; resize: vertical; }
+.memory-notice { flex-wrap: wrap; }
+.memory-notice .button-ghost { margin-inline-start: auto; }
+@media (max-width: 1119px) {
+  .memory-area.has-inspector .work-content { display: none; }
+}
+@media (min-width: 1120px) {
+  .work-area.memory-area.has-inspector { grid-template-columns: minmax(320px, 1fr) minmax(0, 1.2fr); }
+}

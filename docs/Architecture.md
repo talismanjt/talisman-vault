@@ -1,5 +1,21 @@
 # Architecture
 
+## Today, search and Memory
+
+`SimpleToday` reuses the Planner projection and local calendar day. It ranks actionable goals and deadlines, current Machine tasks, active cards, reviews and recent sources. It deduplicates by source and skips a locked Planner. Full dashboards load on demand. The mode preference is scoped to the vault and workspace.
+
+`shared/recall.ts` builds an in-memory search index on first use. The workspace supplies eligible documents, cards and thoughts. Expanding the search adds eligible records from the other workspace while keeping its thoughts and personal cards out. The return position includes the original workspace, query, scope, limit and result identity. Ambiguous headings fall back to the note.
+
+`electron/profile-memory.ts` keeps plain JSON under `memory/<vaultId>/<workspace>.json` in the canonical app profile. The ID derives from the vault path. The store checks ownership, permissions, file identity, schema, size and revisions. It serializes local changes and publishes a complete staged file. It provides no encryption or cloud sync. A source reference carries a relative note path and an optional heading or block. Planner can use that reference without copying the thought.
+
+## Starter and project sharing
+
+`electron/starter.ts` verifies the 13 packaged Markdown files by path and digest before creating a new `Talisman Starter` folder. A collision stops creation. On failure, cleanup checks file identity and contents before removing an example. A partial directory may remain for manual review.
+
+`shared/handoff.ts` selects a single indexed Machine project’s purpose, open tasks and dated records. `electron/briefs.ts` reconstructs the selected Markdown from a fresh Machine inventory before clipboard copy or confirmed export. Clipboard use is independent of the export store.
+
+The separate `project-briefs/<vaultId>/briefs.json` contains only confirmed snapshots. `integrations/talisman-briefs.mjs` is a standalone Node stdio process. It reopens and validates that one file for each tool call. A replacement changes the snapshot ID. Settings requests metadata across stores only on demand and can revoke one ID without opening its vault. See [OpenCode](OpenCode.md) for client permissions and retention.
+
 ## Coding projects
 
 `electron/projects.ts` resolves `kind: coding-project` shortcuts in `01 Machine/Coding Projects/` against indexed project folders and their full Context links. A shortcut adds membership to the existing project. Kanban, To-dos and Planner reference the same ordered notes. The Machine board remembers explicit choices by vault; a direct task jump temporarily reveals the task's owner.
@@ -87,7 +103,7 @@ The active path depends on the endpoints and visible notes, independently of the
 
 Planner stores a reading position per vault and workspace. It matches the active filters and view before restoring the lane, vertical offset and visible item. Temporary Today and capture sessions bypass that preference. Bulk selections, dialogs and drafts remain in memory.
 
-For optional Machine graph evidence, the inventory retains Graphify-compatible change checksums for project Markdown in the main process. Graphs have priority in the shared 16 MiB allowance. With remaining space, main reads a fixed project-local manifest of up to 512 KiB and compares its Markdown keys and checksums to the indexed files. This does not authenticate the graph or check non-Markdown inputs. Missing evidence cannot suppress a node.
+For optional Machine graph evidence, the inventory retains Graphify-compatible change checksums for project Markdown in the main process. Graphs have priority in the shared 16 MiB allowance. Each graph can contain up to 2 MiB, 2,000 nodes and 6,000 edges. With remaining space, main reads a fixed project-local manifest of up to 512 KiB and compares its Markdown keys and checksums to the indexed files. This does not authenticate the graph or check non-Markdown inputs. Missing evidence cannot suppress a node.
 
 Following a card’s same-workspace link opens the reader beside the existing board. Closing it returns focus to the source button. A book with a unique title can show notes from its matching Reading Logs subfolder. The reader only loads images on request. Main requires a literal indexed embed, a same-owner path and a supported static PNG, JPEG or WebP header. Limits are 4 MiB, 8,192 pixels on either axis and 16 megapixels total.
 

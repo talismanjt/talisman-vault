@@ -89,6 +89,7 @@ test('link, create, refresh, and revisit a coding project without moving tasks o
     await button(page, 'Projects').click()
     await expect(picker(page)).toHaveValue('Example App')
     await button(page, 'Today').click()
+    await button(page, 'Full dashboard').click()
     await page.getByRole('button', { name: /(?:\d+ on|View) Kanban/ }).click()
     await expect(picker(page)).toHaveValue('')
     await expect(page.locator('.board .task-card')).toHaveCount(4)

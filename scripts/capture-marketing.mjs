@@ -92,6 +92,7 @@ async function gallery(desktop, vault) {
 
   await appearance('dark')
   await button('Connect vault').click()
+  await button('Full dashboard').click()
   await expect(page.locator('.daily-banner')).toContainText(fieldTrip)
   await page.evaluate(async () => {
     const { vaultId } = await window.vault.snapshot()

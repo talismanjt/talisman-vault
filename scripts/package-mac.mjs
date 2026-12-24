@@ -1,7 +1,8 @@
 import { packager } from '@electron/packager'
 import { execFileSync } from 'node:child_process'
 import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { readStarterFiles } from '../dist/main/electron/starter.js'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 
@@ -58,6 +59,13 @@ try {
 
   const source = join(stage, 'app')
   const licenses = join(stage, 'Licenses')
+  const starter = join(stage, 'starter-vault')
+  for (const [path, bytes] of await readStarterFiles(join(repo, 'starter-vault'))) {
+    const output = join(starter, path)
+    await mkdir(dirname(output), { recursive: true })
+    await writeFile(output, bytes, { flag: 'wx' })
+  }
+  const helper = join(repo, 'integrations', 'talisman-briefs.mjs')
   await mkdir(licenses)
   await cp(join(repo, 'LICENSE'), join(licenses, 'LICENSE'))
   await writeFile(join(licenses, 'Dependencies.txt'), await dependencyNotices())
@@ -99,7 +107,7 @@ try {
       await cp(join(buildPath, 'LICENSE'), join(licenses, 'Electron.txt'))
       await cp(join(buildPath, 'LICENSES.chromium.html'), join(licenses, 'Chromium.html'))
     }],
-    extraResource: licenses,
+    extraResource: [licenses, starter, helper],
     osxSign: {
       identity: '-',
       identityValidation: false,

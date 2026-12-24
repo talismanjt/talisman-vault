@@ -1,3 +1,5 @@
+import type { BriefChange, BriefState, MemoryChange, MemoryState, SharingReport } from './memory.js'
+
 export const taskStatuses = ['Next', 'Now', 'Blocked', 'Done'] as const
 export type TaskStatus = (typeof taskStatuses)[number]
 
@@ -50,6 +52,8 @@ export interface WorkflowSummary {
   lastRun: string | null
   steps?: string[]
 }
+
+export type StarterFailure = 'examples' | 'destination' | 'exists' | 'incomplete' | 'connect'
 
 export interface DailyBrief extends VaultNote {
   date: string
@@ -306,6 +310,13 @@ export interface VaultApi {
   onMaterialChange: (handler: (state: MaterialState) => void) => () => void
   snapshot(): Promise<VaultSnapshot | null>
   chooseVault(): Promise<VaultSnapshot | null>
+  createStarter(): Promise<VaultSnapshot | null | { starterError: StarterFailure }>
+  readMemory(vaultId: string, workspace: PlanningWorkspace): Promise<MemoryState>
+  changeMemory(vaultId: string, workspace: PlanningWorkspace, change: MemoryChange): Promise<MemoryState>
+  sharedBriefs(vaultId: string): Promise<BriefState>
+  changeBrief(vaultId: string, change: BriefChange): Promise<BriefState | 'copied' | null>
+  reviewSharing(): Promise<SharingReport>
+  stopSharing(vaultId: string, id: string): Promise<void>
   refresh(): Promise<VaultSnapshot | null>
   openNote(path: string, vaultId: string): Promise<void>
   openVault(vaultId: string): Promise<void>

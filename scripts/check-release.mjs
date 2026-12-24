@@ -12,7 +12,7 @@ const releases = (await readdir(root + 'docs/releases')).filter(name => name.end
 assert(releases.includes(`v${version}.md`), `Missing release notes for ${version}`)
 const files = [
   'README.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'SECURITY.md', 'DESIGN.md', 'AGENTS.md',
-  'docs/Help.md', 'docs/Tour.md', 'docs/Publishing.md', 'docs/Development.md', 'docs/Architecture.md',
+  'docs/Help.md', 'docs/Tour.md', 'docs/Publishing.md', 'docs/Development.md', 'docs/Architecture.md', 'docs/Starter.md', 'docs/OpenCode.md',
   ...releases.map(name => `docs/releases/${name}`),
 ]
 const docs = new Map(await Promise.all(files.map(async file => [file, (await read(file)).replaceAll('\r\n', '\n')])))

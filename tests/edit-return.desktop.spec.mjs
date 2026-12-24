@@ -19,6 +19,7 @@ test('Edit requests the indexed source, checks once on return and keeps the read
     await isolateServices(desktop, root)
     const button = name => page.getByRole('button', { name, exact: true })
     await button('Connect vault').press('Enter')
+    await button('Full dashboard').press('Enter')
     await button('Read Practice book in Library').press('Enter')
     const inspector = page.getByRole('complementary')
     await inspector.getByRole('button', { name: 'Source', exact: true }).press('Enter')

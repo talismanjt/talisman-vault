@@ -33,6 +33,18 @@ export function dailyPlan(records: PlanningRecord[], today: string) {
 
 const pathTitle = (path: string) => (path.split('/').at(-1) ?? path).replace(/\.md$/i, '')
 
+/** Keep the one-action view free of navigation links and completed steps. */
+export function nextStep(body: string) {
+  for (const raw of markdownProse(body.slice(0, 8_000)).split(/\r?\n/)) {
+    const line = raw.trim()
+    if (!line || /^(?:[-+*]\s+\[x\]|Updated:|Checkout:)/i.test(line) ||
+        !line.replace(/\[\[[^\]]+]]/g, '').replace(/[·|•\s]/g, '')) continue
+    const text = excerpt(line.replace(/^(?:[-+*]\s+(?:\[ \]\s+)?|\d+[.)]\s+)/, ''))
+    if (text) return text
+  }
+  return ''
+}
+
 export function excerpt(body: string) {
   const firstParagraph = markdownProse(body.slice(0, 8_000))
     .split(/\r?\n/)

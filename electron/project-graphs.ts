@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto'
 import type { ProjectGraph } from '../shared/contracts.js'
 
-const maxGraphBytes = 512 * 1024
-const maxGraphNodes = 500
-const maxGraphEdges = 1500
+// Graphify records headings as well as files. A few hundred project notes
+// can produce thousands of nodes. All projects still share vault.ts's 16 MiB.
+const maxGraphBytes = 2 * 1024 * 1024
+const maxGraphNodes = 2_000
+const maxGraphEdges = 6_000
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)

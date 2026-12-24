@@ -21,6 +21,7 @@ test('Today only applies extra tags after Save, and disconnecting leaves the sou
     const page = await desktop.firstWindow()
     await isolateServices(desktop, root)
     await page.getByRole('button', { name: 'Connect vault' }).click()
+    await page.getByRole('button', { name: 'Full dashboard' }).click()
     const coding = page.locator('.human-tidbit').filter({ has: page.getByRole('heading', { name: 'Coding', exact: true }) })
     const open = async () => {
       await page.getByText('Map tags to topics', { exact: true }).click()

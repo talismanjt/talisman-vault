@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { lstat, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { verifyBundle } from '../dist/main/electron/updates.js'
+import { readStarterFiles } from '../dist/main/electron/starter.js'
 
 assert.ok(process.versions.electron, 'Electron ASAR support is required')
 const app = process.argv[2]
@@ -13,6 +14,8 @@ await verifyBundle(app, { version: process.env.VERSION, commit: process.env.GITH
 
 const contents = join(app, 'Contents')
 const resources = join(contents, 'Resources')
+await readStarterFiles(join(resources, 'starter-vault'))
+assert.deepEqual(await readFile(join(resources, 'talisman-briefs.mjs')), await readFile('integrations/talisman-briefs.mjs'))
 const plist = key => execFileSync('/usr/bin/plutil', [
   '-extract', key, 'raw', '-o', '-', join(contents, 'Info.plist'),
 ], { encoding: 'utf8' }).trim()

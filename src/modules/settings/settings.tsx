@@ -15,6 +15,7 @@ import { AboutGuide } from './settings-guide'
 import { ProfilePanel } from './settings-profile'
 import { DeveloperSettings } from './settings-source'
 import { SoftwareDownload } from './settings-update'
+import { SharingControls } from './settings-sharing'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import './settings.css'
@@ -24,6 +25,7 @@ interface SettingsProps {
   onChange: (value: Preferences) => void
   snapshot: VaultSnapshot | null
   onChoose: () => void
+  onStarter: () => void
   onRefresh: () => void
 }
 
@@ -55,7 +57,7 @@ function Panel({ title, description, children }: { title: string; description?: 
   return <section className="settings-panel"><h2>{title}</h2>{description && <p className="muted">{description}</p>}{children}</section>
 }
 
-export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh }: SettingsProps) {
+export function Settings({ preferences, onChange, snapshot, onChoose, onStarter, onRefresh }: SettingsProps) {
   const api = window.vault.utilities
   const [tab, setTab] = useState('appearance')
   const [measurement, setMeasurement] = useState<{ report: StorageReport; indexedAt: string }>()
@@ -206,6 +208,11 @@ export function Settings({ preferences, onChange, snapshot, onChoose, onRefresh 
             <div><dt>Last indexed</dt><dd>{snapshot ? date(snapshot.scannedAt) : '—'}</dd></div></dl>
           {toggle('refreshOnFocus', 'Refresh when returning to the app', 'Rescan Obsidian when the window regains focus.')}
           <div className="settings-actions"><Button onClick={onChoose}>Choose vault</Button><Button onClick={onRefresh} disabled={!snapshot}><RefreshCw /> Refresh index</Button></div>
+          <p className="muted">Explore a fictional project in a separate Talisman Starter folder. Choose a location outside your vault to switch to the example.</p>
+          <div className="settings-actions"><Button onClick={onStarter}>Try a starter vault</Button></div>
+        </Panel>
+        <Panel title="MCP sharing" description="Manage snapshots from all vaults in this Mac profile, even when the original folder is offline.">
+          <SharingControls key={snapshot?.vaultId} vaultId={snapshot?.vaultId} />
         </Panel>
       </Tabs.Content>
       <Tabs.Content value="storage">

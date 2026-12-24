@@ -66,6 +66,42 @@ test('all projects and tasks survive the old 32-project and 50-label limits, inc
   assert.deepEqual(await scanProjects(root), plannerProjects)
 })
 
+test('large project graphs keep indexed evidence within the byte, node and edge limits', async t => {
+  const root = await createVault()
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const folder = join(root, '01 Machine/Projects/Survey')
+  await mkdir(join(folder, 'graphify-out'), { recursive: true })
+  await writeFile(join(folder, 'Context.md'), '# Survey')
+  const graph = join(folder, 'graphify-out/graph.json')
+  const nodes = Array.from({ length: 2_000 }, (_, i) => ({
+    id: String(i), label: `Heading ${i}`, source_file: i === 0 ? '../Other/Context.md' : 'Context.md',
+  }))
+  const links = Array.from({ length: 6_000 }, (_, i) => ({
+    source: String(i % 2_000), target: String((i + 1 + Math.floor(i / 2_000)) % 2_000),
+    relation: 'contains', confidence: 'EXTRACTED', source_file: 'Context.md',
+  }))
+  const data = { directed: true, multigraph: false, nodes, links }
+  const json = JSON.stringify(data)
+  assert.ok(json.length > 512 * 1024 && json.length < 2 * 1024 * 1024)
+  await writeFile(graph, json)
+  const { snapshot } = await scanVault(root)
+  const result = snapshot.projectGraphs.find(item => item.project === 'Survey')
+  assert.equal(result.nodes.length, 1_999)
+  assert.equal(result.edges.length, 5_994)
+  assert.ok(result.nodes.every(node => node.path === '01 Machine/Projects/Survey/Context.md'))
+  for (const oversized of [
+    json.padEnd(2 * 1024 * 1024 + 1),
+    JSON.stringify({ ...data, nodes: [...nodes, { ...nodes[1], id: 'extra' }] }),
+    JSON.stringify({ ...data, links: [...links, { ...links[1], target: '25' }] }),
+  ]) {
+    await writeFile(graph, oversized)
+    const { snapshot } = await scanVault(root)
+    assert.equal(snapshot.projectGraphs.some(item => item.project === 'Survey'), false)
+    assert.ok(snapshot.machineNotes.some(note => note.path === '01 Machine/Projects/Survey/Context.md'))
+    assert.ok(snapshot.diagnostics.some(issue => issue.path === '01 Machine/Projects/Survey' && issue.kind === 'unavailable'))
+  }
+})
+
 test('Machine graph compares original Markdown bytes and paths without following manifest links', async t => {
   const root = await createVault()
   t.after(() => rm(root, { recursive: true, force: true }))

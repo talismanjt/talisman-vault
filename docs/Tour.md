@@ -1,10 +1,28 @@
-# A field guide, from first walk to first proof
+# From a passing thought to a plan
 
 [Talisman Vault](../README.md) · [Get started](../README.md#quick-start) · [Help](Help.md) · [Version history](../CHANGELOG.md)
 
+## Find a passage in Lantern Bay
+
+**Talisman Vault 2.16.0.** [Open the fictional starter](Starter.md). You remember a comparison to sundials, but you’ve forgotten the note’s title. Press `⌘K` and type `"amber sundials"`. The result shows the sentence and the path to **West wall at dusk**.
+
+![Compact search highlighting amber sundials in a single Human note and showing its source](screenshots/lantern-search.png)
+
+Press `Enter`, select the sentence you need and choose **Save to Memory**. Add a question of your own, then save the thought. **Back to search** takes you to the same result.
+
+## Decide when to revisit it
+
+Open **Human → Memory**. Choose **Tomorrow** for something to try on the next walk or **Keep** for a detail worth saving. For an idea without a source, press `⌘⇧M` anywhere outside a dialog.
+
+![Human Memory separates a kept idea from a reminder to pack a pencil pouch tomorrow](screenshots/lantern-memory.png)
+
+On a linked thought, choose **Plan a follow-up** and set a day. The new Planner card links to your source. Your private wording stays in Memory. Switch to **Machine → Projects → Prepare handoff** to see what an [OpenCode client could read](OpenCode.md). Previewing the brief leaves it unshared.
+
+## A second example: the Cedar Ridge field guide
+
 ![Talisman Vault on macOS with the illustrated Field Guide workspace](marketing/feature.png)
 
-**Product tour · Screens captured in Talisman Vault 2.7.0.** The notes, books, schedule and project below are fictional. [Download the latest Apple silicon release](https://github.com/talismanjt/talisman-vault/releases/latest).
+**Field Guide screenshots · Talisman Vault 2.7.0.** This fictional example uses the full dashboard. In 2.16.0, choose **Full dashboard** on Today. [Download the latest Apple silicon release](https://github.com/talismanjt/talisman-vault/releases/latest).
 
 ## Start with one decision
 

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, powerMonitor, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, powerMonitor, shell } from 'electron'
 import { lstat, readFile, realpath, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -16,6 +16,10 @@ import { readAttachment } from './attachments.js'
 import { CodingProjects } from './coding-projects.js'
 import { ProjectTasks } from './project-tasks.js'
 import { recoverTasks } from './task-journal.js'
+import { createStarterVault, StarterError } from './starter.js'
+import { ProfileMemory } from './profile-memory.js'
+import { ProjectBriefs } from './briefs.js'
+import type { BriefChange, MemoryChange } from '../shared/memory.js'
 
 const renderer = fileURLToPath(new URL('../../renderer/index.html', import.meta.url))
 const preload = fileURLToPath(new URL('./preload.cjs', import.meta.url))
@@ -35,6 +39,10 @@ function readHistory<T>(read: () => Promise<T>) {
 const settingsPath = () => join(app.getPath('userData'), 'vault-location.json')
 const codingProjects = new CodingProjects(app.getPath('userData'))
 const projectTasks = new ProjectTasks(app.getPath('userData'))
+const memory = new ProfileMemory(app.getPath('userData'))
+const resources = app.isPackaged ? process.resourcesPath : app.getAppPath()
+const briefs = new ProjectBriefs(memory, join(resources, app.isPackaged ? '' : 'integrations', 'talisman-briefs.mjs'),
+  text => clipboard.writeText(text))
 
 async function loadLocation() {
   try {
@@ -193,19 +201,23 @@ async function start() {
     authorize(event)
     return snapshot(true)
   })
-  ipcMain.handle('vault:choose', async event => {
+  async function choose(event: Electron.IpcMainInvokeEvent, starter: boolean) {
     const window = authorize(event)
     if (choosing || changingVault) return current?.snapshot ?? null
     choosing = true
+    let created = false
     try {
       const result = await dialog.showOpenDialog(window, {
-        title: 'Connect your Obsidian vault',
+        title: starter ? 'Create Talisman Starter outside your vault' : 'Connect your Obsidian vault',
+        ...(starter && { buttonLabel: 'Create starter here', message: 'Create a new Talisman Starter folder with fictional notes here.' }),
         properties: ['openDirectory'],
-        defaultPath: root,
+        defaultPath: starter ? undefined : root,
       })
-      if (result.canceled || !result.filePaths[0]) return current?.snapshot ?? null
+      if (result.canceled || !result.filePaths[0] || window.isDestroyed()) return current?.snapshot ?? null
       if (refresh) await refresh.catch(() => {})
-      const connected = await connect(result.filePaths[0])
+      const selected = starter ? await createStarterVault(result.filePaths[0], join(resources, 'starter-vault')) : result.filePaths[0]
+      created = starter
+      const connected = await connect(selected)
       const path = settingsPath()
       await writeFile(`${path}.tmp`, JSON.stringify(connected.root), { mode: 0o600 })
       await rename(`${path}.tmp`, path)
@@ -215,12 +227,16 @@ async function start() {
       current = connected
       refresh = undefined
       return connected.snapshot
-    } catch {
-      throw new Error('Could not connect. Choose the vault folder that contains 00 Human and 01 Machine.')
+    } catch (error) {
+      if (created) return { starterError: 'connect' }
+      if (starter) return { starterError: error instanceof StarterError ? error.code : 'destination' }
+      throw new Error('Could not connect. Choose the vault folder that contains 00 Human and 01 Machine.', { cause: error })
     } finally {
       choosing = false
     }
-  })
+  }
+  ipcMain.handle('vault:choose', event => choose(event, false))
+  ipcMain.handle('vault:starter', event => choose(event, true))
   ipcMain.handle('vault:attachment', async (event, vaultId: unknown, path: unknown, target: unknown) => {
     authorize(event)
     const scan = current
@@ -278,6 +294,54 @@ async function start() {
     if (choosing || changingVault) throw new Error('Another vault change is in progress.')
     return current
   }
+  ipcMain.handle('memory:read', async (event, vaultId: string, workspace: PlanningWorkspace) => {
+    authorize(event)
+    projectTarget(vaultId)
+    const state = await memory.read(vaultId, workspace)
+    if (current?.snapshot.vaultId !== vaultId) throw new Error('Check the connected vault.')
+    return state
+  })
+  ipcMain.handle('memory:change', async (event, vaultId: string, workspace: PlanningWorkspace, input: MemoryChange) => {
+    authorize(event)
+    const { snapshot } = projectTarget(vaultId)
+    if (input?.kind === 'add' && input.source) {
+      const notes = workspace === 'Human' ? snapshot.humanNotes : snapshot.machineNotes
+      if (!notes?.some(note => note.path === input.source?.path)) throw new Error('Refresh this source before saving it.')
+    }
+    changingVault = true
+    try { return await memory.change(vaultId, workspace, input) }
+    finally { changingVault = false }
+  })
+  ipcMain.handle('briefs:read', async (event, vaultId: string) => {
+    authorize(event)
+    projectTarget(vaultId)
+    const state = await briefs.read(vaultId)
+    if (current?.snapshot.vaultId !== vaultId) throw new Error('Check the connected vault.')
+    return state
+  })
+  ipcMain.handle('briefs:review', event => {
+    authorize(event)
+    return memory.reviewSharing()
+  })
+  ipcMain.handle('briefs:stop', async (event, vaultId: string, id: string) => {
+    authorize(event)
+    await memory.revoke(vaultId, id)
+  })
+  ipcMain.handle('briefs:change', async (event, vaultId: string, input: BriefChange) => {
+    const window = authorize(event)
+    const scan = projectTarget(vaultId)
+    changingVault = true
+    try {
+      return await briefs.change(scan, input, async (project, markdown) => {
+        const answer = await dialog.showMessageBox(window, {
+          type: 'question', message: `Share this snapshot of ${project} with MCP?`,
+          detail: `This replaces any earlier snapshot for this project. Connected clients can read all shared briefs for this vault and may send them to a model provider.\n\n${markdown}`,
+          buttons: ['Share with MCP', 'Cancel'], defaultId: 1, cancelId: 1,
+        })
+        return answer.response === 0 && !window.isDestroyed()
+      })
+    } finally { changingVault = false }
+  })
   function finishProject(scan: Scan, result: Scan) {
     // Project writes never run unrelated recovery or clear other edit locks.
     const conflicted = (path: string) => !!scan.snapshot.diagnostics?.some(issue => issue.kind === 'conflict' && issue.path === path)

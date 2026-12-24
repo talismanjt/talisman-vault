@@ -47,7 +47,8 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
     await page.getByRole('button', { name: 'Connect vault' }).click({ timeout: 5000 })
-    await expect(page.getByRole('heading', { name: /today/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Today', level: 1, exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Full dashboard' }).click()
     await expect(page.getByRole('heading', { name: 'Today’s goals' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Suggested reading' })).toBeVisible()
     await expect(page.getByText('Practice book', { exact: true })).toBeVisible()
@@ -100,6 +101,7 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     await page.getByRole('button', { name: /Practice\.md/ }).first().click()
     await expect(page.getByRole('complementary').getByRole('heading', { name: 'Practice', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Machine', exact: true }).click()
+    await page.getByRole('button', { name: 'Full dashboard' }).click()
     for (const label of ['Machine workspace', 'Now recommendation', 'From the vault']) {
       await expect(page.getByText(label, { exact: true })).toHaveCount(0)
     }

@@ -20,6 +20,8 @@ try {
   await isolateServices(desktop, root)
   assert.equal(await desktop.evaluate(({ app }) => app.getVersion()), version)
   await page.getByText(/Last scanned/).waitFor()
+  const full = page.getByRole('button', { name: 'Full dashboard', exact: true })
+  if (await full.isVisible()) await full.press('Enter')
   await page.getByRole('button', { name: 'Read Practice book in Library' }).press('Enter')
   await page.getByRole('region', { name: 'Note preview' }).getByText(/A book used by the synthetic vault/).waitFor()
   console.log(`Healthy disposable launch: ${version} indexed the fixture and opened a book.`)

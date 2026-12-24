@@ -1,6 +1,7 @@
-import { ArrowLeft, ExternalLink, GraduationCap, Network, PanelRightClose } from 'lucide-react'
+import { ArrowLeft, ExternalLink, GraduationCap, Network, NotebookPen, PanelRightClose } from 'lucide-react'
 import { lazy, Suspense, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import type { VaultNote, VaultSnapshot } from '../../../shared/contracts.js'
+import { selectionHeading } from '../../../shared/recall.js'
 import type { Selection } from '@/lib/workspace'
 import { watchEditReturn, type EditStatus } from './edit-return'
 import { Button } from '@/components/ui/button'
@@ -8,6 +9,9 @@ const NoteReader = lazy(() => import('./note-reader'))
 
 interface DetailsProps {
   returnLabel?: string
+  onReturn?: () => void
+  onRemember: (path: string, title: string, selected?: string, heading?: string) => void
+  passage: string
   onShowLearning?: (path: string) => void
   fragment: string
   onFollow: (path: string, fragment: string, scroll: number) => void
@@ -57,9 +61,10 @@ function EditActions({ note, snapshot, onOpenSource, onRefresh, onPlan }: EditPr
   </>
 }
 
-export function Details({ snapshot, selection, headingRef, onClose, onOpenSource, onRefresh, onPlan, fragment,
-  onFollow, onBack, returnLabel, onShowLearning, onGraph, onReturnGraph }: DetailsProps) {
+export function Details({ snapshot, selection, headingRef, onClose, onOpenSource, onRefresh, onPlan, fragment, passage,
+  onFollow, onBack, returnLabel, onReturn, onRemember, onShowLearning, onGraph, onReturnGraph }: DetailsProps) {
   const inspector = useRef<HTMLElement>(null)
+  const highlighted = useRef<{ text: string; heading: string } | undefined>(undefined)
   useLayoutEffect(() => {
     if (!returnLabel || !selection || !matchMedia('(max-width: 1119px)').matches) return
     const frame = requestAnimationFrame(() => inspector.current?.scrollIntoView({ block: 'start' }))
@@ -82,23 +87,44 @@ export function Details({ snapshot, selection, headingRef, onClose, onOpenSource
         ['Documented schedule', workflow.schedule ?? 'Not recorded'], ['Run in workflow notes', workflow.lastRun ?? 'Not recorded']]
     : []
   const document = note ?? task
+  function selectedText() {
+    const selection = window.getSelection()
+    const pane = inspector.current?.querySelector('.note-reading')
+    if (!document || !selection?.rangeCount || selection.isCollapsed || !pane ||
+      !pane.contains(selection.getRangeAt(0).commonAncestorContainer)) return
+    // A repeated phrase can occur in both an embedded note and the parent.
+    // Keep generated Base tables, backlinks and reading history out too.
+    const range = selection.getRangeAt(0)
+    if (Array.from(pane.querySelectorAll('.reader-inset, details')).some(node => range.intersectsNode(node))) return
+    const text = selection.toString().trim()
+    if (!text || !document.body.replace(/\s+/g, ' ').includes(text.replace(/\s+/g, ' '))) return
+    const raw = pane.getAttribute('data-raw') === 'true'
+    // Source displays the whole document even when the preview is scoped.
+    const heading = raw || !fragment ? selectionHeading(document.body, text) ?? '' : fragment
+    return { text, heading }
+  }
 
   return (
     <aside ref={inspector} className="inspector" aria-labelledby="inspector-title" onKeyDown={event => {
       if (returnLabel && event.key === 'Escape' && !event.defaultPrevented && !(event.target instanceof HTMLSelectElement)) {
         event.preventDefault()
         if (onBack) onBack()
+        else if (onReturn) onReturn()
         else onClose()
       }
     }}>
       <div className="inspector-content">
-        {returnLabel && <Button variant="ghost" className="reader-return" onClick={onClose}><ArrowLeft />{returnLabel}</Button>}
+        {returnLabel && <Button variant="ghost" className={onReturn ? 'reader-search-return' : 'reader-return'} onClick={onReturn ?? onClose}><ArrowLeft />{returnLabel}</Button>}
         <div className="inspector-heading">
           <h2 id="inspector-title" ref={headingRef} tabIndex={-1}>{source.title}</h2>
           <Button variant="ghost" size="icon" aria-label="Close details" title="Close details" onClick={onClose}>
             <PanelRightClose />
           </Button>
         </div>
+        {passage && <div className="reader-passage">
+          <strong>Matching passage</strong>
+          <p>{passage}</p>
+        </div>}
         {!document && <p className="source-path mono">{source.path}</p>}
         <div className="mt-3 flex flex-wrap gap-2">
           {onBack && <Button variant="outline" onClick={onBack}>Back</Button>}
@@ -113,6 +139,13 @@ export function Details({ snapshot, selection, headingRef, onClose, onOpenSource
               </Button>}
           {(task || note) && /^01 Machine\/Projects\/[^/]+\/.+\.md$/i.test(source.path) &&
             <Button onClick={() => onPlan(source.path)}>Plan a follow-up</Button>}
+          {document && <Button title="Save selected text, the matching passage or the note title with its source"
+            onPointerDown={() => { highlighted.current = selectedText() }}
+            onClick={event => {
+              const selected = event.detail ? highlighted.current : selectedText()
+              highlighted.current = undefined
+              onRemember(source.path, source.title, selected?.text, selected?.heading)
+            }}><NotebookPen /> Save to Memory</Button>}
           {onShowLearning && snapshot.books.some(book => book.path === source.path) &&
             <Button onClick={() => onShowLearning(source.path)}><GraduationCap />Open in Learning</Button>}
         </div>

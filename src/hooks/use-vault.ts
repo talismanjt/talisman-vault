@@ -1,11 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import type { CodingProjectInput, PlanningBatchChange, PlanningBatchItem, PlanningDraft, PlanningRecord, PlanningWorkspace, TaskChange, VaultSnapshot } from '../../shared/contracts.js'
+import type { CodingProjectInput, PlanningBatchChange, PlanningBatchItem, PlanningDraft, PlanningRecord, PlanningWorkspace, StarterFailure, TaskChange, VaultSnapshot } from '../../shared/contracts.js'
 
-type Operation = 'snapshot' | 'chooseVault' | 'refresh'
+type Operation = 'snapshot' | 'chooseVault' | 'refresh' | 'createStarter'
 const errors: Record<Operation, string> = {
   snapshot: 'Could not read the saved vault. Try choosing a vault folder.',
   chooseVault: 'Could not open that vault. Check that the folder is available and try again.',
+  createStarter: 'Choose a writable folder outside any vault. If Talisman Starter already exists, connect to it or choose another folder.',
   refresh: 'Could not refresh the vault. The last successful snapshot is still visible.',
+}
+const starterErrors: Record<StarterFailure, string> = {
+  examples: 'The bundled starter notes are missing or changed. Restore the original examples or reinstall Talisman Vault.',
+  destination: 'Choose a local folder outside any vault. Select the original folder directly.',
+  exists: 'Talisman Starter already exists. Connect to that folder or choose a different parent folder.',
+  incomplete: 'The copy was interrupted. Check free space, permissions and any partial folder before retrying elsewhere.',
+  connect: 'Starter created. Connect to the new Talisman Starter folder.',
 }
 
 export function useVault() {
@@ -39,9 +47,11 @@ export function useVault() {
     setOperation(operation)
     setError(null)
     try {
-      const next = operation === 'chooseVault'
-        ? await window.vault.chooseVault()
-        : await window.vault.refresh()
+      const next = await window.vault[operation]()
+      if (next && 'starterError' in next) {
+        setError(starterErrors[next.starterError] ?? errors.createStarter)
+        return
+      }
       if (next || operation === 'refresh') setSnapshot(next)
       return next
     } catch {

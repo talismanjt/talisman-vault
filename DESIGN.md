@@ -2,6 +2,14 @@
 
 Source: owner-approved VaultOS design system and six screens in the Obsidian Workspace Dashboard Stitch export (`17275664991079944293`). Talisman Vault is the product name.
 
+## Today and Memory
+
+Give one action the strongest emphasis. Show the reason and source before the button. Keep the Headland illustration clear of the text and reduce it at narrow widths. Offer capture and search immediately below, followed by up to three distinct ways to resume. Keep the full dashboard one action away.
+
+In search, pair a highlighted passage with its workspace, path and heading. Keep expansion to the other workspace explicit. Preserve the query, page and focused result on return. In Memory, use text for review state and date. Name the local save destination and show the linked path before saving.
+
+In a handoff, keep the section choices, selected count and exact Markdown together. Separate copying from persistent sharing. Identify the vault when revoking access from Settings. Support compact widths, keyboard return, visible retry and cancellation in every dialog.
+
 ## Machine project directory
 
 Lead with Coding Projects. Keep other projects one disclosure away. Show purpose and open and blocked totals alongside each name. Keep the project selector visible across Kanban and To-dos. Put completed work and context links behind disclosures so recent work stays in reach. Use native keyboard controls, text status labels and a destination preview before saving.

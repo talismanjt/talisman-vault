@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useVault } from '@/hooks/use-vault'
 import { useCloseGuard } from '@/hooks/use-close-guard'
 import { usePreferences } from '@/hooks/use-preferences'
 import type { CodingProjectInput, PlanningDraft, PlanningStatus } from '../../shared/contracts'
 import type { GraphSession } from '@/modules/graph'
-import { makeSearchIndex, type Page, type SearchEntry, type Selection, type View, type Workspace } from '@/lib/workspace'
+import { useMemory, type MemoryVisit } from '@/modules/memory'
+import { createRecall, type RecallHit } from '../../shared/recall'
+import { makeSearchIndex, type Page, type SearchAction, type SearchEntry, type SearchPosition, type Selection, type View, type Workspace } from '@/lib/workspace'
 
-function savedProject(key: string) {
+function savedChoice(key: string) {
   try { return localStorage.getItem(key) ?? '' } catch { return '' }
 }
 
@@ -27,7 +29,7 @@ export function useWorkspace() {
   // other views. Never persist its title in preferences or the vault.
   type Lanes = Partial<Record<PlanningStatus, PlanningDraft>>
   const [drafts, setDrafts] = useState<Partial<Record<Workspace, Lanes>>>({})
-  const [draftWarning, setDraftWarning] = useState<'close' | 'choose'>()
+  const [draftWarning, setDraftWarning] = useState<'close' | 'choose' | 'starter'>()
   const hasDraft = Object.values(drafts).some(lanes => Object.values(lanes).some(draft => draft?.title.trim()))
   const [capturePath, setCapturePath] = useState('')
   const [captureVisit, setCaptureVisit] = useState(0)
@@ -35,7 +37,19 @@ export function useWorkspace() {
   const [trail, setTrail] = useState<{ path: string; fragment: string; scroll: number }[]>([])
   const [fragment, setFragment] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
+  const [searchVisit, setSearchVisit] = useState(0)
+  const [searchInitial, setSearchInitial] = useState<SearchPosition>()
+  const [fromSearch, setFromSearch] = useState<{ position: SearchPosition; path: string; body?: string; excerpt: string }>()
+  const [memoryVisit, setMemoryVisit] = useState<{ target?: MemoryVisit; visit: number }>({ visit: 0 })
+  const [dashboard, setDashboard] = useState<{ key: string; full: boolean }>()
   const { snapshot, operation, error, load, addCodingProject, changeTask, openNote, openVideo, savePlanning, removePlanning, restorePlanning, changeBatch, undoBatch } = useVault()
+  const memory = useMemory(snapshot?.vaultId, view.workspace)
+  const todayKey = `talisman-today:${memory.scope}`
+  const fullToday = dashboard?.key === todayKey ? dashboard.full : savedChoice(todayKey) === 'full'
+  function toggleDashboard() {
+    try { localStorage.setItem(todayKey, fullToday ? 'simple' : 'full') } catch { /* Keep the choice for this view. */ }
+    setDashboard({ key: todayKey, full: !fullToday })
+  }
   const [preferences, setPreferences] = usePreferences(snapshot)
   const heading = useRef<HTMLHeadingElement>(null)
   const detailsHeading = useRef<HTMLHeadingElement>(null)
@@ -44,9 +58,12 @@ export function useWorkspace() {
   const inspectorReturn = useRef<HTMLElement | null>(null)
   const returnScroll = useRef<number | undefined>(undefined)
   const searchPicked = useRef(false)
-  const entries = useMemo(() => makeSearchIndex(snapshot), [snapshot])
+  // Reuse folded passages between searches. A new snapshot, workspace or
+  // Memory state discards the previous index; actions alone never build it.
+  const recall = useMemo(() => createRecall(() => makeSearchIndex(snapshot, view.workspace, memory.items)),
+    [snapshot, view.workspace, memory.items])
   const projectKey = snapshot ? `talisman-board:${snapshot.vaultId}` : ''
-  const project = choice?.key === projectKey ? choice.name : savedProject(projectKey)
+  const project = choice?.key === projectKey ? choice.name : savedChoice(projectKey)
   const missing = !!projectKey && !!project && !snapshot?.plannerProjects?.some(item => item.name === project)
   const staleProject = missing || (choice?.key === projectKey && choice.stale)
   const activeProject = (view.page === 'kanban' && taskProject !== undefined &&
@@ -68,8 +85,24 @@ export function useWorkspace() {
   const searchKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'
 
   function openSearch() {
+    startSearch()
+  }
+
+  function startSearch(initial?: SearchPosition) {
     searchReturn.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    if (initial && initial.workspace !== view.workspace) {
+      // Rebuild the original index from the current snapshot and scoped Memory.
+      setView({ workspace: initial.workspace, page: 'today' })
+      setSelection(null)
+      setFragment('')
+      setTrail([])
+      setFromSearch(undefined)
+      setTaskProject(undefined)
+      searchReturn.current = searchTrigger.current
+    }
     searchPicked.current = false
+    setSearchVisit(value => value + 1)
+    setSearchInitial(initial)
     setSearchOpen(true)
   }
 
@@ -114,6 +147,7 @@ export function useWorkspace() {
   }, [preferences.refreshOnFocus, snapshot, load])
 
   function select(next: Selection) {
+    setFromSearch(undefined)
     setTrail([])
     setFragment('')
     if (next.kind !== 'brief' && activeSelection?.kind === next.kind && activeSelection.path === next.path) {
@@ -128,6 +162,7 @@ export function useWorkspace() {
   }
 
   function closeDetails() {
+    setFromSearch(undefined)
     setTrail([])
     setFragment('')
     setSelection(null)
@@ -151,16 +186,19 @@ export function useWorkspace() {
     })
   }
 
-  function readNote(path: string, anchor = '', scroll = 0, follow = false) {
+  function readNote(path: string, anchor = '', scroll = 0, follow: 'next' | 'back' | undefined = undefined) {
     if (!snapshot || ![...snapshot.humanNotes, ...snapshot.machineNotes ?? []].some(note => note.path === path)) return
-    if (follow && activeSelection?.kind === 'note') {
+    if (follow === 'next' && activeSelection?.kind === 'note') {
       setTrail(current => [...current.slice(-39), { path: activeSelection.path, fragment, scroll }])
-    } else setTrail([])
+    } else if (follow === 'back') setTrail(trail.slice(0, -1))
+    else setTrail([])
     setFragment(anchor)
     const workspace = path.startsWith('00 Human/') ? 'Human' : 'Machine'
-    if ((view.page === 'planner' || view.page === 'learning') && workspace === view.workspace) {
+    if (!follow) setFromSearch(undefined)
+    if ((view.page === 'planner' || view.page === 'learning' || view.page === 'memory') && workspace === view.workspace) {
       if (!follow && !activeSelection && document.activeElement instanceof HTMLElement) {
         inspectorReturn.current = document.activeElement
+        returnScroll.current = window.scrollY
       }
     } else {
       setView({ workspace, page: 'library' })
@@ -173,8 +211,7 @@ export function useWorkspace() {
   function backNote() {
     const previous = trail.at(-1)
     if (!previous) return
-    readNote(previous.path, previous.fragment)
-    setTrail(trail.slice(0, -1))
+    readNote(previous.path, previous.fragment, 0, 'back')
     requestAnimationFrame(() => {
       const pane = document.querySelector('.note-reading')
       if (pane) pane.scrollTop = previous.scroll
@@ -184,6 +221,9 @@ export function useWorkspace() {
   function navigate(page: Page, workspace = view.workspace) {
     setTrail([])
     setFragment('')
+    setFromSearch(undefined)
+    memory.dismiss()
+    if (page !== 'memory') setMemoryVisit({ visit: 0 })
     if (view.page === page && workspace === view.workspace) {
       heading.current?.focus()
       return
@@ -198,11 +238,21 @@ export function useWorkspace() {
     setSelection(null)
     setVideoId(undefined)
     setVideoDay(undefined)
-    requestAnimationFrame(() => heading.current?.focus())
+    const previous = document.activeElement
+    requestAnimationFrame(() => {
+      // A returning view may already have restored a more specific target.
+      if (document.activeElement === document.body || document.activeElement === previous) heading.current?.focus()
+    })
   }
 
   function switchWorkspace(workspace: Workspace) {
     if (workspace !== view.workspace) navigate('today', workspace)
+  }
+
+  function showMemory(target?: MemoryVisit) {
+    navigate('memory')
+    setSelection(null)
+    setMemoryVisit(previous => ({ target, visit: previous.visit + 1 }))
   }
 
   function showLearning(path?: string) {
@@ -224,12 +274,12 @@ export function useWorkspace() {
     setGraphVisit({ vaultId: session.vaultId, workspace: session.workspace, session })
   }
 
-  function planFromNote(path: string) {
+  function planFromNote(path: string, anchor = fragment) {
     navigate('planner')
     setSelection(null)
     setOpenCardId(undefined)
     setCapturePath(path)
-    setCaptureFragment(fragment)
+    setCaptureFragment(anchor)
     setCaptureVisit(visit => visit + 1)
   }
 
@@ -258,30 +308,44 @@ export function useWorkspace() {
   function openCard(id: string) {
     if (!snapshot?.planning[view.workspace].some(card => card.id === id)) return
     navigate('planner')
+    setQuickAdd(false)
+    setSelection(null)
+    setCapturePath('')
+    setCaptureVisit(visit => visit + 1)
     setOpenCardId(id)
   }
 
-  useEffect(() => {
-    function capture(event: KeyboardEvent) {
-      if (!snapshot || event.defaultPrevented || event.isComposing || event.repeat || event.shiftKey || event.altKey ||
-        !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'n' || modalOpen()) return
-      event.preventDefault()
-      if (view.page === 'planner') {
-        document.querySelector<HTMLButtonElement>('[data-planner-new]')?.click()
-        return
-      }
-      const path = activeSelection?.path ?? ''
-      setCapturePath(/^(?:00 Human|01 Machine\/Projects\/[^/]+)\/.+\.md$/i.test(path) ? path : '')
-      setCaptureFragment(fragment)
-      setOpenCardId(undefined)
-      setOpenTodayPlanner(false)
-      setSelection(null)
-      setQuickAdd(true)
-      setView(current => ({ ...current, page: 'planner' }))
+  function newCard() {
+    if (view.page === 'planner') {
+      document.querySelector<HTMLButtonElement>('[data-planner-new]')?.click()
+      return
     }
+    const path = activeSelection?.path ?? ''
+    setCapturePath(/^(?:00 Human|01 Machine\/Projects\/[^/]+)\/.+\.md$/i.test(path) ? path : '')
+    setCaptureFragment(fragment)
+    setOpenCardId(undefined)
+    setOpenTodayPlanner(false)
+    setSelection(null)
+    setQuickAdd(true)
+    setView(current => ({ ...current, page: 'planner' }))
+  }
+
+  const captureShortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (!snapshot || event.defaultPrevented || event.isComposing || event.repeat || event.altKey ||
+      !(event.metaKey || event.ctrlKey) || modalOpen()) return
+    if (event.shiftKey && event.key.toLowerCase() === 'm') {
+      event.preventDefault()
+      memory.capture()
+    } else if (!event.shiftKey && event.key.toLowerCase() === 'n') {
+      event.preventDefault()
+      newCard()
+    }
+  })
+  useEffect(() => {
+    const capture = (event: KeyboardEvent) => captureShortcut(event)
     window.addEventListener('keydown', capture)
     return () => window.removeEventListener('keydown', capture)
-  }, [snapshot, view.page, activeSelection, fragment])
+  }, [])
 
   function showVideos(id?: string, day?: string) {
     setVideoId(id)
@@ -293,6 +357,9 @@ export function useWorkspace() {
   }
 
   function showBoard(path?: string, filter?: string) {
+    setFromSearch(undefined)
+    setFragment('')
+    setTrail([])
     setView({ workspace: 'Machine', page: 'kanban' })
     // A direct task jump should reveal its owner without replacing an explicit preference.
     if (path || filter === undefined) setTaskProject(snapshot?.tasks.find(task => task.path === path)?.project ?? '')
@@ -310,15 +377,20 @@ export function useWorkspace() {
     }
   }
 
-  async function chooseVault(confirmed = false) {
+  async function chooseVault(confirmed = false, starter = false) {
     if (hasDraft && !confirmed) {
-      setDraftWarning('choose')
+      setDraftWarning(starter ? 'starter' : 'choose')
       return
     }
-    const next = await load('chooseVault')
+    const next = await load(starter ? 'createStarter' : 'chooseVault')
     if (next && next.vaultId !== snapshot?.vaultId) setDrafts({})
     if (next && (next.scannedAt !== snapshot?.scannedAt || next.vaultId !== snapshot?.vaultId)) {
       if (next.vaultId !== snapshot?.vaultId) {
+        setSearchOpen(false)
+        setFromSearch(undefined)
+        setSearchInitial(undefined)
+        setMemoryVisit({ visit: 0 })
+        setQuickAdd(false)
         setLearningBook(undefined)
         setOpenCardId(undefined)
         setVideoId(undefined)
@@ -330,16 +402,29 @@ export function useWorkspace() {
       setTrail([])
       setFragment('')
       setCapturePath('')
+      if (starter) setView({ page: 'today', workspace: 'Human' })
       requestAnimationFrame(() => heading.current?.focus())
     }
   }
 
-  function pickSearch(entry: SearchEntry) {
+  function pickSearch({ entry, fragment, excerpt }: RecallHit<SearchEntry>, position: SearchPosition) {
     setTrail([])
-    setFragment('')
+    setFragment(fragment ?? '')
     searchPicked.current = true
     inspectorReturn.current = null
-    setView(entry.view)
+    setFromSearch(undefined)
+    setSearchOpen(false)
+    if (entry.selection.kind === 'memory') {
+      showMemory({ id: entry.selection.path })
+      return
+    }
+    if (entry.selection.kind === 'card') {
+      openCard(entry.selection.path)
+      return
+    }
+    // Body matches belong in the reader even if the ordinary title opens a workflow.
+    const readWorkflow = entry.selection.kind === 'workflow' && !!excerpt
+    setView(readWorkflow ? { workspace: 'Machine', page: 'library' } : entry.view)
     setCapturePath('')
     setTaskProject(entry.selection.kind === 'task' ? snapshot?.tasks.find(task => task.path === entry.selection.path)?.project ?? '' : undefined)
     setVideoDay(undefined)
@@ -348,15 +433,33 @@ export function useWorkspace() {
       setVideoId(entry.selection.path)
       setVideoVisit(visit => visit + 1)
     } else {
-      setSelection(entry.selection)
+      setSelection(readWorkflow ? { kind: 'note', path: entry.path } : entry.selection)
+      if (readWorkflow || entry.selection.kind !== 'workflow') setFromSearch({ position, path: entry.path, body: entry.body, excerpt })
       setVideoId(undefined)
     }
+  }
+
+  function runAction(action: SearchAction) {
+    searchPicked.current = true
     setSearchOpen(false)
+    if (action === 'capture') memory.capture('', undefined, undefined, searchReturn.current)
+    else if (action === 'new-card') newCard()
+    else if (action === 'review' || action === 'memory') showMemory({ review: action === 'review' })
+    else navigate(action)
+  }
+
+  const passage = fromSearch && !trail.length && fromSearch.path === activeSelection?.path && fromSearch.excerpt &&
+    (view.workspace === 'Human' ? snapshot?.humanNotes : snapshot?.machineNotes)?.some(note =>
+      note.path === fromSearch.path && note.body === fromSearch.body) ? fromSearch.excerpt : ''
+
+  function rememberNote(path: string, title: string, selected?: string, heading = fragment) {
+    const text = selected || passage || title
+    memory.capture(text, { path, ...(heading && { fragment: heading }) })
   }
 
   function restoreSearchFocus() {
     if (searchPicked.current) {
-      if (view.page === 'youtube' && videoId) return
+      if (modalOpen() || (view.page === 'youtube' && videoId) || (view.page === 'memory' && memoryVisit.target?.id)) return
       (detailsHeading.current ?? heading.current)?.focus()
     } else {
       const previous = searchReturn.current
@@ -367,6 +470,8 @@ export function useWorkspace() {
 
   return {
     view, snapshot, operation, preferences, searchKey, searchTrigger, openSearch, chooseVault, load,
+    memory, showMemory, memoryVisit, fullToday, toggleDashboard, rememberNote, searchVisit, passage,
+    backToSearch: fromSearch ? () => startSearch(fromSearch.position) : undefined,
     draftWarning, setDraftWarning, discardDrafts: () => setDrafts({}),
     showLearning, learningBook, changeTask,
     navigate, switchWorkspace, heading, addProject, staleProject, activeProject, filterProject, setSelection, error, setPreferences,
@@ -377,6 +482,7 @@ export function useWorkspace() {
     detailsHeading, fragment, backNote: trail.length && activeSelection?.kind === 'note' ? backNote : undefined,
     planFromNote, closeDetails, scanTime,
     graph, showInGraph, rememberGraph,
-    search: { open: searchOpen, entries, onOpenChange: setSearchOpen, onPick: pickSearch, onRestoreFocus: restoreSearchFocus },
+    search: { open: searchOpen, recall, initial: searchInitial, workspace: view.workspace, onOpenChange: setSearchOpen,
+      onPick: pickSearch, onAction: runAction, onRestoreFocus: restoreSearchFocus },
   }
 }

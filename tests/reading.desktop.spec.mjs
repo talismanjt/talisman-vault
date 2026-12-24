@@ -48,6 +48,7 @@ test('Learning keeps reading, preview and log capture bound to the book and vaul
     await page.setViewportSize({ width: 1440, height: 940 })
     await button('Connect vault').press('Enter')
     await expect(page.getByRole('heading', { level: 1, name: 'Today', exact: true })).toBeFocused()
+    await button('Full dashboard').press('Enter')
     await button('Open Practice book in Learning').press('Enter')
     await expect(page.getByRole('heading', { level: 1, name: 'Learning', exact: true })).toBeFocused()
     const sessions = page.locator('.reading-sessions')
@@ -160,6 +161,7 @@ test('Reading layouts reflow across light and dark surfaces and keep the book se
     const radio = name => page.getByRole('radio', { name, exact: true })
     const go = name => page.getByRole('navigation').getByRole('button', { name, exact: true }).press('Enter')
     await button('Connect vault').press('Enter')
+    await button('Full dashboard').press('Enter')
     await button('Open Practice book in Learning').waitFor()
     for (const [theme, surface, width, height] of [
       ['Light', 'Solid', 1440, 940], ['Dark', 'Layered Glass', 720, 520],
@@ -196,8 +198,11 @@ test('Reading layouts reflow across light and dark surfaces and keep the book se
     }
     await page.setViewportSize({ width: 1440, height: 940 })
     await go('Today')
+    await expect(page.getByRole('heading', { level: 1, name: 'Today', exact: true })).toBeFocused()
     await go('Learning')
+    await expect(page.getByRole('heading', { level: 1, name: 'Learning', exact: true })).toBeFocused()
     await button('Log reading in Obsidian').press('Enter')
+    await expect(page.getByRole('status').filter({ hasText: 'After writing and saving' })).toBeVisible()
     await writeFile(join(root, book), fixtureNotes[book].replace('status: Reading', 'status: Finished'))
     await writeFile(join(root, `${logs}/003 - Later.md`), body.replace('42–58', '59–77'), { flag: 'wx' })
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))

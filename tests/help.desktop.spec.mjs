@@ -87,6 +87,14 @@ test('read and search the bundled guide and release history offline without a va
     await guide.getByRole('link', { name: 'Plan a follow-up' }).press('Enter')
     await expect(title).toHaveText('Plan a follow-up')
     await expect(title).toBeFocused()
+    await search.fill('Review shared snapshots')
+    await search.press('Enter')
+    await expect(title).toHaveText('Share a project handoff')
+    await expect(guide).toContainText('Stop sharing')
+    await search.fill('Capture and review thoughts')
+    await search.press('Enter')
+    await expect(title).toHaveText('Capture and review thoughts')
+    await expect(guide.locator('kbd').first()).toHaveText('⌘⇧M')
 
     const version = await desktop.evaluate(({ app }) => app.getVersion())
     // Published ZIPs retain the changelog from before their release.

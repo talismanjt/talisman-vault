@@ -1,5 +1,13 @@
 # Development
 
+## Memory and the starter
+
+After `pnpm build`, run `pnpm test:desktop memory.desktop help.desktop` using the disposable profiles. Set `TALISMAN_MEMORY_PROOF=1` for fictional renderer screenshots. Exercise both Today modes, passage search, source return, private drafts, restart, sharing and revocation. The [starter](Starter.md) is a build input. If you change an example, review its contents, update the matching SHA-256 in `electron/starter.ts` and rerun the starter tests.
+
+To check [OpenCode V2](OpenCode.md), run `node scripts/check-opencode.mjs /absolute/path/to/opencode`. Pass the absolute path to `Contents/Resources/talisman-briefs.mjs` as a second argument to check an extracted app. This creates an isolated home, fictional export and temporary loopback service, checks discovery and revokes the fixture. No model call or live configuration is needed. `pnpm test` separately exercises the two tools over stdio.
+
+## Planner and project tasks
+
 After building, run `pnpm exec playwright test boards.desktop.spec.mjs` with a disposable profile. Verify both Planner destinations, duplicate titles, a different linked source, saved steps, compact lanes, project selection, moves, Undo, conflicts and restart. Check the exact `obsidian://open` URI. The automated tests intercept the handoff; opening a note in a native Obsidian window needs a separate check.
 
 Run `pnpm test` for the project writer and recovery cases. `tests/project-tasks.test.mjs` interrupts a child process during publication and checks both files after recovery. Use only synthetic vaults. An interruption before the profile journal is published may leave hidden staging files; the active notes have not changed at that point. Keep recovery files if the app reports a conflict and review both notes before retrying.
@@ -7,6 +15,8 @@ Run `pnpm test` for the project writer and recovery cases. `tests/project-tasks.
 For Machine project changes, use synthetic vaults with both coding and other projects. Test empty indexes, duplicate shortcuts, stale selection, new task discovery and active-vault changes. Check the native folder dialog through an isolated fixture and compare existing notes before and after linking. Verify both narrow and wide layouts with `pnpm test:desktop coding-projects workspace`.
 
 The project writer requires a local filesystem with same-directory hard links. It stages and syncs complete files, then publishes each name exclusively. Directory checks reduce the risk of concurrent replacement; Node does not provide directory-relative `mkdirat` or `linkat`. Use trusted local vault folders. An abrupt shutdown between linking and removing the staging name can leave two links to one inode. The reader rejects such files. Preserve both names and verify identity and contents before manual recovery.
+
+## Build and verify
 
 Use Node 22.24.0 (`.node-version`), pnpm 12.30.1 and the lockfile. From the repository root, run `pnpm install --frozen-lockfile`. Launch with `pnpm build` followed by `pnpm start`. There is no server to configure.
 

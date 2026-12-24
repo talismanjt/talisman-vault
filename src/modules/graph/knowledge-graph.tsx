@@ -75,6 +75,7 @@ function GraphWorkspace({ snapshot, workspace, start, session, onRemember, onRea
   const heading = useRef<HTMLHeadingElement>(null)
   const trigger = useRef<HTMLElement | null>(null)
   const body = useRef<HTMLDivElement>(null)
+  const pendingReturn = useRef<{ previous: Element | null; path: boolean } | null>(null)
   const [compact, setCompact] = useState(false)
   useLayoutEffect(() => {
     const element = body.current!
@@ -157,19 +158,21 @@ function GraphWorkspace({ snapshot, workspace, start, session, onRemember, onRea
     }
   }
 
-  function returnFocus() {
-    const previous = document.activeElement
-    requestAnimationFrame(() => {
-      // A user who has already moved into search should keep their focus and query.
-      if (document.activeElement !== document.body && document.activeElement !== previous) return
-      const target = trigger.current?.isConnected ? trigger.current : search.current
-      target?.focus()
-    })
-  }
+  // The compact map is inert until the panel closes. A frame callback can
+  // run before React removes inert, or after a later keyboard action.
+  useLayoutEffect(() => {
+    const request = pendingReturn.current
+    pendingReturn.current = null
+    if (!request || panel) return
+    if (document.activeElement !== document.body && document.activeElement !== request.previous) return
+    const map = request.path ? body.current?.querySelector('canvas') : null
+    const target = trigger.current?.isConnected ? trigger.current : map ?? search.current
+    target?.focus()
+  }, [panel])
 
   function close() {
+    pendingReturn.current = { previous: document.activeElement, path: pathMode }
     update({ panel: '' })
-    returnFocus()
   }
 
   function open(next: Panel) {
@@ -195,11 +198,11 @@ function GraphWorkspace({ snapshot, workspace, start, session, onRemember, onRea
   }
 
   function focus(path: string, trace = false) {
+    if (!trace) pendingReturn.current = { previous: document.activeElement, path: false }
     visit({ ...globalMap, ...emptyPath, project: trace ? project : '', folder: trace ? folder : '', tag: trace ? tag : '',
       center: path, selected: path, depth: trace ? 3 : 1,
       panel: trace ? 'Note' : '' })
     if (trace) requestAnimationFrame(() => heading.current?.focus())
-    else returnFocus()
   }
 
   function showPath(to = '') {
@@ -232,15 +235,15 @@ function GraphWorkspace({ snapshot, workspace, start, session, onRemember, onRea
     setHistory(old => old.filter(item => [item.center, item.selected, item.from, item.to].every(p => !p || graph.notes.has(p))))
   }, [graph])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     function escape(event: KeyboardEvent) {
       if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[role="dialog"][data-state="open"]')) return
       if (query) {
         setQuery('')
         search.current?.focus()
       } else if (panel) {
+        pendingReturn.current = { previous: document.activeElement, path: panel === 'Find a path' }
         setState(current => ({ ...current, panel: '' }))
-        returnFocus()
       } else if (expanded) setExpanded(false)
       else if (mode === 'Map') setState(current => ({ ...current, selected: '' }))
     }

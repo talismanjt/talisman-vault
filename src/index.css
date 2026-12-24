@@ -437,7 +437,9 @@ kbd {
 .source-path { margin: 6px 0 14px; color: var(--muted); overflow-wrap: anywhere; }
 .reader-properties { margin-top: 10px; overflow-wrap: anywhere; }
 .reader-properties summary { color: var(--muted); padding-block: 5px; cursor: pointer; }
-.inspector .reader-return { margin-bottom: 8px; }
+.inspector :is(.reader-return, .reader-search-return) { margin-bottom: 8px; }
+.reader-passage { margin-top: 10px; padding: 10px 12px; background: var(--selection); border-left: 2px solid var(--primary); font-size: 14px; overflow-wrap: anywhere; }
+.reader-passage strong { display: block; color: var(--primary); margin-bottom: 4px; }
 @media (min-width: 1120px) {
   .library-area .reader-return { display: none; }
 }

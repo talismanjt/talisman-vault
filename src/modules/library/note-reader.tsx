@@ -276,7 +276,7 @@ export default function NoteReader({ note, snapshot, fragment, onFollow }: Reade
       <Button variant="ghost" data-source={source} onClick={() => setSource(!source)}>{source ? 'Reading view' : 'Source'}</Button>
       {fragment && <Button onClick={() => follow(note.path)}>Full note</Button>}
     </div>
-    <div className="note-reading" ref={pane} tabIndex={0} role="region" aria-label="Note preview">
+    <div className="note-reading" data-raw={source} ref={pane} tabIndex={0} role="region" aria-label="Note preview">
       <div className="reader-measure">
         {source ? <><small>Indexed body · open in Obsidian for full properties</small><pre>{note.body}</pre></> : <>
           {content(note, fragment, notes, resolve, indexed, follow, preview)}

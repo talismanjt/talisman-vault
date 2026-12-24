@@ -83,6 +83,7 @@ test('compact Planner restores lane, focus and scroll across workspaces, Today a
     await go('Human')
     await restore()
     await go('Today')
+    await go('Full dashboard')
     await go('All goals today')
     await expect(search()).toHaveValue('')
     await search().fill('Temporary')

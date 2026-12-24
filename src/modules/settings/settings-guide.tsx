@@ -24,8 +24,13 @@ export function AboutGuide() {
   const [topic, setTopic] = useState<Topic>()
   const search = useRef<HTMLInputElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
-  const terms = query.toLowerCase().trim().split(/\s+/)
-  const results = topics.filter(item => terms.every(term => item.search.includes(term)))
+  const phrase = query.toLowerCase().trim().replace(/\s+/g, ' ')
+  const terms = phrase.split(' ')
+  // Enter opens the first topic. Prefer the named topic, then an exact phrase
+  // such as a button label, before matches scattered through unrelated prose.
+  const rank = (item: Topic) => item.title.toLowerCase() === phrase ? 0 : item.search.includes(phrase) ? 1 : 2
+  const results = phrase ? topics.filter(item => terms.every(term => item.search.includes(term)))
+    .sort((a, b) => rank(a) - rank(b)) : topics
   const next = topic && topics[topics.indexOf(topic) + 1]
 
   useLayoutEffect(() => {

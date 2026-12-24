@@ -1,0 +1,30 @@
+.handoff-dialog { --dialog-width: 780px; --dialog-top: min(4dvh, 32px); }
+.handoff-dialog, .brief-preview, .brief-shared { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.handoff-dialog header, .handoff-dialog h3, .handoff-picker, .brief-shared li {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.handoff-dialog h2 { font-size: 22px; }
+.handoff-dialog h3, .handoff-dialog legend { font-size: 16px; font-weight: 680; }
+.handoff-dialog p:not(.error-message), .handoff-dialog small { color: var(--muted); font-size: 14px; font-weight: normal; }
+.handoff-picker select { flex: 1 1 180px; min-width: 0; max-width: 100%; }
+.brief-parts { min-inline-size: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr)); gap: 2px 12px; }
+.brief-selection { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.brief-selection .button-link { min-height: 32px; font-size: 14px; }
+.brief-selection small { margin-inline-start: auto; }
+.brief-parts label { display: flex; gap: 8px; align-items: center; min-height: 34px; cursor: pointer; }
+.brief-parts label span { font-size: 14px; min-width: 0; }
+.handoff-dialog .markdown-preview { font-size: 14px; min-width: 0; user-select: text; }
+.brief-preview .markdown-preview { max-height: clamp(150px, 30dvh, 300px); }
+.handoff-dialog [aria-disabled="true"] { opacity: .7; cursor: progress; }
+.brief-shared { border-top: 1px solid var(--line); padding-top: 12px; }
+.brief-shared li { padding-block: 6px; }
+.brief-shared li details { min-width: 0; flex: 1 1 210px; }
+.brief-shared li details[open] { flex-basis: 100%; }
+.brief-shared summary { color: var(--primary); font-weight: 600; cursor: pointer; padding-block: 6px; }
+.brief-setup > :not(summary) { margin-block: 8px; }
+.brief-feedback:has(p:only-child:empty) { position: absolute; }
+.brief-feedback p[role="status"]:not(:empty) { color: var(--primary); font-weight: 600; }

@@ -3,7 +3,7 @@
 </p>
 
 <h1 align="center">Talisman Vault</h1>
-<p align="center"><strong>Turn an Obsidian note into a plan for the week.</strong></p>
+<p align="center"><strong>Find the note. Remember the idea. Plan the next step.</strong></p>
 <p align="center">
   <a href="https://github.com/talismanjt/talisman-vault/releases/latest"><img src="docs/marketing/release.svg" alt="Latest public release: v2.14.0" /></a>
   <img src="docs/marketing/platform.svg" alt="macOS · Apple silicon" />
@@ -12,50 +12,37 @@
 
 **[Download 2.14.0 for Mac · Apple silicon](https://github.com/talismanjt/talisman-vault/releases/download/v2.14.0/Talisman-Vault-2.14.0-mac-arm64.zip)** · [Quick start](#quick-start) · [Product tour](docs/Tour.md) · [Help](docs/Help.md) · [Changelog](CHANGELOG.md)
 
-Talisman Vault is a local Mac companion for Obsidian. Pick a focus, read the note that inspired it, and schedule a follow-up. Your original note stays in place. The card lives in a separate Markdown file you can inspect in your vault.
+Talisman Vault is an open-source Mac companion for Obsidian. Use **Human** for reading, learning and personal plans. Switch to **Machine** to see project tasks, decisions and progress. Your original Human notes stay read-only. Planner saves separate Markdown files you can inspect in Obsidian.
 
-![Human Today shows a morning walk on Cedar Ridge, related field notes and a reading shelf against Emerald Peaks](docs/screenshots/today.png)
+**New here?** [Try the fictional Lantern Bay vault](docs/Starter.md) in a separate folder. Open it in Obsidian, Talisman Vault or both. You can explore the notes without a plugin, account or AI service.
 
-## What’s new in [2.14.0](https://github.com/talismanjt/talisman-vault/releases/tag/v2.14.0)
+![Human Today in 2.16.0 offers the Lantern Bay starter guide, a thought capture shortcut and a book to resume](docs/screenshots/lantern-today.png)
 
-Open **Machine → Projects → Coding Projects** to [choose a project, link an existing one or create an empty board](docs/Help.md#check-project-progress). Switch between Kanban and To-dos. Planner shows the same project notes alongside your editable cards.
+## Choose your version
 
-**Preview in the [2.15.0 source build](docs/releases/v2.15.0.md):** Add a card directly in a Planner lane and open its saved Markdown file in Obsidian. Machine Kanban also creates project task notes and moves them between statuses.
+**[Public Mac download · 2.14.0](https://github.com/talismanjt/talisman-vault/releases/tag/v2.14.0)** includes the full dashboards, Library, Learning, Videos, knowledge maps, Planner and [Coding Projects](docs/Help.md#check-project-progress). Use **Settings → Update** for verified downloads.
 
-### Included from [2.13.0](https://github.com/talismanjt/talisman-vault/releases/tag/v2.13.0)
+**[Source preview · 2.16.0](docs/releases/v2.16.0.md)** adds the features below. [Build this checkout](#build-from-source) to try them. The public 2.14.0 ZIP predates these changes.
 
-Explore rounded knowledge maps in both workspaces. Select a ring to follow its links and press `C` to center it at your current zoom.
-
-### Included from [2.12.0](https://github.com/talismanjt/talisman-vault/releases/tag/v2.12.0)
-
-Open **Settings → Update** to read release notes and download future updates without Git, Node.js or a GitHub account. You can cancel or retry a download. The app checks the ZIP’s size and SHA-256 checksum before you finish installation in Finder.
-
-### Included from [2.11.0](https://github.com/talismanjt/talisman-vault/releases/tag/v2.11.0)
-
-- **Find a video.** In [Human → Videos](docs/Help.md#manage-videos-and-watch-history), filter by six subjects and preview a clip before opening YouTube.
-- **Save your take.** Record your opinion and watch status on this Mac for the current vault.
-- **Correct watch history.** Remove one dated watch and undo it, even after restarting.
-
-### Included from [2.10.2](https://github.com/talismanjt/talisman-vault/releases/tag/v2.10.2)
-
-- **Plan with shared controls.** Switch views in compact windows and confirm card status changes with **Move**.
-- **Follow a thread.** [Explore the full-workspace maps](docs/Help.md#explore-the-knowledge-graph), keep paths visible while panning, and return to the same note in List after reading.
-- **Pick up where you left off.** Browse sources in Library, open a book’s history in Learning and [log a reading session in Obsidian](docs/Help.md#log-a-reading-session).
-- **Scroll in Layered Glass.** Watch history and other lists no longer leave trails while scrolling.
-
-> **Upgrading from 2.4.0?** If automatic installation is enabled, 2.4.0 can install the next release without asking. Choose **Settings → Update → Off** in 2.4.0 to decide when to upgrade. Newer releases change automatic installation to checks only and keep Off unchanged. [Upgrade guide](docs/Help.md#install-and-update)
+- **Today** suggests one action with its reason and source. Choose **Full dashboard** any time.
+- **Search** with `⌘K` for a phrase inside a note, or type `>` to find an action.
+- **[Memory](docs/Help.md#capture-and-review-thoughts)** saves thoughts on this Mac. Press `⌘⇧M` or save a passage from a note and come back to it tomorrow.
+- **[Planner and Kanban](docs/releases/v2.15.0.md)** include the 2.15.0 changes: add a card in a lane, open its Markdown file and undo a move. Machine Kanban can create project tasks.
+- **[OpenCode and MCP](docs/OpenCode.md)** can use a short, cited handoff from one Machine project. Review the text, then copy it or explicitly share a read-only snapshot.
 
 ## Quick start
 
 1. **Get the app.** On an Apple silicon Mac, download the macOS ZIP and compare its SHA-256 checksum with the [release notes](https://github.com/talismanjt/talisman-vault/releases/tag/v2.14.0). Unzip it and move **Talisman Vault.app** into Applications. The app bundles Electron. Builds are ad hoc signed and lack Apple notarization.
-2. **Choose a vault.** Talisman Vault expects two folders at the root: `00 Human` for your notes and `01 Machine` for project records and Planner data. Try a separate vault with one sample note before connecting your own.
-3. **Find your note.** Choose **Connect vault**, select the parent folder, then open **Human → Library**. Choose **Plan a follow-up**, add a date and open **Planner → Week**.
+2. **Choose a vault.** Select **Connect vault** and choose the folder containing `00 Human` and `01 Machine`. To try a sample, use a separate [copy of the starter](docs/Starter.md). In 2.16.0, **Try a starter vault** makes the copy for you.
+3. **Find a note.** In **Human → Library**, open **West wall at dusk** in the starter or choose your own note. Choose **Plan a follow-up**, schedule a day and open **Planner → Week**.
+
+> **Upgrading from 2.4.0?** If automatic installation is enabled, 2.4.0 can install the next release without asking. Choose **Settings → Update → Off** in 2.4.0 to decide when to upgrade. Newer releases change automatic installation to checks only and keep Off unchanged. [Upgrade guide](docs/Help.md#install-and-update)
 
 **Updating from 2.11.0 or earlier?** Use the Mac ZIP above for this upgrade. Quit the app and keep the previous copy in a separate folder for rollback. Starting with 2.12.0, use [verified downloads in Settings](docs/Help.md#install-and-update) for future updates.
 
 ## Screenshots
 
-Follow the fictional Field Guide vault from a morning walk to a finished map. The screenshots show version 2.7.0 running on Apple silicon.
+The [tour](docs/Tour.md) starts with passage search and Memory in 2.16.0. The Field Guide screenshots below show version 2.7.0 running on Apple silicon.
 
 ### Keep the source beside the task
 
@@ -77,18 +64,18 @@ Focus on one note to inspect direct links and shared neighbors. Human and Machin
 
 **[Continue the tour →](docs/Tour.md)** Explore a project task, compact planning and the same board in light and dark.
 
-## What stays on your Mac
+## Where your data goes
 
-- **Your writing:** Human notes stay read-only in the app. Edit them in Obsidian. Planner cards live in `01 Machine/Planner/Human/` or `01 Machine/Planner/Machine/`. In 2.15.0, Machine Kanban writes to the selected project’s `Tasks/` folder and `Tasks.md`. Operations shows recorded evidence.
+- **In your vault:** Edit Human notes in Obsidian. Planner cards live in `01 Machine/Planner/Human/` or `01 Machine/Planner/Machine/`. From 2.15.0, Machine Kanban writes to the selected project’s `Tasks/` folder and `Tasks.md`. Your vault’s sync settings apply.
+- **In your app profile:** Memory uses local plain text, separate for each workspace and vault location. Vault ZIP backups exclude thoughts and shared snapshots. Protect your Mac account and backups.
+- **Shared by you:** Copying puts text on the system clipboard. The optional MCP helper reads only snapshots you export for one vault. A connected client can send results to its provider. [Review and revoke sharing](docs/Help.md#share-a-project-handoff).
 - **Coding projects:** In **Machine → Projects**, [link an existing project or create one](docs/Help.md#check-project-progress). Review its task notes as a board or list. Shortcuts live in `01 Machine/Coding Projects/` and point to the original project records.
 - **Your history:** With a compatible importer, you can undo removal of dated Machine watch records. Your YouTube account history stays intact. Backup ZIPs are unencrypted and exclude hidden recovery records. [Recovery guide](docs/Help.md#back-up-and-recover)
-- **Your connections:** GitHub sign-in is optional. In 2.7.0, public update checks and source setup work while signed out. Book covers and video thumbnails can contact external services. [Privacy and appearance](docs/Help.md#adjust-appearance-and-privacy)
+- **Your connections:** GitHub sign-in is optional. Public update checks and source setup work while signed out. Book covers and video thumbnails can contact external services. [Privacy and appearance](docs/Help.md#adjust-appearance-and-privacy)
 
-Press `⌘K` to search, `⌘N` to capture a card and `⌘,` for Settings. In 2.7.0, open **About → Offline guide** for searchable help, even before connecting a vault.
+Press `⌘K` to search, `⌘N` to capture a card and `⌘,` for Settings. Open **About → Offline guide** for searchable help, even before connecting a vault.
 
 ## Build from source
-
-Start a screen in `src/modules/<feature>` and expose it through `index.ts`. Connect its route in `src/app`. The shell, shared controls and local shadcn/ui components live in `src/components`. See [Architecture](docs/Architecture.md) and [Development](docs/Development.md) for the boundaries and checks.
 
 Use Node.js 22.24.0 and pnpm 12.30.1. This checkout uses Electron 45, React 19, TypeScript 6, Vite 8, Tailwind CSS 4 and Radix-based shadcn/ui components. See [package.json](package.json) for exact versions.
 

@@ -75,6 +75,10 @@ function readPreferences(key: string, workspace: Workspace) {
   }
 }
 
+export function recentLibraryPaths(vaultId: string, workspace: Workspace) {
+  return readPreferences(`talisman-vault.library.v1:${vaultId}:${workspace}`, workspace).preferences.recent
+}
+
 // LibraryBrowser is keyed to this same vault/workspace pair by the shell.
 export function useLibraryPreferences(vaultId: string, workspace: Workspace) {
   const key = `talisman-vault.library.v1:${vaultId}:${workspace}`

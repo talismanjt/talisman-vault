@@ -5,6 +5,9 @@ Owning Machine project: `01 Machine/Projects/Talisman Vault/` in `~/Library/Mobi
 - Read the repository README, Design, Architecture, Development and the Machine project's configuration and recent activity. Follow `01 Machine/Workflows/Web Project Onboarding/README.md`, adapted for desktop.
 - Verify current stable versions and compatibility before changing dependencies. Confirm architecture or design direction changes with the owner.
 - Keep Human data read-only. Use synthetic vault data in committed tests, screenshots and external design tools. Never commit private vault content, credentials, build products or local paths in application defaults.
+- Test both Today views. Check search scope on a vault switch, page-two keyboard return and cited follow-ups. Keep private thoughts in the active workspace’s profile store and out of Planner drafts, handoffs and vault backups.
+- Share only the exact selected Machine excerpts after checking a fresh inventory. Check offline revocation and stale IDs. Use a disposable OpenCode profile. Keep the helper read-only, offline and restricted to a single export file.
+- Keep `starter-vault` fictional. Verify its allowlist and digests when changing any example. Test collisions, interruptions and recovery outside existing vaults.
 - Compute graph routes from resolved in-workspace links and the active filter set. Keep tag suggestions, project membership, cross-workspace references and Graphify snapshots out of traversal. Verify graph return after a refresh and keyboard access to List.
 - Check that a compact graph route remains visible after closing its panel and that returning from Library focuses the selected List result beyond the first page.
 - Keep graph decoration separate from hit targets and note counts. Test selection with motion enabled, paused and reduced, including offscreen and inactive windows. Use the same scale on both axes.

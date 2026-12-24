@@ -26,8 +26,9 @@ async function withLibrary(run) {
     }
     const connect = async () => {
       await button('Connect vault').press('Enter')
-      await button('Read Practice book in Library').waitFor()
       await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
+      await button('Full dashboard').press('Enter')
+      await button('Read Practice book in Library').waitFor()
     }
     const choose = async directory => {
       await desktop.evaluate(({ dialog }, path) => {
@@ -176,6 +177,7 @@ test('Library filters, bookmarks, recent opens and searches stay local to the wo
     await button('Saved searches').press('Enter')
     await expect(page.getByRole('dialog')).toContainText('No saved searches yet.')
     await page.keyboard.press('Escape')
+    await expect(button('Saved searches')).toBeFocused()
     await choose(root)
     await expect(bookmark).toBeChecked()
     await expect(scope).toContainText('Recents · 2')
@@ -183,7 +185,10 @@ test('Library filters, bookmarks, recent opens and searches stay local to the wo
     await button('Delete Reading queue').press('Enter')
     await expect(page.getByRole('dialog')).toContainText('No saved searches yet.')
     await page.keyboard.press('Escape')
+    // Wait for the modal to return focus before acting on the underlying list.
+    await expect(button('Saved searches')).toBeFocused()
     await scope.selectOption('Bookmarks')
+    await expect(scope).toHaveValue('Bookmarks')
     await bookmark.press('Space')
     await expect(search).toBeFocused()
     await expect(table.getByRole('button')).toHaveCount(0)
