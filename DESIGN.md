@@ -2,6 +2,10 @@
 
 Source: owner-approved VaultOS design system and six screens in the Obsidian Workspace Dashboard Stitch export (`17275664991079944293`). Talisman Vault is the product name.
 
+## Machine project directory
+
+Lead with Coding Projects. Keep other projects one disclosure away. Show purpose and open and blocked totals alongside each name. Keep the project selector visible across Kanban and To-dos. Put completed work and context links behind disclosures so recent work stays in reach. Use native keyboard controls, text status labels and a destination preview before saving.
+
 ## Software Update
 
 Show the running and public versions together. Give the next available action visual priority. Keep the download size, progress and Cancel control together. Explain verification failures and offer retry. Pair **Show in Finder** with installation and rollback instructions. Keep developer source tools collapsed.

@@ -2,7 +2,7 @@ import { parseDocument } from 'yaml'
 import type { VaultNote } from './contracts.js'
 import { createLinkResolver, linkedTargets } from './graph.js'
 
-type Source = { note: VaultNote; links: (field?: string) => Set<string> }
+type Source = { note: VaultNote; links: (field?: string) => Set<string>; hasFile: (path: string) => boolean }
 type Value = string | string[] | number | boolean | undefined
 type Getter = (source: Source) => Value
 type Predicate = { test: (source: Source) => boolean; readsBody?: boolean }
@@ -35,7 +35,7 @@ function text(value: unknown): string {
 
 const filename = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.(md|base)$/i, '')
 const fields = new Set(['category', 'genre', 'status', 'author', 'rating', 'kind', 'priority', 'due',
-  'estimated_cost', 'pages', 'project', 'horizon', 'scheduledDay', 'goalDate', 'aliases', 'tags'])
+  'estimated_cost', 'pages', 'project', 'updated', 'horizon', 'scheduledDay', 'goalDate', 'aliases', 'tags'])
 
 function property(key: string): Getter {
   switch (key) {
@@ -73,6 +73,16 @@ function filter(value: unknown, context: VaultNote, depth = 0): Predicate {
     return { readsBody, test: source => !tests.some(item => item.test(source)) }
   }
   const expression = text(value).trim()
+  if (expression === 'file.name == note.project') {
+    return { test: ({ note }) => filename(note.path) === note.properties?.project }
+  }
+  // The Machine directory Base checks for a same-named shortcut. Only inspect indexed rows.
+  if (expression === 'link("01 Machine/Coding Projects/" + note.project + ".md").asFile().isTruthy()') {
+    return { test: ({ note, hasFile }) => {
+      const project = note.properties?.project
+      return typeof project === 'string' && !project.includes('/') && hasFile(`01 Machine/Coding Projects/${project}.md`)
+    } }
+  }
   const folder = /^file\.inFolder\(\s*"([^"\\]+)"\s*\)$/.exec(expression)
   if (folder) {
     const prefix = folderPrefix(folder[1])
@@ -119,6 +129,11 @@ function strings(value: Value): string[] {
 
 // Link parsing is lazy and shared across this row's predicates, sorts and columns.
 function makeSources(notes: VaultNote[], context: VaultNote) {
+  let paths: Set<string> | undefined
+  function hasFile(path: string) {
+    paths ??= new Set(notes.map(note => note.path))
+    return paths.has(path)
+  }
   let resolve: ReturnType<typeof createLinkResolver> | undefined
   let remaining = 16 * 1024 * 1024
   let targets = 100_000
@@ -160,7 +175,7 @@ function makeSources(notes: VaultNote[], context: VaultNote) {
       }
       return paths
     }
-    return { note, links }
+    return { note, links, hasFile }
   }
 }
 

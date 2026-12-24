@@ -1,2 +1,2 @@
 export { Projects } from './projects'
-export { Board, Status } from './collections'
+export { ProjectBoard, Status } from './collections'

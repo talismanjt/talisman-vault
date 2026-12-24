@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { PlanningWorkspace, VaultSnapshot } from '../../../shared/contracts'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
+import { ProjectOptions } from '@/components/shared/project-options'
 
 interface ProjectPlannerSelectorProps {
   readonly snapshot: VaultSnapshot
@@ -28,7 +29,7 @@ export function ProjectPlannerSelector({ snapshot, workspace }: ProjectPlannerSe
   }
 
   return <details className="planner-context">
-    <summary>Project context · {project?.name ?? 'No projects found'} · {tasks.length} tasks</summary>
+    <summary>Project context · {project?.name ?? 'No projects found'} · {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}</summary>
     <div className="planner-projects">
       <div className="planner-project-heading">
         <label htmlFor="planner-project">Project</label>
@@ -38,7 +39,8 @@ export function ProjectPlannerSelector({ snapshot, workspace }: ProjectPlannerSe
             setSelected(event.target.value)
             try { localStorage.setItem(key, event.target.value) } catch { /* Optional local preference. */ }
           }}>
-          {projects.map(item => <option key={item.name}>{item.name}</option>)}
+          {workspace === 'Machine' ? <ProjectOptions projects={projects} />
+            : projects.map(item => <option key={item.name}>{item.name}</option>)}
         </NativeSelect>
         <span className="muted">Read-only · Your cards are unchanged</span>
       </div>

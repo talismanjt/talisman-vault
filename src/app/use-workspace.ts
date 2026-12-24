@@ -1,12 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useVault } from '@/hooks/use-vault'
 import { usePreferences } from '@/hooks/use-preferences'
+import type { CodingProjectInput } from '../../shared/contracts'
 import type { GraphSession } from '@/modules/graph'
 import { makeSearchIndex, type Page, type SearchEntry, type Selection, type View, type Workspace } from '@/lib/workspace'
 
+function savedProject(key: string) {
+  try { return localStorage.getItem(key) ?? '' } catch { return '' }
+}
+
 export function useWorkspace() {
   const [view, setView] = useState<View>({ workspace: 'Human', page: 'today' })
-  const [project, setProject] = useState('')
+  const [choice, setChoice] = useState<{ key: string; name: string; stale?: boolean }>()
+  const [taskProject, setTaskProject] = useState<string>()
   const [selection, setSelection] = useState<Selection | null>(null)
   const [graphVisit, setGraphVisit] = useState<{ vaultId: string; workspace: Workspace; start?: string; session?: GraphSession }>()
   const [videoId, setVideoId] = useState<string>()
@@ -22,7 +28,7 @@ export function useWorkspace() {
   const [trail, setTrail] = useState<{ path: string; fragment: string; scroll: number }[]>([])
   const [fragment, setFragment] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
-  const { snapshot, operation, error, load, openNote, openVideo, savePlanning, removePlanning, restorePlanning, changeBatch, undoBatch } = useVault()
+  const { snapshot, operation, error, load, addCodingProject, openNote, openVideo, savePlanning, removePlanning, restorePlanning, changeBatch, undoBatch } = useVault()
   const [preferences, setPreferences] = usePreferences(snapshot)
   const heading = useRef<HTMLHeadingElement>(null)
   const detailsHeading = useRef<HTMLHeadingElement>(null)
@@ -32,10 +38,18 @@ export function useWorkspace() {
   const returnScroll = useRef<number | undefined>(undefined)
   const searchPicked = useRef(false)
   const entries = useMemo(() => makeSearchIndex(snapshot), [snapshot])
-  const projects = useMemo(() => [...new Set([...(snapshot?.tasks.map((task) => task.project) ?? []),
-    ...(snapshot?.plannerProjects?.map(item => item.name) ?? [])])]
-    .sort((a, b) => a.localeCompare(b)), [snapshot])
-  const activeProject = projects.includes(project) ? project : ''
+  const projectKey = snapshot ? `talisman-board:${snapshot.vaultId}` : ''
+  const project = choice?.key === projectKey ? choice.name : savedProject(projectKey)
+  const missing = !!projectKey && !!project && !snapshot?.plannerProjects?.some(item => item.name === project)
+  const staleProject = missing || (choice?.key === projectKey && choice.stale)
+  const activeProject = (view.page === 'kanban' && taskProject !== undefined &&
+    (!taskProject || snapshot?.plannerProjects?.some(item => item.name === taskProject)))
+    ? taskProject : missing ? '' : project
+  useEffect(() => {
+    if (!missing) return
+    try { localStorage.removeItem(projectKey) } catch { /* Use in-memory selection. */ }
+    setChoice({ key: projectKey, name: '', stale: true })
+  }, [projectKey, missing])
   const activeSelection = snapshot && selection && (
     (selection.kind === 'task' && snapshot.tasks.some((task) => task.path === selection.path))
     || (selection.kind === 'note' && (snapshot.humanNotes.some(note => note.path === selection.path)
@@ -164,6 +178,7 @@ export function useWorkspace() {
       return
     }
     setView({ workspace, page })
+    setTaskProject(undefined)
     setLearningBook(undefined)
     setQuickAdd(false)
     setOpenCardId(undefined)
@@ -208,8 +223,15 @@ export function useWorkspace() {
   }
 
   function filterProject(name: string) {
-    setProject(name)
+    try { localStorage.setItem(projectKey, name) } catch { /* Optional preference. */ }
+    setChoice({ key: projectKey, name })
+    setTaskProject(undefined)
     setSelection(null)
+  }
+
+  async function addProject(input: CodingProjectInput) {
+    await addCodingProject(input)
+    showBoard(undefined, input.name)
   }
 
   function showTodayPlanner() {
@@ -254,9 +276,11 @@ export function useWorkspace() {
     if (!id) requestAnimationFrame(() => heading.current?.focus())
   }
 
-  function showBoard(path?: string, filter = '') {
+  function showBoard(path?: string, filter?: string) {
     setView({ workspace: 'Machine', page: 'kanban' })
-    setProject(filter)
+    // A direct task jump should reveal its owner without replacing an explicit preference.
+    if (path || filter === undefined) setTaskProject(snapshot?.tasks.find(task => task.path === path)?.project ?? '')
+    else filterProject(filter)
     if (path) {
       inspectorReturn.current = null
       setSelection({ kind: 'task', path })
@@ -281,7 +305,7 @@ export function useWorkspace() {
         setOpenTodayPlanner(false)
       }
       setSelection(null)
-      setProject('')
+      setTaskProject(undefined)
       setTrail([])
       setFragment('')
       setCapturePath('')
@@ -296,7 +320,7 @@ export function useWorkspace() {
     inspectorReturn.current = null
     setView(entry.view)
     setCapturePath('')
-    setProject('')
+    setTaskProject(entry.selection.kind === 'task' ? snapshot?.tasks.find(task => task.path === entry.selection.path)?.project ?? '' : undefined)
     setVideoDay(undefined)
     if (entry.selection.kind === 'video') {
       setSelection(null)
@@ -323,7 +347,7 @@ export function useWorkspace() {
   return {
     view, snapshot, operation, preferences, searchKey, searchTrigger, openSearch, chooseVault, load,
     showLearning, learningBook,
-    navigate, switchWorkspace, heading, projects, activeProject, filterProject, setSelection, error, setPreferences,
+    navigate, switchWorkspace, heading, addProject, staleProject, activeProject, filterProject, setSelection, error, setPreferences,
     activeSelection, showBoard, openCard, readNote, select, openNote, showTodayPlanner, showVideos,
     videos: { videoVisit, videoId, videoDay, openVideo },
     planner: { capturePath, captureVisit, quickAdd, openCardId, captureFragment,

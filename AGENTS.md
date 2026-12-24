@@ -9,6 +9,7 @@ Owning Machine project: `01 Machine/Projects/Talisman Vault/` in `~/Library/Mobi
 - Check that a compact graph route remains visible after closing its panel and that returning from Library focuses the selected List result beyond the first page.
 - Keep graph decoration separate from hit targets and note counts. Test selection with motion enabled, paused and reduced, including offscreen and inactive windows. Use the same scale on both axes.
 - Keep planner mutations scoped to app-managed Markdown under `01 Machine/Planner`. Test writes on disposable vaults, including conflicts and archive recovery.
+- Keep coding shortcuts and new project creation separate from Planner. Validate membership against indexed Context paths, use exclusive writes in Machine and keep optional local folder associations out of the vault. Never execute repository or vault scripts from the app.
 - Bind Planner and note requests to the current vault. Treat removal receipts as untrusted until validated. Preserve existing source links when a note is temporarily offline. Test both the locked workspace and the unaffected one.
 - Keep the reader inert. Restrict embeds and navigation to indexed paths, show unsupported Base views explicitly and leave all Human saves to the owner in Obsidian.
 - Use the shared reading log records in Library and Learning. Test new linked paths after handoff, delayed sync and vault switches. Never run Daily Reading on the owner’s behalf or change book status.

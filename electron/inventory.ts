@@ -120,10 +120,16 @@ function parseNote(path: string, text: string): IndexedNote {
   const tags = base ? [] : noteTags(body, properties.tags)
   const visible: NonNullable<VaultNote['properties']> = {}
   for (const key of ['category', 'genre', 'status', 'author', 'rating', 'kind', 'priority', 'due', 'estimated_cost',
-    'pages', 'project', 'horizon', 'scheduledDay', 'scheduledTime', 'timeZone', 'estimateMinutes', 'goalDate', 'aliases', 'tags']) {
+    'pages', 'project', 'updated', 'horizon', 'scheduledDay', 'scheduledTime', 'timeZone', 'estimateMinutes', 'goalDate', 'aliases', 'tags']) {
     const value = properties[key]
     if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
       || (Array.isArray(value) && value.every(item => typeof item === 'string'))) visible[key] = value
+  }
+  if (properties.kind === 'task' && path.startsWith('01 Machine/Projects/')) {
+    for (const key of ['agent', 'responsible_agent', 'responsible_role']) {
+      const role = properties[key]
+      if (typeof role === 'string' && role.length <= 160) visible[key] = role
+    }
   }
   const aliases = typeof visible.aliases === 'string' ? [visible.aliases] : Array.isArray(visible.aliases) ? visible.aliases : []
   const record = { path, title, body, ...(tags.length ? { tags } : {}), ...(aliases.length ? { aliases } : {}),
@@ -252,7 +258,7 @@ export async function buildInventory(root: string, projectsOnly = false) {
       }
     }
   }
-  for (const side of projectsOnly ? ['01 Machine/Projects'] : ['00 Human', '01 Machine']) await walk(side, 0)
+  for (const side of projectsOnly ? ['01 Machine/Projects', '01 Machine/Coding Projects'] : ['00 Human', '01 Machine']) await walk(side, 0)
   if (!projectsOnly) {
     checkReferences(documents, diagnostics)
     previous = { root, files }

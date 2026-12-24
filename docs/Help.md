@@ -90,6 +90,14 @@ Open **Knowledge graph** to see the current workspace. Choose **Show in graph** 
 
 ## Check project progress
 
+Open **Machine → Projects**. Expand **Coding Projects** or **Other Machine Projects**, choose a name, then select **Kanban** or **To-dos**. Use **All projects** to clear the filter. The app remembers your choice for this vault. In Machine Planner, choose **Project context** to consult the same tasks while keeping the card filter independent.
+
+Choose **Add coding project** to link an existing project or create one. Check the name, purpose and destination before confirming. Linking creates a Markdown shortcut in `01 Machine/Coding Projects/`. Creation also adds a project under `01 Machine/Projects/` with empty indexes. Keep the shortcut filename identical to the project name. The optional local folder stays on your device. Register a checkout separately before using a coding command.
+
+For new work, create a note in the project's `Tasks/` folder in Obsidian. Set `kind: task`, `project` to the exact project name and `status` to `Now`, `Next`, `Blocked` or `Done`. Give it a heading, link it under the matching heading in `Tasks.md`, then refresh. Checklist items belong to their parent task.
+
+If a save stops, refresh and check both folders first. For an incomplete new project, retry with the same name and purpose. The app checks the files it already wrote and stops if another edit would be lost. If a shortcut already exists, open the project. If a conflict remains, preserve the files and review them in Obsidian before proceeding.
+
 1. In **Machine → Kanban**, filter by project and open a task. Its individual task note supplies status; the task index supplies order.
 2. Inspect the source and any project workflow. Choose **Open in Obsidian** to visit the original.
 3. In **Operations**, compare the documented schedule with dated run history. A schedule alone cannot confirm a successful run.

@@ -2,7 +2,8 @@ import { FolderOpen, LockKeyhole, TriangleAlert } from 'lucide-react'
 import { lazy, Suspense } from 'react'
 import { LibraryBrowser, Details } from '@/modules/library'
 import { HumanDashboard, MachineDashboard } from '@/modules/today'
-import { Board, Projects } from '@/modules/projects'
+import { ProjectBoard, Projects } from '@/modules/projects'
+import { ProjectOptions } from '@/components/shared/project-options'
 import { SearchDialog } from '@/modules/search'
 import { Shell } from '@/components/shell/shell'
 import { Button } from '@/components/ui/button'
@@ -26,7 +27,7 @@ export function App() {
   const {
     view, snapshot, operation, preferences, searchKey, searchTrigger, openSearch, chooseVault, load,
     showLearning, learningBook,
-    navigate, switchWorkspace, heading, projects, activeProject, filterProject, setSelection, error, setPreferences,
+    navigate, switchWorkspace, heading, addProject, staleProject, activeProject, filterProject, setSelection, error, setPreferences,
     activeSelection, showBoard, openCard, readNote, select, openNote, showTodayPlanner, showVideos,
     videos: { videoVisit, videoId, videoDay, openVideo },
     planner: { capturePath, captureVisit, quickAdd, openCardId, captureFragment,
@@ -67,12 +68,14 @@ export function App() {
               <span>Project</span>
               <NativeSelect value={activeProject} onChange={event => filterProject(event.target.value)}>
                 <option value="">All projects</option>
-                {projects.map((project) => <option key={project} value={project}>{project}</option>)}
+                <ProjectOptions projects={snapshot.plannerProjects ?? []} />
               </NativeSelect>
             </label>
           )}
         </header>
         <div className="page-notices">
+          {staleProject && (view.page === 'kanban' || view.page === 'projects') &&
+            <p className="notice" role="status">Your selected project is unavailable. Showing all projects.</p>}
           {operation && <p className="notice" role="status">
             {operation === 'chooseVault' ? 'Choosing a vault…' : operation === 'refresh' ? 'Refreshing the vault…' : 'Reading the saved vault…'}
           </p>}
@@ -112,7 +115,8 @@ export function App() {
                   : <HumanDashboard snapshot={snapshot} onOpenCard={openCard} onReadNote={readNote} onOpenSource={path => void openNote(path)}
                       onShowLibrary={() => navigate('library')} onShowGraph={() => navigate('graph')} onShowLearning={showLearning}
                       onShowPlanner={showTodayPlanner} onShowVideos={showVideos} />)}
-                {view.page === 'kanban' && <Board tasks={snapshot.tasks} project={activeProject}
+                {view.page === 'kanban' && <ProjectBoard key={snapshot.vaultId} snapshot={snapshot} project={activeProject}
+                  onOpenSource={path => void openNote(path)}
                   selectedPath={activeSelection?.path} onSelect={select} />}
                 {view.page === 'learning' && view.workspace === 'Human' && <Suspense fallback={<p role="status">Opening Learning…</p>}>
                   <Learning key={snapshot.vaultId}
@@ -140,8 +144,8 @@ export function App() {
                     onPlan={planFromNote} onTask={showBoard}
                     onOpenSource={path => void openNote(path)} />
                 </Suspense>}
-                {view.page === 'projects' && <Projects snapshot={snapshot} onShowBoard={showBoard}
-                  onOpenSource={path => void openNote(path)} />}
+                {view.page === 'projects' && <Projects key={snapshot.vaultId} snapshot={snapshot} onShowBoard={showBoard}
+                  project={activeProject} onFilter={filterProject} onAdd={addProject} />}
                 {view.page === 'planner' && <Suspense fallback={<p role="status">Opening Planner…</p>}>
                   <PersonalPlanner key={`${view.workspace}:${snapshot.vaultId}:${capturePath}:${captureVisit}`}
                   quickAdd={quickAdd}

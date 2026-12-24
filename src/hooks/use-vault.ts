@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { PlanningBatchChange, PlanningBatchItem, PlanningDraft, PlanningRecord, PlanningWorkspace, VaultSnapshot } from '../../shared/contracts.js'
+import type { CodingProjectInput, PlanningBatchChange, PlanningBatchItem, PlanningDraft, PlanningRecord, PlanningWorkspace, VaultSnapshot } from '../../shared/contracts.js'
 
 type Operation = 'snapshot' | 'chooseVault' | 'refresh'
 const errors: Record<Operation, string> = {
@@ -12,7 +12,7 @@ export function useVault() {
   const [snapshot, setSnapshot] = useState<VaultSnapshot | null>(null)
   const [operation, setOperation] = useState<Operation | null>('snapshot')
   const [error, setError] = useState<string | null>(null)
-  const active = useRef<Operation | null>('snapshot')
+  const active = useRef<Operation | 'project' | null>('snapshot')
 
   useEffect(() => {
     let ignore = false
@@ -49,6 +49,18 @@ export function useVault() {
     } finally {
       active.current = null
       setOperation(null)
+    }
+  }
+
+  async function addCodingProject(input: CodingProjectInput) {
+    if (!snapshot || active.current) throw new Error('Wait for the vault to finish refreshing.')
+    active.current = 'project'
+    try {
+      const next = await window.vault.addCodingProject(snapshot.vaultId, input)
+      if (next.vaultId !== snapshot.vaultId) throw new Error('Vault changed. Refresh before retrying.')
+      setSnapshot(next)
+    } finally {
+      active.current = null
     }
   }
 
@@ -94,5 +106,5 @@ export function useVault() {
     setSnapshot(await window.vault.undoBatch(workspace, snapshot?.vaultId ?? '', id, revision))
   }
 
-  return { snapshot, operation, error, load, openNote, openVideo, savePlanning, removePlanning, restorePlanning, changeBatch, undoBatch }
+  return { snapshot, operation, error, load, addCodingProject, openNote, openVideo, savePlanning, removePlanning, restorePlanning, changeBatch, undoBatch }
 }

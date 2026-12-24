@@ -232,10 +232,22 @@ export interface PlannerProjectTasks {
 export interface PlannerProject {
   name: string
   purpose: string
+  codingPath?: string
+  /** Reported by the checkout register. Never grants access to code. */
+  checkoutStatus?: 'Ready' | 'Blocked'
+  /** Display only. The full code folder path never leaves the main process. */
+  localFolderName?: string
   tasks: PlannerProjectTasks
   paths?: Partial<Record<'Context' | 'Activity' | 'Decisions' | 'Tasks', string>>
   taskPaths?: string[]
   issues?: VaultDiagnostic[]
+}
+
+export interface CodingProjectInput {
+  mode: 'link' | 'create'
+  name: string
+  purpose?: string
+  folderToken?: string
 }
 
 export interface ProjectGraph {
@@ -283,6 +295,8 @@ export interface VaultApi {
   openVault(vaultId: string): Promise<void>
   openVideo(id: string): Promise<void>
   projects(): Promise<PlannerProject[]>
+  chooseCodeFolder(vaultId: string): Promise<{ token: string; name: string } | null>
+  addCodingProject(vaultId: string, input: CodingProjectInput): Promise<VaultSnapshot>
   savePlanning(workspace: PlanningWorkspace, vaultId: string, input: PlanningDraft, previous?: Pick<PlanningRecord, 'id' | 'revision'>): Promise<VaultSnapshot>
   removePlanning(workspace: PlanningWorkspace, vaultId: string, record: Pick<PlanningRecord, 'id' | 'revision'>): Promise<VaultSnapshot>
   archivedPlanning(workspace: PlanningWorkspace, vaultId: string): Promise<ArchivedCard[]>

@@ -71,6 +71,15 @@ export async function scanVault(chosenRoot: string) {
   }
 
   const { plannerProjects, tasks } = await resolveProjects(inventory, workflowRecords)
+  // Registration is separate from shortcut membership. Never follow checkout paths.
+  const register = documents.get('01 Machine/Engineering/Coding Projects.md')?.record.body ?? ''
+  const coding = new Map(plannerProjects.filter(item => item.codingPath).map(item => [item.name, item]))
+  for (const line of register.split(/\r?\n/)) {
+    const row = /^\| `[^`]+` \| \[\[01 Machine\/Projects\/([^/|]+)\/Context\|\1\]\] \| (Ready|Blocked) \|$/.exec(line)
+    if (!row) continue
+    const item = coding.get(row[1])
+    if (item && item.checkoutStatus !== 'Blocked') item.checkoutStatus = row[2] === 'Ready' ? 'Ready' : 'Blocked'
+  }
   const projectGraphs: ProjectGraph[] = []
   const checksums = new Map<string, Map<string, string>>()
   for (const [path, note] of documents) {

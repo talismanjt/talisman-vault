@@ -1,47 +1,61 @@
-.project-overview { display: grid; gap: 12px; }
-.project-overview-toolbar, .project-overview-actions {
+.project-overview, .project-todos, .project-dialog, .project-form {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+.project-overview-toolbar, .project-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
 }
 .project-overview-toolbar { justify-content: space-between; }
-.project-overview-group .panel-header { flex-wrap: wrap; }
-.project-overview-group h2 { min-width: 0; overflow-wrap: anywhere; }
-.project-overview-group h2 svg { color: var(--saddle); }
-.project-overview-statuses { display: grid; align-items: start; gap: 9px; margin-block-start: 10px; }
-.project-overview-status {
-  min-width: 0;
-  padding: 9px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--inset);
+.project-overview summary { cursor: pointer; overflow-wrap: anywhere; padding-block: 5px; }
+.project-group:not([open]) { padding-bottom: 0; }
+.project-group > summary {
+  padding-block: 12px;
+  font: 650 16px/1.4 var(--heading-font);
 }
-.project-overview-status > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.project-overview-status h3 { display: flex; align-items: center; }
-.project-overview-tasks { display: grid; gap: 7px; margin-block-start: 7px; }
-.project-overview-task {
+.project-group[open] > summary { border-bottom: 1px solid var(--line); }
+.project-row .row-icon, .project-context summary { color: var(--saddle); }
+.project-row[aria-current="true"] { border-color: var(--primary); background: var(--selection); }
+.project-row .mono { flex: none; }
+.project-blocked { color: var(--blocked); }
+.project-context, .project-checklist, .project-empty, .project-dialog { overflow-wrap: anywhere; }
+.project-context > :not(summary), .project-empty .button, .project-todos details > .lane-cards { margin-top: 8px; }
+.project-checklist { padding-inline: 10px; }
+.project-checklist li { padding-block: 4px; }
+.project-checklist .button-link { text-align: start; }
+.project-dialog h2 { font-size: 20px; }
+.project-form [role="tabpanel"]:not([hidden]), .project-form label, .project-preview {
   display: grid;
-  gap: 7px;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--card);
-  overflow-wrap: anywhere;
+  min-width: 0;
+  gap: 6px;
 }
-.project-overview-task-name strong { font-weight: 650; }
-.project-overview-actions { gap: 6px; }
-.project-overview-empty { margin-block-start: 6px; font-size: 13px; }
-.project-overview-coverage { max-width: 78ch; }
+.project-form [role="tabpanel"] { margin-top: 12px; }
+.project-form > .project-actions { justify-content: flex-end; }
+.project-preview { padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--inset); }
 
-@container workspace (min-width: 580px) {
-  .project-overview-statuses { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-height: 600px) {
+  .project-dialog { --dialog-top: 12px; padding-block: 12px; }
+  .project-dialog, .project-form { gap: 8px; }
+  .project-form [role="tabpanel"] { margin-top: 8px; }
 }
-@container workspace (min-width: 1140px) {
-  .project-overview-statuses { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container workspace (width < 480px) {
+  .project-row { display: grid; grid-template-columns: 1fr auto; gap: 4px; }
+  .project-row .row-icon { display: none; }
+  .project-row .row-arrow { grid-area: 1 / 2 / 3; }
+}
+@container workspace (min-width: 580px) {
+  .project-todos .task-card {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    align-items: center;
+  }
+  .project-todos .task-card strong { flex: 1; }
+}
+@container workspace (min-width: 940px) {
+  .project-group .note-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .project-row { height: 100%; }
 }

@@ -151,12 +151,29 @@ export async function resolveProjects(inventory: Awaited<ReturnType<typeof build
     const purpose = projectPurpose(documents.get(`${base}/Context.md`)?.record.body ?? '')
     plannerProjects.push({ name, purpose, tasks: grouped, paths, taskPaths, issues })
   }
-  const expected = ['Dakila', 'Harayan Boetheo']
-  const knownWorkspace = plannerProjects.some(project => project.name === 'Talisman Vault' || expected.includes(project.name))
-  for (const name of knownWorkspace ? expected : []) {
-    if (!plannerProjects.some(project => project.name === name && project.paths?.Context)) {
-      diagnostics.push({ kind: 'missing-project', path: projectRoot, reason: `${name}: authoritative project context not found.` })
+  // Only indexed project folders can become context. Never open a shortcut-supplied path.
+  const indexed = new Map(plannerProjects.map(project => [project.name, project]))
+  for (const [path, { properties, record, invalid }] of documents) {
+    if (!/^01 Machine\/Coding Projects\/[^/]+\.md$/.test(path) || invalid) continue
+    const name = properties.project
+    if (properties.kind !== 'coding-project' || typeof name !== 'string' || !name || /[/\\|[\]#]/.test(name)) {
+      diagnostics.push({ kind: 'invalid-metadata', path, reason: 'Expected a coding-project shortcut and one project name.' })
+      continue
     }
+    const target = `${projectRoot}/${name}/Context`
+    const links = markdownProse(record.body).replace(/`[^`\n]*`/g, '').matchAll(/(?<!\\)\[\[([^[\]|\n]+)(?:\|[^[\]\n]*)?\]\]/g)
+    const matches = [...links].some(([, link]) => link === target || link === `${target}.md`)
+    const project = indexed.get(name)
+    if (!matches || (properties.context !== undefined && properties.context !== `[[${target}]]`)) {
+      diagnostics.push({ kind: 'invalid-metadata', path, reason: 'The shortcut must link to its own full project Context path.' })
+    } else if (!project?.paths?.Context) {
+      diagnostics.push({ kind: 'missing-project', path, reason: 'The linked project has no available Context.md.' })
+    } else if (path !== `01 Machine/Coding Projects/${name}.md`) {
+      diagnostics.push({ kind: 'conflict', path, reason: 'Use one shortcut named exactly after the project. This copy was ignored.' })
+    } else if (documents.get(project.paths.Context)?.invalid ||
+        (documents.get(project.paths.Context)?.properties.project ?? name) !== name) {
+      diagnostics.push({ kind: 'invalid-metadata', path, reason: 'Review the project name in Context.md. It must match its folder.' })
+    } else project.codingPath = path
   }
   return { plannerProjects, tasks }
 }

@@ -1,5 +1,9 @@
 # Development
 
+For Machine project changes, use synthetic vaults with both coding and other projects. Test empty indexes, duplicate shortcuts, stale selection, new task discovery and active-vault changes. Check the native folder dialog through an isolated fixture and compare existing notes before and after linking. Verify both narrow and wide layouts with `pnpm test:desktop coding-projects workspace`.
+
+The project writer requires a local filesystem with same-directory hard links. It stages and syncs complete files, then publishes each name exclusively. Directory checks reduce the risk of concurrent replacement; Node does not provide directory-relative `mkdirat` or `linkat`. Use trusted local vault folders. An abrupt shutdown between linking and removing the staging name can leave two links to one inode. The reader rejects such files. Preserve both names and verify identity and contents before manual recovery.
+
 Use Node 22.24.0 (`.node-version`), pnpm 12.30.1 and the lockfile. From the repository root, run `pnpm install --frozen-lockfile`. Launch with `pnpm build` followed by `pnpm start`. There is no server to configure.
 
 ```sh

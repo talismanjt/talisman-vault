@@ -72,6 +72,7 @@ Focus on one note to inspect direct links and shared neighbors. Human and Machin
 ## What stays on your Mac
 
 - **Your writing:** Human notes stay read-only in the app. Edit them in Obsidian. Planner writes go to `01 Machine/Planner`. Machine Kanban and Operations show recorded evidence.
+- **Coding projects:** In **Machine → Projects**, [link an existing project or create one](docs/Help.md#check-project-progress). Review its task notes as a board or list. Shortcuts live in `01 Machine/Coding Projects/` and point to the original project records.
 - **Your history:** With a compatible importer, you can undo removal of dated Machine watch records. Your YouTube account history stays intact. Backup ZIPs are unencrypted and exclude hidden recovery records. [Recovery guide](docs/Help.md#back-up-and-recover)
 - **Your connections:** GitHub sign-in is optional. In 2.7.0, public update checks and source setup work while signed out. Book covers and video thumbnails can contact external services. [Privacy and appearance](docs/Help.md#adjust-appearance-and-privacy)
 

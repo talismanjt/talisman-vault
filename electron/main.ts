@@ -13,6 +13,7 @@ import { pending as pendingWatch } from './watch-files.js'
 import { registerSettings } from './settings.js'
 import { validateLinks } from '../shared/planning-details.js'
 import { readAttachment } from './attachments.js'
+import { CodingProjects } from './coding-projects.js'
 
 const renderer = fileURLToPath(new URL('../../renderer/index.html', import.meta.url))
 const preload = fileURLToPath(new URL('./preload.cjs', import.meta.url))
@@ -30,6 +31,7 @@ function readHistory<T>(read: () => Promise<T>) {
 }
 
 const settingsPath = () => join(app.getPath('userData'), 'vault-location.json')
+const codingProjects = new CodingProjects(app.getPath('userData'))
 
 async function loadLocation() {
   try {
@@ -54,7 +56,11 @@ async function connect(path: string) {
   if (pending) {
     try { await watchState(validated) } catch { watchConflict = true }
   }
-  const scan = await scanVault(validated)
+  return finishScan(await scanVault(validated), blocked, watchConflict)
+}
+
+async function finishScan(scan: Scan, blocked: Partial<Record<PlanningWorkspace, string>>, watchConflict: boolean) {
+  await codingProjects.restore(scan)
   if (watchConflict) scan.snapshot.diagnostics?.push({ path: '01 Machine/Workflows/YouTube Import',
     kind: 'conflict', reason: 'Watch history may be incomplete. Check the importer and recovery files, then refresh.' })
   for (const workspace of planningWorkspaces) {
@@ -194,6 +200,7 @@ async function start() {
       await writeFile(`${path}.tmp`, JSON.stringify(connected.root), { mode: 0o600 })
       await rename(`${path}.tmp`, path)
       root = connected.root
+      codingProjects.clear()
       current = connected
       refresh = undefined
       return connected.snapshot
@@ -254,6 +261,47 @@ async function start() {
   ipcMain.handle('vault:projects', (event) => {
     authorize(event)
     return current?.plannerProjects ?? []
+  })
+  function projectTarget(vaultId: unknown) {
+    if (!current || current.root !== root || current.snapshot.vaultId !== vaultId) throw new Error('Check the connected vault.')
+    if (choosing || changingVault) throw new Error('Another vault change is in progress.')
+    return current
+  }
+  ipcMain.handle('vault:choose-code-folder', async (event, vaultId: unknown) => {
+    const window = authorize(event)
+    const scan = projectTarget(vaultId)
+    choosing = true
+    try {
+      const result = await dialog.showOpenDialog(window, {
+        title: 'Choose a local code folder for context only', properties: ['openDirectory'],
+      })
+      if (result.canceled || window.isDestroyed()) return null
+      return await codingProjects.choose(scan, result.filePaths[0])
+    } catch {
+      throw new Error('Choose a local code folder outside the vault.')
+    } finally { choosing = false }
+  })
+  ipcMain.handle('vault:add-coding-project', async (event, vaultId: unknown, input: unknown) => {
+    const window = authorize(event)
+    const scan = projectTarget(vaultId)
+    changingVault = true
+    const priorScan = refresh
+    refresh = undefined
+    try {
+      await priorScan?.catch(() => {})
+      const result = await codingProjects.add(scan, input, async detail => {
+        const decision = await dialog.showMessageBox(window, {
+          type: 'question', message: 'Add this coding project?', detail,
+          buttons: ['Add project', 'Cancel'], defaultId: 1, cancelId: 1,
+        })
+        return decision.response === 0 && !window.isDestroyed()
+      })
+      // Preserve active edit locks; a project mutation must not run Planner or watch recovery.
+      const watchConflict = scan.snapshot.diagnostics?.some(issue =>
+        issue.kind === 'conflict' && issue.path === '01 Machine/Workflows/YouTube Import')
+      current = await finishScan(result, { ...scan.snapshot.planningBlocked }, !!watchConflict)
+      return current.snapshot
+    } finally { changingVault = false }
   })
   ipcMain.handle('vault:open-video', async (event, id: unknown) => {
     authorize(event)

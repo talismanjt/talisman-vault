@@ -102,6 +102,11 @@ test('only exact available project paths are offered; missing context does not h
   const root = await createVault()
   t.after(() => rm(root, { recursive: true, force: true }))
   assert.equal((await scanVault(root)).snapshot.diagnostics.some(issue => issue.kind === 'missing-project'), false)
+  const folder = join(root, '01 Machine/Coding Projects')
+  await mkdir(folder)
+  for (const name of ['Dakila', 'Unavailable']) {
+    await writeFile(join(folder, `${name}.md`), `---\nkind: coding-project\nproject: ${name}\n---\n[[01 Machine/Projects/${name}/Context|Open]]`)
+  }
   const base = '01 Machine/Projects/Dakila'
   const path = `${base}/Tasks/One.md`
   await mkdir(join(root, base, 'Tasks'), { recursive: true })
@@ -122,5 +127,49 @@ test('only exact available project paths are offered; missing context does not h
   const next = await scanVault(root)
   const missing = next.snapshot.diagnostics.filter(issue => issue.kind === 'missing-project')
   assert.equal(missing.length, 1)
-  assert.match(missing[0].reason, /Harayan Boetheo/)
+  assert.equal(missing[0].path, '01 Machine/Coding Projects/Unavailable.md')
+  assert.equal(next.plannerProjects.find(item => item.name === 'Dakila').codingPath, '01 Machine/Coding Projects/Dakila.md')
+})
+
+test('coding shortcuts use exact context links and preserve a single board per project', async t => {
+  const root = await createVault()
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const folder = join(root, '01 Machine/Coding Projects')
+  await mkdir(folder)
+  const header = '---\nkind: coding-project\nproject: Notebook\n---\n'
+  const link = '[[01 Machine/Projects/Notebook/Context|Context]]'
+  for (const [file, body] of Object.entries({ Alias: link, Notebook: link, Wrong: link.replace('Notebook', 'Other'),
+    Code: `\`${link}\``, Relative: '[[../Projects/Notebook/Context]]' })) {
+    await writeFile(join(folder, `${file}.md`), header + body)
+  }
+  const { snapshot } = await scanVault(root)
+  assert.equal(snapshot.plannerProjects.filter(project => project.codingPath).length, 1)
+  assert.equal(snapshot.plannerProjects.find(project => project.codingPath).codingPath, '01 Machine/Coding Projects/Notebook.md')
+  assert.equal((await scanProjects(root)).filter(project => project.codingPath).length, 1)
+  const issues = snapshot.diagnostics.filter(issue => issue.path.startsWith('01 Machine/Coding Projects/'))
+  assert.equal(issues.filter(issue => issue.kind === 'conflict').length, 1)
+  assert.equal(issues.filter(issue => issue.kind === 'invalid-metadata').length, 3)
+  assert.equal(snapshot.tasks.filter(task => task.project === 'Notebook').length, 3)
+})
+
+test('checkout registration reports shared and blocked sources independently of membership and task status', async t => {
+  const root = await createVault()
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const machine = join(root, '01 Machine')
+  await mkdir(join(machine, 'Engineering'))
+  await mkdir(join(machine, 'Coding Projects'))
+  const row = (name, key, status) => `| \`${key}\` | [[01 Machine/Projects/${name}/Context|${name}]] | ${status} |`
+  await writeFile(join(machine, 'Engineering/Coding Projects.md'), [
+    row('Shared','site-a','Ready'), row('Shared','site-b','Ready'), row('Pending','waiting','Blocked'),
+    row('Notebook','extra','Ready'),
+  ].join('\n'))
+  for (const name of ['Shared', 'Pending']) {
+    await mkdir(join(machine, 'Projects', name))
+    await writeFile(join(machine, 'Projects', name, 'Context.md'), `# ${name}`)
+    await writeFile(join(machine, `Coding Projects/${name}.md`), `---\nkind: coding-project\nproject: ${name}\n---\n[[01 Machine/Projects/${name}/Context]]`)
+  }
+  const { plannerProjects } = await scanVault(root)
+  assert.deepEqual(plannerProjects.filter(p => p.codingPath).map(p => [p.name, p.checkoutStatus, p.taskPaths.length]),
+    [['Pending', 'Blocked', 0], ['Shared', 'Ready', 0]])
+  assert.equal(plannerProjects.find(p => p.name === 'Notebook').checkoutStatus, undefined)
 })

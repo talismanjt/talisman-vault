@@ -8,6 +8,24 @@ const note = (path, properties = {}, body = '') => ({
 const base = body => ({ path: '00 Human/Index.base', title: 'Index', body })
 const context = { ...note('Maps/River'), aliases: ['Waterway'] }
 
+test('Machine directory separates projects using only current indexed shortcuts', () => {
+  const index = base(`views:
+  - type: table
+    name: Other
+    filters:
+      and:
+        - file.name == "Context"
+        - not:
+            - link("01 Machine/Coding Projects/" + note.project + ".md").asFile().isTruthy()
+    order: [project, updated]`)
+  const notes = ['App', 'Import'].map(project => ({
+    path: `01 Machine/Projects/${project}/Context.md`, body: '', properties: { project, updated: '2026-01-01' },
+  }))
+  assert.equal(evaluateBase(index, '', context, notes).total, 2)
+  notes.push({ path: '01 Machine/Coding Projects/App.md', body: '' })
+  assert.deepEqual(evaluateBase(index, '', context, notes).rows.map(row => row.cells), [['Import', '2026-01-01']])
+})
+
 test('view names preserve order; an unsupported sibling cannot silently replace the selected table', () => {
   const index = base('views: [{type: cards, name: By color}, {type: table, name: By date}]')
   assert.deepEqual(baseViewNames(index), ['By color', 'By date'])

@@ -1,5 +1,11 @@
 # Architecture
 
+## Coding projects
+
+`electron/projects.ts` resolves `kind: coding-project` shortcuts in `01 Machine/Coding Projects/` against indexed project folders and their full Context links. A shortcut adds membership to the existing project. Kanban, To-dos and Planner reference the same ordered notes. The Machine board remembers explicit choices by vault; a direct task jump temporarily reveals the task's owner.
+
+`electron/coding-projects.ts` handles confirmed links and new records separately from Planner. Native folder selection returns an opaque token and a display name. The association stays in the local profile. It grants no checkout access to the renderer. The main process refreshes the inventory after creation. Graph generation remains external.
+
 Modular Electron desktop application. Main process owns vault access; the sandboxed React/Vite renderer receives typed records and bounded commands through preload. Markdown files remain authoritative.
 
 Today, Library, Planner and the maps share the main process inventory. The renderer can request an indexed source in Obsidian and create a separate follow-up. The [user guide](Help.md) explains which actions change files.
