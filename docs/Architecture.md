@@ -30,6 +30,8 @@ New archived revisions keep the original bytes under `Archive/<workspace>/` with
 
 `electron/project-tasks.ts` accepts only create, move and latest-move Undo for the connected vault. It checks the project, available task names and original file revisions against a new scan. `electron/task-markdown.ts` patches the status scalar and relocates one unambiguous index item, retaining its alias. A new task gets a readable filename and links to its project and index. The renderer receives a random Undo handle; the original bytes stay in main-process memory.
 
+On rejection, `ProjectBoard` remembers the submitting control. A layout effect runs once React has enabled the form. It restores focus only if the page body has focus, falling back to task search outside a dialog when the original control is unavailable. Planner resolves the saved card by ID in a layout effect after rendering the destination lane. Both boards preserve focus if the user selected another control during the save.
+
 `electron/task-journal.ts` stages the pair beside the destinations under a Projects directory lock. A private profile journal records paths, identities and hashes. The index is published first so an interrupted creation can roll back without deleting a task. On reconnect, verified complete pairs are kept and incomplete pairs are rolled back. A conflicting external edit pauses project writes for review. The two files can be visible at different stages to an external reader; this is local recovery, not a distributed lock across sync clients.
 
 ## Application boundaries

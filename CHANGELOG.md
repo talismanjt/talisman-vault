@@ -38,6 +38,7 @@ Original release ZIPs record the public releases known when they were built. Abo
 
 | Version and notes | Availability | Highlights |
 | --- | --- | --- |
+| [2.16.1](docs/releases/v2.16.1.md) | Local build | Restore keyboard focus after a Kanban conflict or a Planner save. Keep focus in search if you moved there while waiting. |
 | [2.16.0](docs/releases/v2.16.0.md) | [Published Dec 24, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.16.0) | Choose a next step on Today, remember a thought locally, search passages and share reviewed project briefs. Includes a separate starter vault. |
 | [2.15.0](docs/releases/v2.15.0.md) | Local build | Add Planner cards in a lane, open the saved Markdown, and create or move Machine project tasks with conflict checks and Undo. |
 | [2.14.0](docs/releases/v2.14.0.md) | [Published Dec 24, 2026](https://github.com/talismanjt/talisman-vault/releases/tag/v2.14.0) | Browse coding projects, link or create project context and switch between Kanban and To-dos. |

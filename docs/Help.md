@@ -119,7 +119,7 @@ In **Machine → Kanban**, choose **New task** or **+** in a lane. Enter a title
 
 Drag a task by its grip, or choose **Now**, **Next**, **Blocked** or **Done** and press **Move**. This updates the task’s status and its link in `Tasks.md`. **Undo move** restores both files for the most recent move while the confirmation is available and the files are unchanged. Use **To-dos** to expand checklists. Edit project checklist text and checkboxes in Obsidian, then refresh.
 
-If the index changed while you were adding a task, use **Refresh project** in the dialog, review the destination and try again. For a move conflict, review the task and `Tasks.md` in Obsidian, then refresh the vault. Use one plain list item per task under the matching heading. Keep any hidden `.talisman` files together with the notes if recovery needs review.
+If the index changed while you were adding a task, use **Refresh project** in the dialog, review the destination and try again. For a move conflict, review the task and `Tasks.md` in Obsidian, then choose **Refresh vault**. From 2.16.1, focus returns to **Move** unless you selected another control while waiting. Use one plain list item per task under the matching heading. Keep any hidden `.talisman` files together with the notes if recovery needs review.
 
 If a save stops, refresh and check both folders first. For an incomplete new project, retry with the same name and purpose. The app checks the files it already wrote and stops if another edit would be lost. If a shortcut already exists, open the project. If a conflict remains, preserve the files and review them in Obsidian before proceeding.
 

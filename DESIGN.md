@@ -60,6 +60,8 @@ At workspace widths under 640 px, show one Planner lane with a labeled selector 
 
 Put the lane count beside the status and the add action at the right. Start Planner cards with an editable title, grip and completion control. Give the saved `.md` and the linked source separate actions. Let a quick title expand into the full editor. Keep the saved path selectable and offer a way back to a result hidden by filters. Machine Kanban uses the same confirmation and compact lane picker. Preview the project folder and index link before creating a task.
 
+After a rejected task move, announce the conflict and return keyboard focus to **Move** as the form unlocks. After a quick Planner save, focus the saved title or **Show saved card** if filtered out. Respect any new focus the user chose during the save.
+
 On return, preserve the Planner lane and page position. Return focus to a visible card title when possible. Keep optional Machine manifest comparisons in a disclosure alongside graph coverage and label unverified inputs explicitly.
 
 Keep project context and extra filters collapsible so the Planner opens on work. Use distinct labels for the scheduled day, deadline and goal target. In Library, give the document more width than the results at desktop sizes. Provide a direct keyboard return to the selected result. Keep unsupported views selectable so the reader can switch to a supported table. Graph lists expose the same indexed notes as the map, including isolates.

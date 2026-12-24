@@ -121,6 +121,7 @@ export function ProjectBoard({ snapshot, project, selectedPath, onSelect, onOpen
   const search = useRef<HTMLInputElement>(null)
   const showSaved = useRef<HTMLButtonElement>(null)
   const pendingFocus = useRef<string | undefined>(undefined)
+  const failedTrigger = useRef<Element | null>(null)
   const locked = busy || saving
   const todos = view === 'To-dos'
   const projects = snapshot.plannerProjects ?? []
@@ -182,6 +183,17 @@ export function ProjectBoard({ snapshot, project, selectedPath, onSelect, onOpen
     }
   }, [selectedPath, view, snapshot.tasks, receipt, term, lane, reveal])
 
+  useLayoutEffect(() => {
+    // A frame can run while React still has the submit button disabled.
+    if (locked || !failedTrigger.current) return
+    const trigger = failedTrigger.current
+    failedTrigger.current = null
+    if (document.activeElement !== document.body) return
+    if (trigger instanceof HTMLElement && trigger !== document.body &&
+      !trigger.matches(':disabled') && trigger.getClientRects().length) trigger.focus()
+    else if (!draft) search.current?.focus()
+  }, [locked, error, draft])
+
   function start(status: TaskStatus, trigger: HTMLButtonElement) {
     setError('')
     setDraft({ status, trigger, project, projects })
@@ -210,13 +222,9 @@ export function ProjectBoard({ snapshot, project, selectedPath, onSelect, onOpen
       setReceipt(result)
       setDraft(undefined)
     } catch (cause) {
+      failedTrigger.current = trigger
       setError(cause instanceof Error ? cause.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
         : 'Could not save the task. Refresh the vault and try again.')
-      requestAnimationFrame(() => {
-        if (document.activeElement !== document.body) return
-        if (trigger instanceof HTMLElement && trigger !== document.body && trigger.getClientRects().length) trigger.focus()
-        else if (!draft) search.current?.focus()
-      })
     } finally {
       setSaving(false)
     }

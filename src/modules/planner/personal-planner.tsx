@@ -35,6 +35,8 @@ const PlannerOrganizer = lazy(() => import('./organizer').then(m => ({ default: 
 type Filter = 'All' | PlanningKind
 const plannerViews = ['Board', 'List', 'Agenda', 'Week', 'Month', 'Timeline', 'Review'] as const
 type PlannerView = typeof plannerViews[number]
+type CardFocus = { target: 'title' | 'status'; id: string; trigger: Element | null }
+  | { target: 'retry'; trigger: HTMLElement }
 
 interface PersonalPlannerProps extends LaneDrafts {
   onBatch: (items: PlanningBatchItem[], change: PlanningBatchChange) => Promise<void>
@@ -216,7 +218,7 @@ function PlannerWorkspace({
   const [reveal, setReveal] = useState<string>()
   const revealButton = useRef<HTMLButtonElement>(null)
   const [sourceLimit, setSourceLimit] = useState(sourcePageSize)
-  const [moveFocus, setMoveFocus] = useState<{ id: string; trigger: HTMLElement } | null>(null)
+  const [cardFocus, setCardFocus] = useState<CardFocus>()
   const writeLock = useRef(false)
   const calendarRoot = useRef<HTMLDivElement>(null)
   const savedScheduleId = useRef<string | undefined>(undefined)
@@ -299,11 +301,18 @@ function PlannerWorkspace({
   }, [transient, preset, view, savedViewKey, laneFilters])
 
   useLayoutEffect(() => {
-    if (!moveFocus || (document.activeElement !== moveFocus.trigger && document.activeElement !== document.body)) return
-    const field = statusFields.current.get(moveFocus.id)
+    // Resolve the saved card in the committed lane, once the controls are enabled.
+    if (!cardFocus || (document.activeElement !== cardFocus.trigger && document.activeElement !== document.body)) return
+    if (cardFocus.target === 'retry') {
+      cardFocus.trigger.focus()
+      return
+    }
+    const field = cardFocus.target === 'status' ? statusFields.current.get(cardFocus.id) :
+      calendarRoot.current?.querySelector<HTMLButtonElement>(`[data-planner-item="${CSS.escape(cardFocus.id)}"] .planner-card-title button`)
     const target = field?.getClientRects().length ? field : revealButton.current ?? addButton.current
     target?.focus()
-  }, [moveFocus])
+    if (cardFocus.target === 'title') target?.scrollIntoView({ block: 'nearest' })
+  }, [cardFocus])
 
   const drag = usePlannerDrag({ disabled: !!(blocked || editor || removing), writeLock, move })
   const { stopDrag } = drag
@@ -377,13 +386,8 @@ function PlannerWorkspace({
     openEditor({ draft: draftFor(status, source), imported: source !== undefined })
   }
 
-  function focusCard(id: string) {
-    requestAnimationFrame(() => {
-      const title = calendarRoot.current?.querySelector<HTMLButtonElement>(`[data-planner-item="${CSS.escape(id)}"] .planner-card-title button`)
-      const target = title?.getClientRects().length ? title : revealButton.current ?? addButton.current
-      target?.focus()
-      target?.scrollIntoView({ block: 'nearest' })
-    })
+  function focusCard(id: string, trigger = document.activeElement) {
+    setCardFocus({ target: 'title', id, trigger })
   }
 
   function confirmCard(card: PlanningRecord, message: string, undo?: PlanningRecord) {
@@ -394,11 +398,12 @@ function PlannerWorkspace({
   }
 
   async function quickSave(draft: PlanningDraft) {
+    const trigger = document.activeElement
     if (!startWrite({ kind: 'save' })) throw new Error('Another change is in progress.')
     try {
       const saved = await onSave(draft)
       confirmCard(saved, `Added “${saved.title}” to ${saved.status}.`)
-      focusCard(saved.id)
+      focusCard(saved.id, trigger)
     } catch (error) {
       throw new Error(errorMessage('Could not save this card', error), { cause: error })
     } finally { finishWrite() }
@@ -440,13 +445,11 @@ function PlannerWorkspace({
     if (status === record.status || !startWrite({ kind: 'move', id: record.id })) return
     try {
       const saved = await onSave({ ...toDraft(record), status }, record)
-      if (trigger) setMoveFocus({ id: record.id, trigger })
+      if (trigger) setCardFocus({ target: 'status', id: record.id, trigger })
       confirmCard(saved, `Moved “${record.title}” to ${status}.`, record)
     } catch (error) {
       setBoardError({ kind: 'move', id: record.id, text: errorMessage(`Could not move “${record.title}”`, error) })
-      if (trigger) requestAnimationFrame(() => {
-        if (document.activeElement === document.body) trigger.focus()
-      })
+      if (trigger) setCardFocus({ target: 'retry', trigger })
     } finally {
       finishWrite()
     }
@@ -468,11 +471,12 @@ function PlannerWorkspace({
   }
 
   async function undoMove(saved: PlanningRecord, original: PlanningRecord) {
+    const trigger = document.activeElement
     if (!startWrite({ kind: 'move', id: saved.id })) return
     try {
       const restored = await onSave(toDraft(original), saved)
       confirmCard(restored, `Returned “${restored.title}” to ${restored.status}.`)
-      focusCard(restored.id)
+      focusCard(restored.id, trigger)
     } catch (error) {
       setBoardError({ kind: 'move', id: saved.id, text: errorMessage('Could not undo this move', error) })
     } finally { finishWrite() }
@@ -500,7 +504,7 @@ function PlannerWorkspace({
       const card = restored.planning[workspace].find(item => item.id === record.id)
       if (card) confirmCard(card, `Restored “${record.title}” with its original links and status.`)
       setRemoved((current) => current.filter((item) => item.archiveId !== record.archiveId))
-      setMoveFocus({ id: record.id, trigger })
+      setCardFocus({ target: 'status', id: record.id, trigger })
     } catch (error) {
       setBoardError({ kind: 'restore', id: record.id, text: errorMessage(`Could not restore “${record.title}”`, error) })
     } finally {

@@ -7,7 +7,7 @@ import { createVault, fixtureNotes, isolatedDesktop, isolateServices, taskPath, 
 
 const require = createRequire(import.meta.url)
 
-test('connect, follow Today to its Kanban task, and request the exact Obsidian note', async () => {
+async function withWorkspace(run) {
   const root = await createVault()
   const profile = await mkdtemp(join(tmpdir(), 'talisman-profile-'))
   const watchDay = new Intl.DateTimeFormat('sv', { dateStyle: 'short', timeZone: 'Asia/Manila' }).format()
@@ -35,7 +35,13 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     const savedLocation = await desktop.evaluate(({ app }) => app.getPath('userData'))
     expect(await realpath(savedLocation)).toBe(await realpath(profile))
     const page = await desktop.firstWindow()
+    page.setDefaultTimeout(5_000)
     await isolateServices(desktop, root)
+    await desktop.evaluate(({ ipcMain }) => {
+      globalThis.repositoryReads = 0
+      ipcMain.removeHandler('settings:repository')
+      ipcMain.handle('settings:repository', () => { globalThis.repositoryReads++; return null })
+    })
     const thumbnails = []
     await page.route('https://i.ytimg.com/**', route => { thumbnails.push(route.request().url()); return route.abort() })
     const coverRequests = []
@@ -46,8 +52,23 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     await page.route('https://covers.openlibrary.org/**', route => { coverRequests.push(route.request().url()); return route.abort() })
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
-    await page.getByRole('button', { name: 'Connect vault' }).click({ timeout: 5000 })
+    await page.getByRole('button', { name: 'Connect vault' }).click()
     await expect(page.getByRole('heading', { name: 'Today', level: 1, exact: true })).toBeVisible()
+    await run({ page, desktop, root, profile, coverRequests, packagedExecutable })
+    expect(errors).toEqual([])
+    expect(thumbnails.some(url => url.includes(unloggedId))).toBe(false)
+    for (const [path, content] of Object.entries(fixtureNotes)) {
+      expect(await readFile(join(root, path), 'utf8')).toBe(content)
+    }
+  } finally {
+    await desktop?.close()
+    await rm(root, { recursive: true, force: true })
+    await rm(profile, { recursive: true, force: true })
+  }
+}
+
+test('connect, follow Today to its Kanban task, and request the exact Obsidian note', async () => {
+  await withWorkspace(async ({ page, desktop, root, profile, coverRequests }) => {
     await page.getByRole('button', { name: 'Full dashboard' }).click()
     await expect(page.getByRole('heading', { name: 'Today’s goals' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Suggested reading' })).toBeVisible()
@@ -218,11 +239,6 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     await page.setViewportSize({ width: 760, height: 700 })
     const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
     expect(fits).toBe(true)
-    await desktop.evaluate(({ ipcMain }) => {
-      globalThis.repositoryReads = 0
-      ipcMain.removeHandler('settings:repository')
-      ipcMain.handle('settings:repository', () => { globalThis.repositoryReads++; return null })
-    })
     await page.keyboard.press('Meta+,')
     await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
     await page.getByRole('radio', { name: 'Floating island' }).check()
@@ -256,6 +272,17 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
         expect(await readFile(join(recoveryDestination, folders[0], path), 'utf8')).toBe(content)
       }
     }
+    expect(await desktop.evaluate(() => globalThis.repositoryReads)).toBe(0)
+  })
+})
+
+test('compact Settings isolates sign-in attempts, release checks and developer source access', async () => {
+  await withWorkspace(async ({ page, desktop, profile, packagedExecutable }) => {
+    await page.emulateMedia({ colorScheme: 'light' })
+    await page.setViewportSize({ width: 760, height: 700 })
+    await page.keyboard.press('Meta+,')
+    await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
+    await page.getByRole('tab', { name: 'Storage & Memory' }).click()
     await page.getByRole('tab', { name: 'Profile', exact: true }).click()
     await expect(page.getByText('Not signed in', { exact: true })).toBeVisible()
     await expect(page.getByText(/GitHub CLI manages a shared session/)).toBeVisible()
@@ -451,14 +478,5 @@ test('connect, follow Today to its Kanban task, and request the exact Obsidian n
     }
     await page.getByText('Read the MIT project license', { exact: true }).click()
     await expect(page.getByText(/Permission is hereby granted/)).toBeVisible()
-    expect(errors).toEqual([])
-    expect(thumbnails.some(url => url.includes(unloggedId))).toBe(false)
-    for (const [path, content] of Object.entries(fixtureNotes)) {
-      expect(await readFile(join(root, path), 'utf8')).toBe(content)
-    }
-  } finally {
-    await desktop?.close()
-    await rm(root, { recursive: true, force: true })
-    await rm(profile, { recursive: true, force: true })
-  }
+  })
 })

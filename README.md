@@ -25,7 +25,7 @@ Talisman Vault is an open-source Mac companion for Obsidian. Use **Human** for r
 - **Today** suggests one action with its reason and source. Choose **Full dashboard** any time.
 - **Search** with `⌘K` for a phrase inside a note, or type `>` to find an action.
 - **[Memory](docs/Help.md#capture-and-review-thoughts)** saves thoughts on this Mac. Press `⌘⇧M` or save a passage from a note and come back to it tomorrow.
-- **[Planner and Kanban](docs/releases/v2.15.0.md)** let you add a card in a lane, open its Markdown file and undo a move. Machine Kanban can create project tasks.
+- **[Planner and Kanban](docs/releases/v2.15.0.md)** let you add a card in a lane, open its Markdown file and undo a move. Machine Kanban can create project tasks. If Obsidian has a newer edit, [review the conflict](docs/Help.md#check-project-progress) before retrying.
 - **[OpenCode and MCP](docs/OpenCode.md)** can use a short, cited handoff from one Machine project. Review the text, then copy it or explicitly share a read-only snapshot.
 
 ## Quick start

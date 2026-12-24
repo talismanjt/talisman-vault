@@ -10,6 +10,8 @@ To check [OpenCode V2](OpenCode.md), run `node scripts/check-opencode.mjs /absol
 
 After building, run `pnpm exec playwright test boards.desktop.spec.mjs` with a disposable profile. Verify both Planner destinations, duplicate titles, a different linked source, saved steps, compact lanes, project selection, moves, Undo, conflicts and restart. Check the exact `obsidian://open` URI. The automated tests intercept the handoff; opening a note in a native Obsidian window needs a separate check.
 
+For keyboard recovery, run `pnpm exec playwright test boards.desktop --grep 'rejected move|newer Obsidian edits|compact Planner announces|Planner keeps titles'`. Check both files after a real conflict. Verify focus as the form unlocks and when the first saved card becomes available. Also move to search during a save to check focus stays there.
+
 Run `pnpm test` for the project writer and recovery cases. `tests/project-tasks.test.mjs` interrupts a child process during publication and checks both files after recovery. Use only synthetic vaults. An interruption before the profile journal is published may leave hidden staging files; the active notes have not changed at that point. Keep recovery files if the app reports a conflict and review both notes before retrying.
 
 For Machine project changes, use synthetic vaults with both coding and other projects. Test empty indexes, duplicate shortcuts, stale selection, new task discovery and active-vault changes. Check the native folder dialog through an isolated fixture and compare existing notes before and after linking. Verify both narrow and wide layouts with `pnpm test:desktop coding-projects workspace`.
@@ -31,6 +33,8 @@ graphify update .
 ```
 
 The desktop check launches Electron against a synthetic vault and isolates its user settings. It intercepts the native folder dialog and external app handoff to verify that the app requests the correct source URI without touching private data. Opening the source inside Obsidian itself is a separate manual check.
+
+Playwright resolves the Electron executable in global setup so a first-run binary download finishes before any timed test. Setting `TALISMAN_TEST_EXECUTABLE` checks the supplied executable instead. The workspace and compact Settings journeys each start with a fresh profile. The list reporter prints individual timings in CI.
 
 The Appearance test scrolls a synthetic Watch history with Golden Coast and Layered Glass. It checks that the wallpaper remains active and that both the renderer background and native window are opaque.
 

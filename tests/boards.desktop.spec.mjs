@@ -316,11 +316,60 @@ test('task drafts and newer Obsidian edits survive conflicts; IPC rejects other 
     const select = item.getByRole('combobox')
     await select.selectOption('Done')
     await writeFile(join(root, note), edited + '\nOne more change.')
+    const beforeMove = await read(root, index)
     const move = button(item, 'Move')
     await move.press('Enter')
     await expect(page.getByRole('alert')).toContainText('changed')
     await expect(move).toBeFocused()
     expect(await read(root, note)).toBe(edited + '\nOne more change.')
+    expect(await read(root, index)).toBe(beforeMove)
+  })
+})
+
+test('a rejected move restores focus when the form unlocks and respects a new keyboard target', async () => {
+  await journey(async (root, launch) => {
+    const { page, desktop } = await launch()
+    await button(page, 'Machine').click()
+    await button(page, 'Kanban').click()
+    const item = page.locator('.project-task').filter({ has: page.locator(`[data-task-path="${taskPath}"]`) })
+    const move = button(item, 'Move')
+    const search = page.getByRole('searchbox', { name: 'Search tasks' })
+    await item.getByRole('combobox').selectOption('Done')
+    await desktop.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('vault:change-task')
+      ipcMain.handle('vault:change-task', () => new Promise((_, reject) => {
+        globalThis.rejectMove = () => {
+          delete globalThis.rejectMove
+          reject(new Error('Task changed during sync.'))
+        }
+      }))
+    })
+    for (const target of [move, search]) {
+      await move.press('Enter')
+      await expect(move).toBeDisabled()
+      await expect.poll(() => desktop.evaluate(() => typeof globalThis.rejectMove)).toBe('function')
+      if (target === search) await search.focus()
+      else await expect(page.locator('body')).toBeFocused()
+
+      // Sample the first moment the form accepts input, before a later frame can hide a focus gap.
+      const sample = await move.evaluateHandle(element => {
+        const result = {}
+        const observer = new MutationObserver(() => {
+          if (element.disabled) return
+          observer.disconnect()
+          result.focus = document.activeElement
+        })
+        observer.observe(element, { attributes: true, attributeFilter: ['disabled'] })
+        return result
+      })
+      await desktop.evaluate(() => globalThis.rejectMove())
+      await expect(page.getByRole('alert')).toContainText('Task changed during sync.')
+      await expect(move).toBeEnabled()
+      await expect(target).toBeFocused()
+      expect(await target.evaluate((element, result) => result.focus === element, sample)).toBe(true)
+      await sample.dispose()
+    }
+    expect(await read(root, index)).toBe(fixtureNotes[index])
   })
 })
 
@@ -360,8 +409,23 @@ test('compact Planner announces a stale Undo from another lane without losing ke
     await button(page, 'Add card to Inbox').press('Enter')
     const input = page.getByRole('textbox', { name: 'Card title in Inbox' })
     await input.fill(title)
+    // A later animation frame must not be needed to reach the first saved card.
+    const firstCard = await page.locator('.planner-board').evaluateHandle((board, title) => {
+      const result = {}
+      const observer = new MutationObserver(() => {
+        const edit = board.querySelector(`.planner-card-title button[aria-label="${CSS.escape(`Edit ${title}`)}"]:enabled`)
+        if (!edit) return
+        observer.disconnect()
+        result.focused = document.activeElement === edit
+      })
+      observer.observe(board, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled'] })
+      return result
+    }, title)
     await input.press('Enter')
     await expect(button(page, `Edit ${title}`)).toBeFocused()
+    expect(await firstCard.evaluate(result => result.focused)).toBe(true)
+    await firstCard.dispose()
+    await expect(button(page, `Edit ${title}`)).toBeInViewport()
     await button(page, `Complete ${title}`).press('Enter')
     const undo = button(page, 'Undo move')
     await expect(undo).toBeVisible()
@@ -373,6 +437,12 @@ test('compact Planner announces a stale Undo from another lane without losing ke
     await expect(page.getByRole('alert')).toContainText('Could not undo this move')
     await expect(page.getByRole('alert')).toBeInViewport()
     await expect(undo).toBeFocused()
+    expect(await read(root, saved.path)).toBe(changed)
+    await page.getByRole('combobox', { name: 'Show lane' }).selectOption('Done')
+    const reopen = button(page, `Reopen ${title}`)
+    await reopen.press('Enter')
+    await expect(page.getByRole('alert')).toContainText('Could not move')
+    await expect(reopen).toBeFocused()
     expect(await read(root, saved.path)).toBe(changed)
   })
 })
@@ -400,11 +470,22 @@ test('Planner keeps titles in memory, protects drafts across navigation, and can
     expect((await snapshot(page)).planning.Human).toHaveLength(0)
     expect(await mounted.evaluate(node => node.isConnected)).toBe(false)
     const liveRegion = await confirmation.elementHandle()
+    const search = page.getByRole('searchbox', { name: 'Find a card' })
+    // Move to search while the real save is pending, even on a fast filesystem.
+    await input.evaluate((field, search) => {
+      const observer = new MutationObserver(() => {
+        if (!field.disabled) return
+        observer.disconnect()
+        search.focus()
+      })
+      observer.observe(field, { attributes: true, attributeFilter: ['disabled'] })
+    }, await search.elementHandle())
     await input.press('Enter')
     await expect(confirmation).toContainText(title)
     expect(await liveRegion.evaluate(node => node.isConnected)).toBe(true)
     const card = await plannerFile(page, 'Human')
     const original = await read(root, card.path)
+    await expect(search).toBeFocused()
     await cancelDrag(page, page.locator('.planner-drag-handle'), page.locator('.planner-lane[data-status="Done"]'))
     await expect(page.locator('.planner-board')).not.toHaveAttribute('data-dragging', 'true')
     expect(await read(root, card.path)).toBe(original)
